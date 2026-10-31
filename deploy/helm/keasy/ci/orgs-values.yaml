@@ -1,0 +1,36 @@
+# Two organizations behind the edge and an Ingress with TLS: what a real
+# deployment looks like. Used by lint and the unit tests.
+domain: keasy.example.com
+keycloak:
+  url: https://auth.example.com
+  internalUrl: http://keycloak.auth.svc:8080
+authProxy:
+  clientSecret: client-secret
+  cookieSecret: 0123456789abcdef0123456789abcdef
+  redisUrl: redis://valkey.auth.svc:6379
+global:
+  imagePullSecrets: [ghcr-pull]
+server:
+  s3:
+    endpointUrl: http://seaweedfs.storage.svc:8333
+    stsEndpointUrl: http://seaweedfs.storage.svc:8333
+organizations:
+  acme:
+    secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+    workspaceName: Acme
+    branding:
+      logo: https://acme.example/logo.svg
+    bootstrap:
+      secrets: []
+    persistence:
+      size: 5Gi
+  globex:
+    existingSecret: globex-keasy
+ingresses:
+  main:
+    enabled: true
+    className: nginx
+    certManager:
+      clusterIssuer: letsencrypt
+    tls:
+      - {}

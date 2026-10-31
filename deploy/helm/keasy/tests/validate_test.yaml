@@ -1,0 +1,70 @@
+suite: values keasy cannot run without
+release:
+  name: t
+templates:
+  - templates/common.yaml
+values:
+  - ../ci/minimal-values.yaml
+tests:
+  - it: renders the web and the server, without the edge
+    asserts:
+      - containsDocument:
+          kind: Deployment
+          apiVersion: apps/v1
+          name: t-keasy-web
+          any: true
+      - containsDocument:
+          kind: Deployment
+          apiVersion: apps/v1
+          name: t-keasy-server-acme
+          any: true
+      - containsDocument:
+          kind: Deployment
+          apiVersion: apps/v1
+          name: t-keasy-auth-proxy
+          any: true
+        not: true
+
+  - it: requires the domain
+    set:
+      domain: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`domain` is required"
+
+  - it: requires Keycloak's URL
+    set:
+      keycloak.url: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`keycloak.url` is required"
+
+  - it: refuses a secret key that is not 32 bytes
+    set:
+      organizations.acme.secretKey: c2hvcnQ=
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be 32 bytes"
+
+  - it: refuses an alias that is not a DNS label
+    set:
+      organizations.Acme_Inc.secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a DNS label"
+
+  - it: requires the edge's secrets
+    set:
+      authProxy.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "`authProxy.clientSecret`"
+
+  - it: refuses a cookie secret of the wrong length
+    set:
+      authProxy.enabled: true
+      authProxy.clientSecret: x
+      authProxy.cookieSecret: short
+    asserts:
+      - failedTemplate:
+          errorPattern: "16, 24 or 32"

@@ -1,0 +1,64 @@
+# {{ template "chart.name" . }}
+
+{{ template "chart.description" . }}
+
+{{ template "chart.versionBadge" . }}{{ template "chart.appVersionBadge" . }}
+
+Built on [orleap-common](https://gitlab.orleap.com/orleap/helm-charts): every Kubernetes object is
+rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds one server per entry of
+`organizations` to those values before it does.
+
+## What it deploys
+
+| Component | Image | What it is |
+|-----------|-------|------------|
+| `web` | `ghcr.io/kanzo-tech/keasy-web` | The one web for every organization. It reads the organization from the host (`<alias>.<domain>`) and forwards `/api/v1` to that organization's server. Stateless, scalable. |
+| `auth-proxy` | `quay.io/oauth2-proxy/oauth2-proxy` | The edge (kanzo-ui's `auth-proxy`): signs the person in as keasy's client and forwards the access token to the web. Optional (`authProxy.enabled`). |
+| `server-<alias>` | `ghcr.io/kanzo-tech/keasy-server` | One per organization: its own Deployment, Service, SQLite volume and Secret. One replica, `Recreate`. |
+
+Not deployed, and expected to exist:
+
+- **Keycloak**, with the `kanzo` realm, keasy's client and every organization declared in it (kanzo-ui's `auth-realm`).
+- The **Redis/Valkey** the edge keeps sessions in, if `authProxy.redisUrl` is set.
+- The **object store** (S3/STS) the servers' connections point at.
+
+## Install
+
+```console
+helm dependency build deploy/helm/keasy
+helm install keasy deploy/helm/keasy -n keasy --create-namespace -f my-values.yaml
+```
+
+[`ci/orgs-values.yaml`](ci/orgs-values.yaml) is a complete example: two organizations, the edge and
+an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`, at least one
+organization with its `secretKey` (or `existingSecret`) and, with the edge, its secrets.
+
+### Adding an organization
+
+1. Declare it in the realm (kanzo-ui's `auth-realm`, `x-organization` with the same alias).
+2. Add it to `organizations`, with a new key: `openssl rand -base64 32`. Keep that key: it seals the
+   credentials the server stores, and the server will not open its database with another one.
+3. `helm upgrade`. Its host joins the Ingress when the chart builds the hosts.
+
+### Upgrading
+
+Each server keeps its organization in SQLite, which allows a single writer: a server is never
+scaled, and an upgrade stops the old pod before the new one starts (a few seconds of downtime per
+organization). There are no migrations; a release that changes the schema says so. The database
+volumes are kept when the release is uninstalled (`server.persistence.retain`).
+
+## Development
+
+```console
+helm dependency build .
+helm lint --strict . -f ci/orgs-values.yaml
+helm template t . -f ci/orgs-values.yaml | kubeconform -strict -summary
+helm unittest .
+helm-docs --chart-search-root . --sort-values-order=file
+```
+
+{{ template "chart.requirementsSection" . }}
+
+## Values
+
+{{ template "chart.valuesTable" . }}

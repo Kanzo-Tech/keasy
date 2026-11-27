@@ -23,6 +23,7 @@ import {
   verticesOf,
 } from "@kanzo-tech/graph";
 import type { Pattern } from "@kanzo-tech/graphar";
+import { Selection } from "@kanzo-tech/mosaic";
 import {
   ChartTimeline,
   FilterBar,
@@ -188,6 +189,10 @@ function DiscoverFooter() {
 function Workspace() {
   const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
+  // The Query view's own crossfilter: while Query is the view the graph filters by it instead of the
+  // page's, so what Query picks never reaches Graph or Dashboard, and their filters never reach Query.
+  // Changing `filterBy` re-reads no graph: the root only follows the other crossfilter.
+  const [querySelection] = useState(() => Selection.crossfilter());
   const { look, sim, placement, timeline: chosen } = useGraphPrefs();
   // The timeline's column is a preference, kept across graphs: `birthday`, chosen on the Nobel graph,
   // is still chosen on the flights graph, which has no such column, and its count failed with a
@@ -228,7 +233,7 @@ function Workspace() {
     >
     <GraphRoot
       engine={engine}
-      filterBy={selection}
+      filterBy={view === "query" ? querySelection : selection}
       graph={graph}
       look={look}
       sim={sim}
@@ -267,16 +272,20 @@ function Workspace() {
       {/* The dashboard's filters stay in the bar to change in either view: the dashboard filters the
           graph while it is hidden. Its readout is the page's one count, of what the view shows: the
           vertices in the Graph view, the dashboard's relation in the Dashboard view. */}
-      <FilterBar
-        className="shrink-0 border-b px-3 py-0.5"
-        relation={view === "graph" ? verticesOf(graph) : relation}
-        rowNoun={view === "graph" ? "nodes" : "rows"}
-      >
-        {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
-        <Boundary fallback={<Skeleton className="h-5 w-24" />}>
-          <RulesBadge />
-        </Boundary>
-      </FilterBar>
+      {/* Hidden, not unmounted, in Query view: Query neither reads nor writes the page's filters, and
+          the bar and the rules' badge come back as they were in Graph and Dashboard. */}
+      <div className="shrink-0" hidden={view === "query"}>
+        <FilterBar
+          className="shrink-0 border-b px-3 py-0.5"
+          relation={view === "graph" ? verticesOf(graph) : relation}
+          rowNoun={view === "graph" ? "nodes" : "rows"}
+        >
+          {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
+          <Boundary fallback={<Skeleton className="h-5 w-24" />}>
+            <RulesBadge />
+          </Boundary>
+        </FilterBar>
+      </div>
 
       <ShellBody className="min-w-0">
         <Resizable
@@ -296,7 +305,7 @@ function Workspace() {
                 {view === "graph" && <GraphRegion />}
                 {queryOpened && (
                   <div className="size-full min-h-0" hidden={view !== "query"}>
-                    <QueryView />
+                    <QueryView active={view === "query"} />
                   </div>
                 )}
                 {/* Hidden, not unmounted, in Graph view: its filters keep filtering the page and stay

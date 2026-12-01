@@ -22,7 +22,6 @@ import {
   useGraphState,
 } from "@kanzo-tech/graph";
 import type { Relation } from "@kanzo-tech/relations";
-import { Selection } from "@kanzo-tech/mosaic";
 import {
   ChartTimeline,
   FilterBar,
@@ -190,10 +189,6 @@ function Workspace() {
   // The Timeline offers a year stored as a number (`xsd:gYear` over an `int32`) by its datatype here.
   const mapping = useMappingModel();
   const { engine, selection } = useMosaic();
-  // The Query view's own crossfilter: while Query is the view the graph filters by it instead of the
-  // page's, so what Query picks never reaches Graph or Dashboard, and their filters never reach Query.
-  // Changing `filterBy` re-reads no graph: the root only follows the other crossfilter.
-  const [querySelection] = useState(() => Selection.crossfilter());
   const { look, sim, placement, timeline } = useGraphPrefs();
   const graph = useJoinGraph();
   const [relation, setRelation] = useState<Relation>(() => ({ root: graph.types[0]?.name ?? "", path: [] }));
@@ -224,7 +219,7 @@ function Workspace() {
     >
     <GraphRoot
       engine={engine}
-      filterBy={view === "query" ? querySelection : selection}
+      filterBy={selection}
       from={name}
       look={look}
       mapping={mapping}

@@ -23,7 +23,6 @@ import {
   verticesOf,
 } from "@kanzo-tech/graph";
 import type { Pattern } from "@kanzo-tech/graphar";
-import { Selection } from "@kanzo-tech/mosaic";
 import {
   ChartTimeline,
   FilterBar,
@@ -189,10 +188,6 @@ function DiscoverFooter() {
 function Workspace() {
   const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
-  // The Query view's own crossfilter: while Query is the view the graph filters by it instead of the
-  // page's, so what Query picks never reaches Graph or Dashboard, and their filters never reach Query.
-  // Changing `filterBy` re-reads no graph: the root only follows the other crossfilter.
-  const [querySelection] = useState(() => Selection.crossfilter());
   const { look, sim, placement, timeline: chosen } = useGraphPrefs();
   // The timeline's column is a preference, kept across graphs: `birthday`, chosen on the Nobel graph,
   // is still chosen on the flights graph, which has no such column, and its count failed with a
@@ -233,7 +228,7 @@ function Workspace() {
     >
     <GraphRoot
       engine={engine}
-      filterBy={view === "query" ? querySelection : selection}
+      filterBy={selection}
       graph={graph}
       look={look}
       sim={sim}

@@ -3,10 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRightLeftIcon, NetworkIcon, PlayIcon, SquareIcon, TableIcon } from "lucide-react";
 import { Button, ToggleGroup, ToggleGroupItem } from "@kanzo-tech/ui";
-import { GraphCanvas, GraphLegend, GraphToolbar, useGraphContext, useGraphState, usePick } from "@kanzo-tech/graph";
-import { numbers } from "@kanzo-tech/mosaic";
+import {
+  GraphCanvas,
+  GraphLegend,
+  GraphRoot,
+  GraphToolbar,
+  useGraphContext,
+  useGraphPrefs,
+  useGraphState,
+} from "@kanzo-tech/graph";
+import { clauseSemiJoin, numbers, Selection } from "@kanzo-tech/mosaic";
+import { onRelation } from "@kanzo-tech/relations";
 import { column, isIn, literal, Query } from "@uwdata/mosaic-sql";
-import { useAttachedGraph, useGraphKey, useJoinGraph, useVertices } from "@/lib/fossil/graph";
+import { useAttachedGraph, useGraphKey, useJoinGraph, useMappingModel, useVertices } from "@/lib/fossil/graph";
+import { toastError } from "@/lib/errors";
 
 /**
  * The Query view: SQL typed by the reader, run on the page's one DuckDB over the graph that is already
@@ -16,10 +26,10 @@ import { useAttachedGraph, useGraphKey, useJoinGraph, useVertices } from "@/lib/
  * there starts a query over it.
  *
  * An answer that names vertices of the graph — any IRI in it that is some vertex's `subject` — can also
- * be seen as a graph: the page's own canvas, under the page's one root, while the root filters by the
- * Query view's own crossfilter (`page.tsx`), so the graph is read once and what Query shows never
- * reaches Graph or Dashboard. The answer's vertices are picked into it, in full colour among the rest
- * greyed out, and framed.
+ * be seen as a graph. EXPERIMENT: Query has a graph of its own, a second `GraphRoot` over the same
+ * graph with its own crossfilter, opened the first time the Graph mode is used and kept for the page's
+ * life, so its pick, its camera and its colours are never Graph's. The answer's vertices are published
+ * into that crossfilter, in full colour among the rest greyed out, and framed.
  */
 
 type Engine = ReturnType<typeof useAttachedGraph>["engine"];
@@ -63,24 +73,49 @@ function cell(answer: Answer, name: string, i: number): unknown {
 }
 
 /**
- * The answer's vertices on the page's graph: the canvas the Graph view draws, under the same root, which
- * filters by the Query view's crossfilter while Query is the view. The vertices are picked into it
- * once the graph is read (before, there is no key to pick by), and framed once the filter keeps them.
+ * Who publishes the answer's clause. Mosaic keeps one clause per source, so the same source for the
+ * view's life makes each answer replace the last; a new one per mount would add to it.
  */
-function QueryGraph({ ids }: { ids: readonly number[] }) {
+type Publisher = { reset: () => void };
+
+/**
+ * The answer's vertices on the page's graph: the canvas the Graph view draws, under the same root, which
+ * filters by the Query view's crossfilter while Query is the view. The vertices are published straight
+ * into that crossfilter, as a semi-join on the graph's key over `vertices` (what `usePick` publishes),
+ * and never into whatever the root follows at that moment: when Query becomes the view, this canvas
+ * mounts before the root has switched to Query's crossfilter, and a pick would land in the page's.
+ * The camera frames them once the root keeps exactly them.
+ */
+function QueryGraph({
+  ids,
+  selection,
+  graphKey,
+  source,
+}: {
+  ids: readonly number[];
+  selection: Selection;
+  graphKey: string;
+  source: Publisher;
+}) {
   const graph = useGraphContext();
-  const pick = usePick("query");
   const loaded = useGraphState((s) => s.status === "idle");
   const matching = useGraphState((s) => s.matching);
+
   const framed = useRef<readonly number[] | null>(null);
 
   useEffect(() => {
-    if (loaded) pick.pick(ids.length > 0 ? ids : null, `Query: ${ids.length} ${ids.length === 1 ? "node" : "nodes"}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the pick follows the answer's ids, not the place's identity
-  }, [loaded, ids]);
+    const label = `Query: ${ids.length} ${ids.length === 1 ? "node" : "nodes"}`;
+    selection.update(onRelation(clauseSemiJoin(graphKey, ids.length > 0 ? ids : null, { source, label }), "vertices"));
+  }, [selection, graphKey, ids, source]);
+
+  // Leaving the graph takes the answer's clause back, so nothing of it stays in the crossfilter unseen.
+  useEffect(
+    () => () => selection.update(onRelation(clauseSemiJoin(graphKey, null, { source }), "vertices")),
+    [selection, graphKey, source],
+  );
 
   useEffect(() => {
-    if (loaded && matching !== null && framed.current !== ids) {
+    if (loaded && matching === ids.length && framed.current !== ids) {
       framed.current = ids;
       graph.frame();
     }
@@ -96,6 +131,10 @@ function QueryGraph({ ids }: { ids: readonly number[] }) {
 
 export default function QueryView({ active }: { active: boolean }) {
   const { name, engine } = useAttachedGraph();
+  // EXPERIMENT: Query's own crossfilter and its own graph, set up as the page sets up Graph's.
+  const [selection] = useState(() => Selection.crossfilter());
+  const mapping = useMappingModel();
+  const { look, sim, placement } = useGraphPrefs();
   const [sql, setSql] = useState("");
   const [result, setResult] = useState<Result | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -103,9 +142,19 @@ export default function QueryView({ active }: { active: boolean }) {
   const running$ = useRef<AbortController | null>(null);
   // How the answer is seen, and the graph's vertices it names (their global ids).
   const [mode, setMode] = useState<"table" | "graph">("table");
+  // The graph is read the first time the Graph mode is used, and kept from then on.
+  const [graphOpened, setGraphOpened] = useState(false);
+  if (mode === "graph" && !graphOpened) setGraphOpened(true);
   const [ids, setIds] = useState<readonly number[]>([]);
   const vertices = useVertices();
   const key = useGraphKey();
+  // One publisher for the view's life: it outlives the graph, which mounts again on each visit.
+  const [source] = useState<Publisher>(() => ({
+    reset: () => {
+      // Nothing of its own to clear: the clause it published is the whole of what it shows.
+    },
+  }));
+
   // The table list's width, set by dragging (or the arrow keys on) the bar at its right edge.
   const [asideWidth, setAsideWidth] = useState(320);
   const widthWithin = (w: number) => Math.min(Math.max(w, 192), 800);
@@ -370,12 +419,26 @@ export default function QueryView({ active }: { active: boolean }) {
           </div>
         </div>
 
-        {/* The canvas is mounted only while Query is the view: one canvas at a time draws the page's graph. */}
-        {active && mode === "graph" && ids.length > 0 && result && !error ? (
-          <div className="relative min-h-0 flex-1">
-            <QueryGraph ids={ids} />
-          </div>
-        ) : (
+        {/* EXPERIMENT: Query's own graph, opened once and kept; its canvas is drawn only while it is seen. */}
+        {graphOpened && (
+          <GraphRoot
+            engine={engine}
+            filterBy={selection}
+            from={name}
+            look={look}
+            mapping={mapping}
+            sim={sim}
+            onFailure={(failure) => toastError(failure, "Query's graph could not do that")}
+            {...placement}
+          >
+            {active && mode === "graph" && ids.length > 0 && result && !error && (
+              <div className="relative min-h-0 flex-1">
+                <QueryGraph graphKey={key} ids={ids} selection={selection} source={source} />
+              </div>
+            )}
+          </GraphRoot>
+        )}
+        {!(active && mode === "graph" && ids.length > 0 && result && !error) && (
         <div className="min-h-0 flex-1 overflow-auto">
           {error && <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>}
           {result && !error && (

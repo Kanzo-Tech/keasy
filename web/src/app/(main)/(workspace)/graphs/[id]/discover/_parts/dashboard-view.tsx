@@ -9,6 +9,9 @@ import { SavedBy } from "@/components/provenance";
 import { Boundary, Failed } from "@/components/boundary";
 import { useJoinGraph } from "@/lib/fossil/graph";
 import { useDashboardStore } from "./dashboard-store";
+import { useFullTextOnHover } from "@/lib/full-text-on-hover";
+import { useResizableTableColumns } from "@/lib/resizable-table-columns";
+import { ExportTables } from "./export-tables";
 
 /**
  * The Dashboard view: kanzo-ui's `Dashboard` over a relation of the graph — a type, or a type and the
@@ -103,6 +106,9 @@ function SavedDashboard({ relation, onRelationChange, shown }: DashboardViewProp
   const store = useDashboardStore();
   const board = useRef<HTMLDivElement>(null);
 
+  useFullTextOnHover(board);
+  useResizableTableColumns(board);
+
   const key = relationKey(graph, relation);
   useShowTile(board, shown, key, store.status === "ready" ? store.current.byRelation[key]?.tiles : undefined);
   // Each step's key: an identity, which the dashboard draws no tile of.
@@ -119,6 +125,13 @@ function SavedDashboard({ relation, onRelationChange, shown }: DashboardViewProp
       <div className="flex min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1">
         <RelationPicker className="min-w-0" graph={graph} onValueChange={onRelationChange} value={relation} />
         {saved && <SavedBy className="ms-auto shrink-0" of={saved} />}
+        <ExportTables
+          className={saved ? "shrink-0" : "ms-auto shrink-0"}
+          exclude={keys}
+          fileName={key}
+          relation={relation}
+          value={current.byRelation[key]}
+        />
       </div>
       <ScrollArea className="min-h-0 flex-1" ref={board}>
         <Dashboard

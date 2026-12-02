@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { createContext, use, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import {
   BarChart3Icon,
   InfoIcon,
@@ -61,6 +61,7 @@ import { Boundary } from "@/components/boundary";
 import { usePreloadModel } from "@/lib/ai";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
+import { useFullTextOnHover } from "@/lib/full-text-on-hover";
 
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
@@ -158,10 +159,53 @@ function GraphRegion() {
  */
 function FormatAside({ shown }: { shown: boolean }) {
   const { isMobile } = useSidebar();
+  const [width, setWidth] = useState(352);
+  const within = (w: number) => Math.min(Math.max(w, 300), 720);
+  const aside = useRef<HTMLElement>(null);
+  useFullTextOnHover(aside);
+
+  function startResize(down: React.PointerEvent) {
+    down.preventDefault();
+    const [x, start] = [down.clientX, width];
+    // El panel está a la derecha: arrastrar hacia la izquierda lo ensancha.
+    const move = (e: PointerEvent) => setWidth(within(start - (e.clientX - x)));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   return (
     // `z-10` over the overlay's `z-5`: a table tile's sticky header in the view is `z-10` too, and
     // the aside comes after it.
-    <ShellAside aria-label="Format" className="z-10 bg-card" hidden={!(useTileEditorOpen() && shown)} overlay={isMobile} side="end" width={352}>
+    <ShellAside
+      aria-label="Format"
+      className="relative z-10 bg-card"
+      hidden={!(useTileEditorOpen() && shown)}
+      overlay={isMobile}
+      ref={aside}
+      side="end"
+      width={width}
+    >
+      {isMobile ? null : (
+        <div
+          aria-label="Resize the format panel"
+          aria-orientation="vertical"
+          aria-valuemax={720}
+          aria-valuemin={300}
+          aria-valuenow={width}
+          className="absolute inset-y-0 -start-1 z-20 w-2 cursor-col-resize hover:bg-primary/20"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") setWidth((w) => within(w + 16));
+            if (e.key === "ArrowRight") setWidth((w) => within(w - 16));
+          }}
+          onPointerDown={startResize}
+          role="separator"
+          tabIndex={0}
+        />
+      )}
       <TileEditorAside />
     </ShellAside>
   );

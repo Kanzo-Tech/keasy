@@ -13,3 +13,22 @@
 .cm-editor .cm-scroller {
   font-size: 0.75rem;
 }
+
+/* Dashboard tables: drag the right edge of a column header to change that column's width. */
+[data-slot="detail-table"] [data-slot="table-head"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+[data-slot="detail-table"] [data-slot="table-head"]:hover::after {
+  background: color-mix(in oklab, var(--primary) 25%, transparent);
+}
+
+/* Dashboard tables: their width does not depend on their content. A widened column scrolls the table
+   inside its card instead of widening the card and shifting the charts around it. */
+[data-slot="detail-table"] {
+  contain: inline-size;
+}

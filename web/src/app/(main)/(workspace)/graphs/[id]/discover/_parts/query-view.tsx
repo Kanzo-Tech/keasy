@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRightLeftIcon, NetworkIcon, PlayIcon, SquareIcon, TableIcon } from "lucide-react";
-import { Button, ToggleGroup, ToggleGroupItem } from "@kanzo-tech/ui";
+import { ArrowRightLeftIcon, ChevronDownIcon, DownloadIcon, NetworkIcon, PlayIcon, SquareIcon, TableIcon } from "lucide-react";
+import { Button, Menu, MenuContent, MenuItem, MenuTrigger, ToggleGroup, ToggleGroupItem } from "@kanzo-tech/ui";
 import {
   GraphCanvas,
   GraphLegend,
@@ -72,6 +72,30 @@ function cell(answer: Answer, name: string, i: number): unknown {
   return answer.getChild(name)?.get(i);
 }
 
+
+/** All of an answer as CSV: a header, one line per row, quotes where needed, and empty for a missing value. */
+function toCsv(answer: Answer): string {
+  const names = answer.schema.fields.map((field) => field.name);
+  const text = (value: unknown) => {
+    const s = value === null || value === undefined ? "" : format(value);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [names.map(text).join(",")];
+  for (let i = 0; i < answer.numRows; i++) lines.push(names.map((n) => text(cell(answer, n, i))).join(","));
+  // The BOM makes Excel read accented characters correctly.
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+/** Downloads `text` as a CSV file named `name`. */
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Who publishes the answer's clause. Mosaic keeps one clause per source, so the same source for the
  * view's life makes each answer replace the last; a new one per mount would add to it.
@@ -110,7 +134,9 @@ function QueryGraph({
 
   // Leaving the graph takes the answer's clause back, so nothing of it stays in the crossfilter unseen.
   useEffect(
-    () => () => selection.update(onRelation(clauseSemiJoin(graphKey, null, { source }), "vertices")),
+    () => () => {
+      selection.update(onRelation(clauseSemiJoin(graphKey, null, { source }), "vertices"));
+    },
     [selection, graphKey, source],
   );
 
@@ -140,6 +166,8 @@ export default function QueryView({ active }: { active: boolean }) {
   const [error, setError] = useState<string | undefined>(undefined);
   const [running, setRunning] = useState(false);
   const running$ = useRef<AbortController | null>(null);
+  // The whole of the last answer, not only the rows drawn: what *Export* writes.
+  const answer$ = useRef<Answer | null>(null);
   // How the answer is seen, and the graph's vertices it names (their global ids).
   const [mode, setMode] = useState<"table" | "graph">("table");
   // The graph is read the first time the Graph mode is used, and kept from then on.
@@ -254,6 +282,7 @@ export default function QueryView({ active }: { active: boolean }) {
     const started = performance.now();
     try {
       const answer = await engine.query(text, { signal: controller.signal });
+      answer$.current = answer;
       const names = answer.schema.fields.map((field) => field.name);
       const shown = Math.min(answer.numRows, MAX_ROWS);
       const rows = Array.from({ length: shown }, (_, i) => names.map((n) => format(cell(answer, n, i))));
@@ -264,6 +293,7 @@ export default function QueryView({ active }: { active: boolean }) {
       if (found.length === 0) setMode("table");
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
+        answer$.current = null;
         setResult(undefined);
         setIds([]);
         setMode("table");
@@ -274,6 +304,29 @@ export default function QueryView({ active }: { active: boolean }) {
         running$.current = null;
         setRunning(false);
       }
+    }
+  }
+
+  /**
+   * Downloads the last answer as CSV, all of its rows; or, in the Graph mode, the graph's nodes it
+   * names, with every column of `vertices`.
+   */
+  async function exportAs(what: "result" | "nodes") {
+    try {
+      if (what === "result") {
+        if (answer$.current) download("query-result.csv", toCsv(answer$.current));
+        return;
+      }
+      const where = isIn(
+        column(key),
+        ids.map((id) => literal(id)),
+      );
+      const nodes = await engine.query(String(Query.from(vertices).select("*").where(where)), {
+        signal: new AbortController().signal,
+      });
+      download("query-nodes.csv", toCsv(nodes));
+    } catch (err: unknown) {
+      toastError(err, "The export could not be made");
     }
   }
 
@@ -414,6 +467,19 @@ export default function QueryView({ active }: { active: boolean }) {
                     {ids.length > 0 ? `Graph (${ids.length})` : "Graph"}
                   </ToggleGroupItem>
                 </ToggleGroup>
+                <Menu onSelect={({ value }) => void exportAs(value === "nodes" ? "nodes" : "result")}>
+                  <MenuTrigger asChild>
+                    <Button size="sm" variant="outline">
+                      <DownloadIcon />
+                      Export
+                      <ChevronDownIcon />
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent>
+                    <MenuItem value="result">Result (CSV)</MenuItem>
+                    {mode === "graph" && ids.length > 0 && <MenuItem value="nodes">Graph nodes (CSV)</MenuItem>}
+                  </MenuContent>
+                </Menu>
               </div>
             )}
           </div>

@@ -1,7 +1,11 @@
 name: images
 
-# Publishes the server and web images to GHCR on release tags, once both CI
-# suites pass. The compose files run the tag KEASY_VERSION names (default `dev`, built locally).
+# Publishes the server and web images to GHCR on release tags, for linux/amd64 and
+# linux/arm64, once both CI suites pass. The release is all-or-nothing: each build pushes
+# its layers by digest, untagged; the `merge` job creates the tagged multi-arch manifest
+# only after every build succeeds, so a failed build never leaves a half-published tag
+# (what happened to v0.0.4, where keasy-web published but keasy-server's build failed).
+# The compose files run the tag KEASY_VERSION names (default `dev`, built locally).
 
 on:
   push:
@@ -21,22 +25,101 @@ jobs:
   web-ci:
     uses: ./.github/workflows/web-ci.yml
 
-  publish:
+  # Build every image × platform on its native runner (no QEMU: the server is Rust) and push
+  # the layers by digest, with no tag. fail-fast cancels the siblings on the first failure,
+  # and a failed matrix leg fails this whole job, which skips `merge` — nothing gets tagged.
+  build:
     needs: [server-ci, web-ci]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - name: keasy-server
             context: server
             file: server/Dockerfile
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - name: keasy-server
+            context: server
+            file: server/Dockerfile
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
           - name: keasy-web
             context: .
             file: web/Dockerfile
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - name: keasy-web
+            context: .
+            file: web/Dockerfile
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+
+      # A `/` can't go in a cache scope or an artifact name; linux/amd64 -> linux-amd64.
+      - name: Platform slug
+        run: echo "PLATFORM_PAIR=${PLATFORM//\//-}" >> "$GITHUB_ENV"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Labels only; the tags are applied once, on the manifest, in `merge`.
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/kanzo-tech/${{ matrix.name }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/kanzo-tech/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}
+
+      # Hand each per-platform digest to `merge` as an empty file named after it.
+      - name: Export digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.name }}-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Tag the release. Skipped unless every `build` leg passed, so an image is tagged only when
+  # all of its platforms — and the other image — built. This is where a `v*` tag first appears.
+  merge:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [keasy-server, keasy-web]
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-${{ matrix.name }}-*
+          merge-multiple: true
 
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -54,20 +137,24 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
 
-      - id: build
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file }}
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Create and push the multi-arch manifest
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # Word splitting is intended: one -t per tag, one ref per platform digest.
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf 'ghcr.io/kanzo-tech/${{ matrix.name }}@sha256:%s ' *)
+
+      - name: Manifest digest
+        id: digest
+        run: |
+          echo "value=$(docker buildx imagetools inspect \
+            ghcr.io/kanzo-tech/${{ matrix.name }}:${{ steps.meta.outputs.version }} \
+            --format '{{json .Manifest.Digest}}' | tr -d '\"')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/attest-build-provenance@v2
         with:
           subject-name: ghcr.io/kanzo-tech/${{ matrix.name }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-digest: ${{ steps.digest.outputs.value }}
           push-to-registry: true

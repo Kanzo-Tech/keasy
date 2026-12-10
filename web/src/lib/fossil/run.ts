@@ -61,36 +61,51 @@ function object(o: string, datatype: unknown, lang: unknown) {
 /** Each run's table of rows, its own, so two runs on one engine never read each other's. */
 let runs = 0;
 
+/** A SQL string literal of `text`. */
+const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
 /**
- * The artefact's rows, a subject at a time, as `write` takes them. The query runs once, into a
- * temporary table numbered by subject, and is read from it a batch at a time: paging the query itself
- * would run it again for every batch, and `LIMIT … OFFSET` over a query promises no order between
- * runs. The table is dropped when the subjects end, are abandoned, or fail.
+ * The artefact's rows, a subject at a time, as `write` takes them — one vertex type at a time.
+ *
+ * **A type at a time, because a page's DuckDB has no disk.** The whole query held at once is every
+ * triple of the graph in memory, and LDBC SNB's ran DuckDB-WASM out of it (`Out of Memory Error …
+ * in-memory mode`). A subject is of one type, so its triples are all in that type's part, and the
+ * query filtered by `type` keeps only that part: `type` is a constant in each branch of the query's
+ * union, so DuckDB prunes the others before running them. The types come first, from the query itself.
+ *
+ * **A table, read a batch at a time.** Each type's part runs once, into a temporary table in the
+ * query's own order, by subject, and is read from it by `rowid`, its insertion order: paging the query
+ * itself would run it again for every batch, and `LIMIT … OFFSET` over a query promises no order
+ * between runs. The table is dropped when its type ends, is abandoned, or fails.
  */
 async function* subjectsOf(engine: Engine, sql: string, signal: AbortSignal | undefined): AsyncIterable<Subject> {
   const stop = signal ?? new AbortController().signal;
-  const table = `keasy_run_${++runs}`;
-  await engine.query(`CREATE OR REPLACE TEMP TABLE ${table} AS SELECT *, row_number() OVER (ORDER BY s) AS n FROM (${sql})`, { signal: stop });
-  try {
-    let current: { s: string; label: string; triples: Quad[] } | undefined;
-    for (let from = 0; ; from += BATCH) {
-      const answer = await engine.query(`SELECT s, type, p, o, datatype, lang FROM ${table} WHERE n > ${from} AND n <= ${from + BATCH} ORDER BY n`, { signal: stop });
-      const [s, type, p, o, datatype, lang] = ["s", "type", "p", "o", "datatype", "lang"].map((c) => answer.getChild(c));
-      for (let i = 0; i < answer.numRows; i++) {
-        const subject = String(s?.get(i));
-        if (current?.s !== subject) {
-          if (current) yield { label: current.label, triples: current.triples };
-          current = { s: subject, label: String(type?.get(i)), triples: [] };
+  const typed = await engine.query(`SELECT DISTINCT type FROM (${sql}) AS q ORDER BY type`, { signal: stop });
+  const types = Array.from({ length: typed.numRows }, (_, i) => String(typed.getChild("type")?.get(i)));
+  for (const type of types) {
+    const table = `keasy_run_${++runs}`;
+    await engine.query(`CREATE OR REPLACE TEMP TABLE ${table} AS SELECT s, type, p, o, datatype, lang FROM (${sql}) AS q WHERE type = ${literal(type)}`, { signal: stop });
+    try {
+      let current: { s: string; label: string; triples: Quad[] } | undefined;
+      for (let from = 0; ; from += BATCH) {
+        const answer = await engine.query(`SELECT s, type, p, o, datatype, lang FROM ${table} WHERE rowid >= ${from} AND rowid < ${from + BATCH} ORDER BY rowid`, { signal: stop });
+        const [s, label, p, o, datatype, lang] = ["s", "type", "p", "o", "datatype", "lang"].map((c) => answer.getChild(c));
+        for (let i = 0; i < answer.numRows; i++) {
+          const subject = String(s?.get(i));
+          if (current?.s !== subject) {
+            if (current) yield { label: current.label, triples: current.triples };
+            current = { s: subject, label: String(label?.get(i)), triples: [] };
+          }
+          current.triples.push(DataFactory.quad(node(subject), DataFactory.namedNode(String(p?.get(i))), object(String(o?.get(i)), datatype?.get(i), lang?.get(i))));
         }
-        current.triples.push(DataFactory.quad(node(subject), DataFactory.namedNode(String(p?.get(i))), object(String(o?.get(i)), datatype?.get(i), lang?.get(i))));
+        if (answer.numRows < BATCH) break;
       }
-      if (answer.numRows < BATCH) break;
+      if (current) yield { label: current.label, triples: current.triples };
+    } finally {
+      // A drop the run's own abort interrupts still answers nothing the person can act on: the table is temporary.
+      // eslint-disable-next-line no-restricted-syntax -- the run's own outcome is what is reported
+      await engine.query(`DROP TABLE IF EXISTS ${table}`, { signal: new AbortController().signal }).catch(() => undefined);
     }
-    if (current) yield { label: current.label, triples: current.triples };
-  } finally {
-    // A drop the run's own abort interrupts still answers nothing the person can act on: the table is temporary.
-    // eslint-disable-next-line no-restricted-syntax -- the run's own outcome is what is reported
-    await engine.query(`DROP TABLE IF EXISTS ${table}`, { signal: new AbortController().signal }).catch(() => undefined);
   }
 }
 

@@ -65,14 +65,14 @@ test("the social network's dashboard over a hop draws every tile kind, and holds
   await (await (await dashboard.tile("Fit of reply against post")).chart()).settled();
   // A clause chip reads its field and range: *length 100.0 – 300.0*. It shows once the page
   // delivers the brush's clause, a while after the brush.
-  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("length "))).toBe(true);
-  await bar.remove("length");
+  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("comment.length "))).toBe(true);
+  await bar.remove("comment.length");
   // Unfiltered, every tile reads the whole join again: as long as the first read, so as long a wait.
   await expect.poll(() => unfiltered(discover, "Replies"), { timeout: 60_000 }).toBe(figured(PATHS));
 
   // The filter chip: the 28,807 replies written in Firefox. The control's value list is the
   // library's and has no harness method yet, so it is driven by its roles.
-  await bar.open("browserUsed");
+  await bar.open("comment.browserUsed");
   // Each value with its count over the whole relation.
   await page.getByRole("option", { name: "Firefox 28807", exact: true }).click();
   await page.keyboard.press("Escape");

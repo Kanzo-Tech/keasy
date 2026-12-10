@@ -71,15 +71,15 @@ test("the flights dashboard draws every tile kind, and holds under a brush and a
   expect(kept).toBeGreaterThan(0);
   expect(kept).toBeLessThan(AIRPORTS);
   await (await (await dashboard.tile("Altitude against latitude")).chart()).settled();
-  // A clause chip reads its field and range: *altitude 3976.6 – 7990.0*. It shows once the
+  // A clause chip reads its field and range: *airport.altitude 3976.6 – 7990.0*. It shows once the
   // page delivers the brush's clause, a while after the brush.
-  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("altitude "))).toBe(true);
-  await bar.remove("altitude");
+  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("airport.altitude "))).toBe(true);
+  await bar.remove("airport.altitude");
   await expect.poll(() => unfiltered(discover, "Airports")).toBe(UNFILTERED);
 
   // The dashboard's filter chip: the 40 airports in Spain. The control's value list is the library's
   // and has no harness method yet, so it is driven by its roles.
-  await bar.open("country");
+  await bar.open("airport.country");
   await page.getByRole("textbox", { name: "Filter values" }).fill("Spain");
   // Each value with its count over the whole relation.
   await page.getByRole("option", { name: "Spain 40", exact: true }).click();
@@ -107,7 +107,7 @@ test("leaving Discover with a dashboard filter in force logs nothing, and the pa
   const bar = await discover.filters();
   await expect.poll(() => unfiltered(discover, "Airports")).toBe(UNFILTERED);
 
-  await bar.open("country");
+  await bar.open("airport.country");
   await page.getByRole("textbox", { name: "Filter values" }).fill("United States");
   await page.getByRole("option", { name: /^United States \d/ }).click();
   await page.keyboard.press("Escape");

@@ -70,6 +70,11 @@ jobs:
         env:
           CI: "1"
 
+      # Each failure's page as Playwright saw it, in the log: readable without downloading the report.
+      - name: Failed pages
+        if: failure()
+        run: find e2e/test-results -name error-context.md -exec sh -c 'echo "::group::$1"; cat "$1"; echo "::endgroup::"' _ {} \;
+
       - name: Stack logs
         if: failure()
         run: docker compose --profile faults logs --no-color > compose.log

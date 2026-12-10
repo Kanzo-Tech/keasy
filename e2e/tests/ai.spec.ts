@@ -92,14 +92,14 @@ test("16 an answer the spec does not admit is refused in the reply, and the mode
   const spec = { match: [{ as: "person", type: "Person" }], where: [{ field: "person.shoeSize", in: ["42"] }], show: { kind: "stat", measure: { op: "count" } } };
   await scriptModel(page, { turns: [{ when: question(words), reply: { text: JSON.stringify({ spec }) } }] });
   await (await askPanel(page, env, builtGraph)).send(words);
-  await expect(page.getByText(/I could not answer that over this data: .*Person has no field shoeSize/)).toBeVisible({
+  await expect(page.getByText(/I could not answer that over this data: .*Person has no property shoeSize/)).toBeVisible({
     timeout: 15_000,
   });
   // No card: nothing was read on the engine.
   await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
   const asked = (await promptsOf(page)).filter((prompt) => prompt.includes(question(words)));
   expect(asked.length).toBeGreaterThan(1);
-  expect(asked[1]).toMatch(/It does not hold:[\s\S]*Person has no field shoeSize/);
+  expect(asked[1]).toMatch(/It does not hold:[\s\S]*Person has no property shoeSize/);
 });
 
 test("the assistant on a browser without WebGPU says so as llm/unavailable, not as no suggestions", async ({ page }) => {

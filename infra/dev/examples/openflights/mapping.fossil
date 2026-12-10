@@ -13,6 +13,7 @@ RouteRow   := io.csv("@OpenFlights/data/routes.csv")
 
 Airports : Airport from AirportRow
     @subject = "https://openflights.example/airport/{AirportRow.id}"
+    type     = "https://schema.org/Airport"
     name     = AirportRow.name
     iataCode = AirportRow.iata
     icaoCode = AirportRow.icao
@@ -28,6 +29,7 @@ Airports : Airport from AirportRow
 // route out is in the graph because `Airports` is.
 Routes : Airport from AirportRow.join(RouteRow, on = AirportRow.id == RouteRow.src)
     @subject = "https://openflights.example/airport/{AirportRow.id}"
+    type     = "https://schema.org/Airport"
     name     = AirportRow.name
     iataCode = AirportRow.iata
     icaoCode = AirportRow.icao

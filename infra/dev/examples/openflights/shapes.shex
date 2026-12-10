@@ -9,6 +9,9 @@
 # dataset's own, under `of:` — a `.example` namespace (RFC 2606), as OpenFlights
 # publishes none. `altitude` is in feet, as OpenFlights has it, which is why it
 # is not geo:alt (metres).
+#
+# `a [schema:Airport]` is the airport's class: a type is a shape, so the class
+# is a field the mapping writes, and rules.ttl's sh:targetClass finds it.
 
 PREFIX schema: <https://schema.org/>
 PREFIX geo:    <http://www.w3.org/2003/01/geo/wgs84_pos#>
@@ -16,6 +19,7 @@ PREFIX of:     <https://openflights.example/vocab#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 
 schema:Airport {
+  a               [schema:Airport] ;
   schema:name     xsd:string ;
   schema:iataCode xsd:string ? ;
   schema:icaoCode xsd:string ;

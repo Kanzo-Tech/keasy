@@ -82,6 +82,7 @@ Orders := io.csv("@${SOURCE}/orders.csv")
 
 Buyers : Person from People
     @subject = "https://example.org/person/{People.person_id}"
+    type     = "https://example.org/Person"
     name     = People.name
     email    = People.email
     city     = People.city
@@ -89,6 +90,7 @@ Buyers : Person from People
 
 Purchases : Order from Orders
     @subject = "https://example.org/order/{Orders.order_id}"
+    type     = "https://example.org/Order"
     product  = Orders.product
     quantity = Orders.quantity
     total    = Orders.total_eur

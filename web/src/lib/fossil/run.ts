@@ -1,5 +1,5 @@
-import { mount, writer } from "@fossil-lang/storage";
-import type { Artefact, Host, Input } from "@fossil-lang/types";
+import { mount, writer, type Mount } from "@fossil-lang/storage";
+import { FossilError, type Artefact, type Host } from "@fossil-lang/types";
 import { open } from "@fossil-lang/wasm";
 import type { Shapes } from "@kanzo-tech/graphar/rdf";
 import { write, type Put, type Subject } from "@kanzo-tech/graphar/write";
@@ -105,17 +105,23 @@ async function* subjectsOf(engine: Engine, sql: string, signal: AbortSignal | un
 export async function runInto(program: string, { host, engine, into, signal }: RunInto): Promise<Map<string, Uint8Array>> {
   const opened = await open(RUN_URI, { host, text: program, ...(signal ? { signal } : {}) });
   let artefact: Artefact;
-  let read: Input[];
+  const mounts: Mount[] = [];
   try {
+    // Mounted first, so a store that refuses or does not answer fails the run as itself: `describe`
+    // is the editor's and degrades a source it cannot read to no columns, which a run must not do.
+    const read = await opened.inputs();
+    const connections = [...new Set(read.flatMap((i) => (i.connection ? [i.connection] : [])))];
+    for (const connection of connections) mounts.push(await mount(engine, host, { connection }, "read", { signal }));
     // The query reads each source by the columns the profile typed: one query a source, on this engine.
-    await opened.describe({ engine, options: { depth: "types" }, ...(signal ? { signal } : {}) });
+    const { undescribed } = await opened.describe({ engine, options: { depth: "types" }, ...(signal ? { signal } : {}) });
+    if (undescribed[0]) throw FossilError.from(undescribed[0].problem);
     artefact = await opened.artefact();
-    read = await opened.inputs();
+  } catch (err) {
+    await closeAll(mounts);
+    throw err;
   } finally {
     opened.close();
   }
-  const connections = [...new Set(read.flatMap((i) => (i.connection ? [i.connection] : [])))];
-  const mounts = await Promise.all(connections.map((connection) => mount(engine, host, { connection }, "read", { signal })));
   const files = new Map<string, Uint8Array>();
   try {
     let put: Put;
@@ -131,8 +137,13 @@ export async function runInto(program: string, { host, engine, into, signal }: R
     }
     await write(put, { rdf: { shapes: shapesOf(artefact), subjects: subjectsOf(engine, artefact.sql, signal) } }, { name: GRAPH_NAME, ...(signal ? { signal } : {}) });
   } finally {
-    // eslint-disable-next-line no-restricted-syntax -- the run's own outcome is what is reported; a mount that also failed to close adds nothing the person can act on
-    await Promise.all(mounts.map((m) => m.close().catch(() => undefined)));
+    await closeAll(mounts);
   }
   return files;
+}
+
+/** Give every mount back. The run's own outcome is what is reported: a mount that also failed to close adds nothing the person can act on. */
+async function closeAll(mounts: readonly Mount[]): Promise<void> {
+  // eslint-disable-next-line no-restricted-syntax -- see above
+  await Promise.all(mounts.map((m) => m.close().catch(() => undefined)));
 }

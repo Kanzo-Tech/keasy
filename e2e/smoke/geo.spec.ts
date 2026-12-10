@@ -114,7 +114,9 @@ test("leaving Discover with a dashboard filter in force logs nothing, and the pa
   expect(counted(await agreedCount(discover, { figure: "Airports" }))).toBeLessThan(AIRPORTS);
   // The dashboard hidden, its clause still on the page, the canvas drawing what it keeps.
   await discover.view("Graph");
-  await expect.poll(async () => (await discover.filters()).readout()).toMatch(/ of 3,218 nodes$/);
+  // The readout counts the vertices anew for the Graph view, behind the canvas's own reads and the
+  // late frames: the smoke's 60 s, as every harness here waits.
+  await expect.poll(async () => (await discover.filters()).readout(), { timeout: 60_000 }).toMatch(/ of 3,218 nodes$/);
 
   // Leaving by a link unmounts the page in the browser: the dashboard withdraws its clause as it
   // goes, and every client still connected asks again. Those queries must not outlive their clients

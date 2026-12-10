@@ -12,9 +12,9 @@ import { GRAPH_NAME } from "./attach";
 
 /**
  * keasy's one door to running a program — a graph's, written under its job, and the assistant's
- * preview, written into memory. fossil runs nothing: `program.artefact()` is one DuckDB query whose
- * rows are the program's triples `(s, type, p, o, datatype, lang)`, ordered by subject, `type` the
- * label of the shape each subject was made for. The page's engine runs it over the sources, read
+ * preview, written into memory. fossil runs nothing: `program.artefact()` is one DuckDB query a vertex
+ * type, whose rows are that type's triples `(s, type, p, o, datatype, lang)`, ordered by subject,
+ * `type` the label of the shape each subject was made for. The page's engine runs them over the sources, read
  * under the credentials `mount` vends per connection, and `@kanzo-tech/graphar/write` writes the
  * triples as GraphAr through `put`: under the job, `@fossil-lang/storage`'s `writer` (the host never
  * signs a URL); into memory, a map the preview attaches from.
@@ -34,7 +34,7 @@ export interface RunInto {
 /** The program `run.ts` opens: the key a run's diagnostics are about. */
 const RUN_URI = "run.fossil";
 
-/** The rows of the artefact's query, read a batch at a time. */
+/** The rows of a type's query, read a batch at a time. */
 const BATCH = 65_536;
 
 /**
@@ -61,30 +61,25 @@ function object(o: string, datatype: unknown, lang: unknown) {
 /** Each run's table of rows, its own, so two runs on one engine never read each other's. */
 let runs = 0;
 
-/** A SQL string literal of `text`. */
-const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
-
 /**
  * The artefact's rows, a subject at a time, as `write` takes them — one vertex type at a time.
  *
- * **A type at a time, because a page's DuckDB has no disk.** The whole query held at once is every
- * triple of the graph in memory, and LDBC SNB's ran DuckDB-WASM out of it (`Out of Memory Error …
- * in-memory mode`). A subject is of one type, so its triples are all in that type's part, and the
- * query filtered by `type` keeps only that part: `type` is a constant in each branch of the query's
- * union, so DuckDB prunes the others before running them. The types come first, from the query itself.
+ * **A type at a time, because a page's DuckDB has no disk.** fossil hands a program over as one
+ * query a vertex type (`artefact.types`), each answering that type's subjects and the edges they
+ * leave by, and its own shape counts: the whole graph as one query held every triple in memory, and
+ * LDBC SNB's ran DuckDB-WASM out of it (`Out of Memory Error … in-memory mode`). A subject is of one
+ * type, so each of its triples is in that type's query.
  *
- * **A table, read a batch at a time.** Each type's part runs once, into a temporary table in the
+ * **A table, read a batch at a time.** Each type's query runs once, into a temporary table in the
  * query's own order, by subject, and is read from it by `rowid`, its insertion order: paging the query
  * itself would run it again for every batch, and `LIMIT … OFFSET` over a query promises no order
  * between runs. The table is dropped when its type ends, is abandoned, or fails.
  */
-async function* subjectsOf(engine: Engine, sql: string, signal: AbortSignal | undefined): AsyncIterable<Subject> {
+async function* subjectsOf(engine: Engine, types: Artefact["types"], signal: AbortSignal | undefined): AsyncIterable<Subject> {
   const stop = signal ?? new AbortController().signal;
-  const typed = await engine.query(`SELECT DISTINCT type FROM (${sql}) AS q ORDER BY type`, { signal: stop });
-  const types = Array.from({ length: typed.numRows }, (_, i) => String(typed.getChild("type")?.get(i)));
-  for (const type of types) {
+  for (const { sql } of types) {
     const table = `keasy_run_${++runs}`;
-    await engine.query(`CREATE OR REPLACE TEMP TABLE ${table} AS SELECT s, type, p, o, datatype, lang FROM (${sql}) AS q WHERE type = ${literal(type)}`, { signal: stop });
+    await engine.query(`CREATE OR REPLACE TEMP TABLE ${table} AS SELECT s, type, p, o, datatype, lang FROM (${sql}) AS q`, { signal: stop });
     try {
       let current: { s: string; label: string; triples: Quad[] } | undefined;
       for (let from = 0; ; from += BATCH) {
@@ -110,7 +105,7 @@ async function* subjectsOf(engine: Engine, sql: string, signal: AbortSignal | un
 }
 
 /**
- * Run `program` into `into` (see {@link Into}): its sources described, its artefact's query on `engine`, over the sources it
+ * Run `program` into `into` (see {@link Into}): its sources described, its artefact's queries on `engine`, over the sources it
  * names, each connection mounted `read` for the run and given back after, and its triples written as
  * GraphAr. Into memory, it answers the files by their path in the graph.
  *
@@ -150,7 +145,7 @@ export async function runInto(program: string, { host, engine, into, signal }: R
       const prefix = job.prefixes[0]!;
       put = (path, bytes, options) => job.put(`${prefix}${path}`, bytes, options);
     }
-    await write(put, { rdf: { shapes: shapesOf(artefact), subjects: subjectsOf(engine, artefact.sql, signal) } }, { name: GRAPH_NAME, ...(signal ? { signal } : {}) });
+    await write(put, { rdf: { shapes: shapesOf(artefact), subjects: subjectsOf(engine, artefact.types, signal) } }, { name: GRAPH_NAME, ...(signal ? { signal } : {}) });
   } finally {
     await closeAll(mounts);
   }

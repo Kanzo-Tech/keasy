@@ -9,9 +9,9 @@ const ENGINE = {};
 vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ENGINE }));
 vi.mock("@/lib/fossil/host", () => ({ host: { name: "keasy" } }));
 vi.mock("@/lib/errors", () => ({ toastError: vi.fn() }));
-const FILES = [{ path: "fossil.graph.yml", bytes: new Uint8Array([110]) }];
-const runInto = vi.fn<(program: string, options: unknown) => Promise<{ report: object; files: typeof FILES }>>(async () => ({ report: {}, files: FILES }));
-vi.mock("./executor", () => ({ runInto }));
+const FILES = new Map([["graph.graph.yml", new Uint8Array([110])]]);
+const runInto = vi.fn<(program: string, options: unknown) => Promise<typeof FILES>>(async () => FILES);
+vi.mock("./run", () => ({ runInto }));
 type Attached = { name: string; detach: () => Promise<void> };
 const attachFiles = vi.fn<(name: string, options: unknown) => Promise<Attached>>(async (name) => ({ name, detach: vi.fn(async () => {}) }));
 vi.mock("./attach", () => ({ attachFiles }));
@@ -23,9 +23,8 @@ const { previewName, previewQuery, usePreview } = await import("./preview");
 describe("the assistant's preview", () => {
   it("runs the program into memory, and attaches the files it answered", async () => {
     const client = new QueryClient();
-    const profiled = { descriptors: [], undescribed: [] } as never;
-    const graph = await client.fetchQuery(previewQuery("program", profiled));
-    expect(runInto).toHaveBeenCalledWith("program", expect.objectContaining({ host: { name: "keasy" }, into: "memory", profiled }));
+    const graph = await client.fetchQuery(previewQuery("program"));
+    expect(runInto).toHaveBeenCalledWith("program", expect.objectContaining({ host: { name: "keasy" }, engine: ENGINE, into: "memory" }));
     expect(attachFiles).toHaveBeenCalledWith(previewName("program"), expect.objectContaining({ engine: ENGINE, files: FILES }));
     expect(graph).toMatchObject({ name: previewName("program"), engine: ENGINE });
     expect(client.getQueryData(graphKey(previewName("program")))).toBe(graph);
@@ -42,7 +41,7 @@ describe("the assistant's preview", () => {
     const seen: ReturnType<typeof usePreview>[] = [];
     const last = () => seen.at(-1);
     function Probe({ program }: { program: string | null }) {
-      seen.push(usePreview(program, null));
+      seen.push(usePreview(program));
       return null;
     }
     const root = createRoot(document.createElement("div"));
@@ -73,7 +72,7 @@ describe("the assistant's preview", () => {
     const seen: ReturnType<typeof usePreview>[] = [];
     const last = () => seen.at(-1);
     function Probe() {
-      seen.push(usePreview("failing", null));
+      seen.push(usePreview("failing"));
       return null;
     }
     const root = createRoot(document.createElement("div"));

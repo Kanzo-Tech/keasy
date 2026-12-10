@@ -1,4 +1,4 @@
-import { Problem, type ProblemBody, type ProblemCode, isProblem } from "@kanzo-tech/kernel";
+import { Problem, type ProblemBody, type ProblemCode, isProblem } from "@kanzo-tech/shared";
 import createFetchClient, { type Middleware } from "openapi-fetch";
 import type { Readable, Writable, components, paths } from "./schema";
 
@@ -11,7 +11,7 @@ export type Schemas = { [K in keyof Components]: Readable<Components[K]> };
 export type Inputs = { [K in keyof Components]: Writable<Components[K]> };
 
 /**
- * Every code a refusal carries: the server's own (`server/problems.bnf`), or the kernel's registry,
+ * Every code a refusal carries: the server's own (`server/problems.bnf`), or the shared registry,
  * under which the forwarder in front of it (`@kanzo-tech/auth`) refuses — `api/unreachable` when the
  * server did not answer at all.
  */
@@ -45,7 +45,7 @@ export function retryable(err: unknown): boolean {
 
 /**
  * Read the problem (`application/problem+json`) a non-2xx response carries — the server's, or the
- * forwarder's — through the kernel's one parser, at the response's own status; or, where it names
+ * forwarder's — through `@kanzo-tech/shared`'s one parser, at the response's own status; or, where it names
  * no code, an {@link HttpError}.
  */
 export async function apiError(response: Response): Promise<Problem | HttpError> {
@@ -68,7 +68,7 @@ const errors: Middleware = {
 };
 
 /**
- * A typed client for the keasy API. Every non-2xx throws a kernel `Problem` (or an {@link HttpError});
+ * A typed client for the keasy API. Every non-2xx throws a shared `Problem` (or an {@link HttpError});
  * the host injects `fetch` to attach its own credentials.
  */
 export function createApiClient(options: { baseUrl: string; fetch?: typeof fetch }) {

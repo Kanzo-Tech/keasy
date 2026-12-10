@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
-import type { JoinGraph } from "@kanzo-tech/relations";
 import { useClauses, useMosaic } from "@kanzo-tech/ui/analytics";
 import { Badge, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot } from "@kanzo-tech/ui";
 import { Chat, ChatSkeleton } from "@kanzo-tech/ai";
@@ -21,13 +20,13 @@ import { useDashboardStore } from "./dashboard-store";
 
 /**
  * The Ask panel — `@kanzo-tech/ai/data` over the graph (`useGraphAsk`, which the assistant's chat
- * reads its preview through too): the catalog's join graph and what it holds, each question one run of the `ask` Task on the page's engine under
+ * reads its preview through too): graphar's `Graph` and what it holds, each question one run of the `ask` Task on the page's engine under
  * the page's one selection (`useAskChat`), its own checked offers as the pills (`askOffers`), and each
  * answer an `AnswerCard` — the dashboard tile it is, which *Filter the page to these rows* narrows the
  * page to (when it filters at all), *Add to the dashboard* adds to the Dashboard view's saved
  * document, and *Open on the dashboard* then shows there — with `AskChips` under it, each part of
  * what the answer was read as, open to its checked alternatives and asked again with no model.
- * Nothing here writes SQL, and neither does the model: it fills a spec, and the relation is computed.
+ * Nothing here writes SQL, and neither does the model: it fills a spec, and the graph's `match` reads it.
  */
 export function AskPanel() {
   return (
@@ -61,8 +60,8 @@ function AskEmpty() {
  * generated is a wait in front of whatever the person asks: once a question is theirs — typed and sent,
  * or handed over by the assistant — none starts and the one in flight is stopped (`hasAsked`).
  */
-function useStarters(graph: JoinGraph, asked: boolean) {
-  const { name: catalog } = useAttachedGraph();
+function useStarters(asked: boolean) {
+  const { name: catalog, graph, engine } = useAttachedGraph();
   const { selection } = useMosaic();
   const model = useModel();
   const queryClient = useQueryClient();
@@ -73,7 +72,7 @@ function useStarters(graph: JoinGraph, asked: boolean) {
   const queryKey = [...graphKey(catalog), "starters", String(selection.predicate(null) ?? "")];
   const starters = useQuery({
     queryKey,
-    queryFn: ({ signal }) => askOffers({ model, graph, selection, signal }),
+    queryFn: ({ signal }) => askOffers({ model, graph, engine, selection, signal }),
     staleTime: Infinity,
     retry: false,
     enabled: ready && !asked,
@@ -119,7 +118,7 @@ function SubsetPill() {
 }
 
 function AskChat() {
-  const { chat, graph } = useGraphAsk();
+  const { chat, over } = useGraphAsk();
   // The download started when the graph opened (`usePreloadModel`); the badge says how it stands.
   const load = useModelLoad();
   // The question the assistant handed over (`?q=`), asked once the model is ready.
@@ -128,7 +127,7 @@ function AskChat() {
   // Read before `useHandedQuestion` takes it off the URL: a question handed over is the person's.
   const [handed] = useState(isHanded);
   const asked = hasAsked({ handed, messages: chat.messages.length, status: chat.status });
-  const starters = useStarters(graph, asked);
+  const starters = useStarters(asked);
   const adding = useAdding();
 
   return (
@@ -141,7 +140,7 @@ function AskChat() {
         describe={describeProblem}
         className="p-2"
         // Each answer the dashboard tile it is, with its chips; a decision Ask needs, as a question.
-        data={askParts({ graph, send: (message) => void sendMessage(message), adding })}
+        data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
             <ModelStatus />

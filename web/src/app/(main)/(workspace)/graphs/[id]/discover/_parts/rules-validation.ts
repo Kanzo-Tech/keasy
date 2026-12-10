@@ -11,16 +11,33 @@ import { usePick } from "@kanzo-tech/graph";
 import type { RdfFindingGroup, RdfFindingGroups, RdfPlace, Shapes, ShapeModelJson, TermValue } from "@kanzo-tech/rudof-wasm";
 import { type FindingSeverity, type FindingTally, tallyFindings } from "@kanzo-tech/ui";
 import { queryClient } from "@/lib/api/query-client";
-import { graphKey, mappingQuery, useAttachedGraph, useGraphKey, useVertices } from "@/lib/fossil/graph";
+import { GRAPH_KEY, graphKey, rdfQuery, useAttachedGraph, useVertices } from "@/lib/fossil/graph";
 import { rudof } from "@/lib/fossil/rudof";
+import { ClientError } from "@/lib/errors";
 
 /**
  * A graph's rules, run by rudof on the page's one DuckDB over the graph as RDF — the
- * `"<graph>".triples` view rudof makes of the graph's mapping (`Mapping.triples`, over the graph's
- * own tables, nothing materialised). rudof parses the file, validates the triples whose subjects are
- * in the page's subset, and writes the Shape Fragment of what conforms with the focus nodes that
- * conform beside it; keasy only says which subset and reads the answer back.
+ * `"<graph>".triples` view over graphar's `rdf(graph).match()`, every triple of the graph as SQL over
+ * its own views, nothing materialised, in the columns rudof reads ({@link triplesFor}). rudof parses
+ * the file, validates the triples whose subjects are in the page's subset, and writes the Shape
+ * Fragment of what conforms with the focus nodes that conform beside it; keasy only says which subset
+ * and reads the answer back. rudof is here for SHACL alone: what the graph means as RDF is graphar's.
  */
+
+/** A term's kind as rudof spells it — `I`, `B`, `L` — and its value: a blank node's label, without `_:`. */
+const kindOf = (term: string) => `CASE WHEN starts_with(${term}, '_:') THEN 'B' ELSE 'I' END`;
+const valueOf = (term: string) => `CASE WHEN starts_with(${term}, '_:') THEN ${term}[3:] ELSE ${term} END`;
+
+/**
+ * graphar's triples (`subject, predicate, object, term_type, datatype, language`, a blank node
+ * `_:label`) in the seven columns rudof's SHACL reads: `s_type, s_value, p, o_type, o_value,
+ * o_datatype, o_lang`, a kind `I`, `B` or `L`, and no datatype or language as `''`.
+ */
+export const triplesFor = (sql: string) =>
+  `SELECT ${kindOf("subject")} AS s_type, ${valueOf("subject")} AS s_value, predicate AS p, ` +
+  `CASE term_type WHEN 'IRI' THEN 'I' WHEN 'BlankNode' THEN 'B' ELSE 'L' END AS o_type, ` +
+  `CASE WHEN term_type = 'BlankNode' THEN ${valueOf("object")} ELSE object END AS o_value, ` +
+  `coalesce(datatype, '') AS o_datatype, coalesce(language, '') AS o_lang FROM (${sql})`;
 
 /** The rules file as rudof read it: the shapes it runs, and the model a reader names them by. */
 export interface ReadRules {
@@ -103,11 +120,10 @@ export function useRules(rules: ReadRules | undefined, text: string) {
   // Re-rendered on every clause, only so the badge can say the subset moved since the last check.
   useClauses(useMosaic().selection);
   const vertices = useVertices();
-  const key = useGraphKey();
   const predicate = pick.predicate();
   const triples = String(new TableRefNode([catalog, "triples"]));
   const subset = predicate.length
-    ? String(Query.from(vertices).select({ s_type: literal("I"), s_value: column("subject") }).where(predicate))
+    ? String(Query.from(vertices).select({ s_type: sql`${kindOf("subject")}`, s_value: sql`${valueOf("subject")}` }).where(predicate))
     : undefined;
 
   const [state, setState] = useState<{ checked?: Checked; checking: boolean; failure?: unknown }>({ checking: false });
@@ -122,13 +138,9 @@ export function useRules(rules: ReadRules | undefined, text: string) {
    */
   const prepared = async (over: string | undefined, name: string, signal: AbortSignal) => {
     const attachedTo = await engine({ signal });
-    const mapping = await queryClient.fetchQuery(mappingQuery(graph));
-    await mapping.triples({
-      engine: attachedTo,
-      into: triples,
-      tables: (table) => String(new TableRefNode([catalog, table])),
-      signal,
-    });
+    const read = await queryClient.fetchQuery(rdfQuery(graph));
+    if (!read) throw new ClientError("graph/unreadable", "This graph cannot be read as RDF.", "its graph document names no mapping");
+    await attachedTo.query(`CREATE OR REPLACE VIEW ${triples} AS ${triplesFor(read.match().sql)}`, { signal });
     if (over === undefined) return { attachedTo, focus: undefined };
     const focus = new TableRefNode([catalog, name]);
     await attachedTo.query(String(createTable(focus, over, { view: true, replace: true })), { signal });
@@ -191,7 +203,7 @@ export function useRules(rules: ReadRules | undefined, text: string) {
   const publish = async (subjects: ExprNode, label: string) => {
     // Asked for by a press, and nothing stops it once asked: a signal that never aborts.
     const { signal } = new AbortController();
-    const ids = numbers(await graph.engine.query(String(Query.from(vertices).select(key).where(subjects)), { signal }), key);
+    const ids = numbers(await graph.engine.query(String(Query.from(vertices).select(GRAPH_KEY).where(subjects)), { signal }), GRAPH_KEY);
     pick.pick(ids, label);
   };
 
@@ -253,7 +265,7 @@ export function useRules(rules: ReadRules | undefined, text: string) {
       const { signal } = new AbortController();
       const { attachedTo, focus } = await prepared(subset, "rules_focus", signal);
       await rules!.shapes.fragment({ table: triples, focus, engine: attachedTo, into, conforming, signal });
-      await publish(sql`${column("subject")} IN (SELECT s_value FROM ${conforming})`, label);
+      await publish(sql`${column("subject")} IN (SELECT CASE s_type WHEN 'B' THEN '_:' || s_value ELSE s_value END FROM ${conforming})`, label);
     },
   };
 }
@@ -275,7 +287,7 @@ export interface Rule {
 /** The last segment of an IRI: what a reader calls the type or the property. */
 const local = (iri: string) => iri.slice(Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/")) + 1) || iri;
 
-/** A shape's node as `model()` names it: its IRI, or `_:` and the label of a blank node. */
+/** A node as `model()` names a shape and the graph spells a subject: its IRI, or `_:` and the label of a blank node. */
 const shapeId = (node: TermValue) => (node.termType === "BlankNode" ? `_:${node.value}` : node.value);
 
 /**
@@ -313,10 +325,11 @@ export function rulesOf(model: ShapeModelJson, checked: Checked["findings"]): Ru
 export const tallyOf = (rules: readonly Rule[]): FindingTally => tallyFindings(rules.flatMap((rule) => rule.groups));
 
 /**
- * The focus nodes of groups, each once: a node that fails two constraints is one vertex on the page.
+ * The focus nodes of groups, each once, spelled as the graph's `subject` column spells them — a blank
+ * node `_:label` — so a node that fails two constraints is one vertex on the page.
  * `severity` keeps the groups of one severity.
  */
 export function nodesOf(groups: readonly Pick<RdfFindingGroup, "places" | "severity">[], severity?: FindingSeverity): string[] {
   const kept = severity ? groups.filter((group) => group.severity === severity) : groups;
-  return [...new Set(kept.flatMap((group) => group.places.map((place) => place.focus.value)))];
+  return [...new Set(kept.flatMap((group) => group.places.map((place) => shapeId(place.focus))))];
 }

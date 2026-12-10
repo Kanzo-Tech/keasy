@@ -1,106 +1,92 @@
 # The graph keasy reads
 
-Status: written against fossil's GraphAr writer (fossil `main`, PR #48) and kanzo-ui 0.47. The
-versions are not released when this is written (see the pull request); the code states the versions
-it will run on, and was run against local builds of them.
+Status: written against fossil 0.3.0-alpha.35, `@kanzo-tech/graphar` 0.1.0-alpha.4 and kanzo-ui
+0.51, and run against them in keasy's tests; the end-to-end suite runs it against the dev stack.
 
-What a run writes is an Apache GraphAr graph, `fossil.graph.yml` and its Parquet chunks, and beside it
-`mapping.ttl`, an RML-Core mapping that says what the tables mean as RDF. It replaces the `fossil/1`
-format (`fossil.json` and a Parquet file per table) that keasy attached with fossil's former `attach`.
-fossil's side of this is its [format](https://kanzo-tech.github.io/fossil-lang/docs/format) and
-[design](https://kanzo-tech.github.io/fossil-lang/docs/design/graphar); this page is keasy's part:
-what it composes, and what it does when a graph is not one.
+A run is fossil's artefact and graphar's writer. fossil runs nothing: `program.artefact()` is one
+DuckDB query whose rows are the program's triples `(s, type, p, o, datatype, lang)`, ordered by
+subject, with the shape documents they conform to. keasy runs the query on the page's engine, over
+the sources read under the credentials `mount` vends, and `@kanzo-tech/graphar/write` writes the
+triples as an Apache GraphAr graph — `graph.graph.yml`, its Parquet chunks, and beside them the
+RML-Core mapping and the shape document the graph document names in its `extra_info`. Every file is
+written through `@fossil-lang/storage`'s `writer`, under the credential vended for the graph's job:
+the host never signs a URL.
 
 ## keasy composes; there is no reader package
 
-fossil keeps no reader of its own. keasy does what the format page's recipe says, in two small
-modules:
+Three small modules, each a composition of the packages' own doors:
 
-- **`lib/fossil/attach.ts`** — `mount` (`@fossil-lang/storage`) for the read credential of a job's
-  prefix, then `attachGraph` (`@kanzo-tech/graphar-duckdb`) over the files that prefix holds, or over
-  the buffers a run into memory answered (`attachFiles`, the assistant's preview). It answers the
-  catalog name SQL uses (`"<name>"."<Type>"`, and the five `graphar_*` relations), and the text of
-  `mapping.ttl`, read from where the graph is.
-- **`lib/fossil/rudof.ts`** — rudof's module, loaded once and only when something reads RDF, and
-  `Mapping.parse` over that text.
+- **`lib/fossil/run.ts`** — `runInto`: `open`, `describe` and `artefact` (`@fossil-lang/wasm`), the
+  query run on the engine a batch at a time from a temporary table, the rows grouped by subject, and
+  `write(put, { rdf: { shapes, subjects } })`. `put` is the job's `writer`, or a map in memory for the
+  assistant's preview.
+- **`lib/fossil/attach.ts`** — `mount` for the read credential of a job's prefix, then graphar's
+  `attach` over the files that prefix holds, or over the buffers a run into memory answered
+  (`attachFiles`). It answers graphar's `Graph`: the vertex and edge types with their counts and
+  properties, and the reads as SQL (`vertex`, `links`, `values`, `match`).
+- **`lib/fossil/graph.tsx`** — the `Graph` cached under the graph (`graphKey`), handed to the page's
+  `MosaicProvider`, and `rdfQuery`: `rdf(graph)` from `@kanzo-tech/graphar/rdf`, read when something
+  asks for RDF — the rules — and not before.
 
-Everything that read `fossil_tables`, `fossil_columns` or `triples` now reads the join graph that
-`@kanzo-tech/graph`'s `readJoinGraph` makes of the catalogue (`GraphScope` holds it, cached under the
-graph), or the mapping.
+Everything that read the join graph (`@kanzo-tech/relations`, gone in kanzo-ui 0.51) reads the
+`Graph`: the canvas (`GraphRoot graph`), the dashboards (a `Pattern` per dashboard, `byPattern`),
+Ask (`useAskChat({ graph, engine })`) and the overview.
 
-*What would reverse it:* a second host of the same 80 lines — the graph viewer in another product —
-then `mount` and `attachGraph` become one call in fossil or kanzo-ui, as `attach` was. Until there is
-one, a call that has one caller is not a package.
+*What would reverse it:* a second host of the same composition — the graph viewer in another product —
+then `runInto` and the attach become one call in fossil or graphar. Until there is one, a call that
+has one caller is not a package.
 
-## The mapping describes the graph after its first paint
+## What the graph means as RDF is graphar's
 
-GraphAr states a graph's tables and column types and has no word for a class, a predicate, a datatype
-or a label. Those are in `mapping.ttl`. `GraphScope` reads the graph's join graph (suspending, as
-before), draws it, and **then** parses the mapping and gives the page `withMapping(graph,
-mapping.model())`: the picker, Ask's chips (`typeWords`) and a column's label read the `rdfs:label`s
-in the page's language, and a year declared `xsd:gYear` is a time. Until the mapping is read, and if
-it cannot be, the page shows the names the tables have, and the failure is said once by the toast
-path every failed read takes ("The graph's labels could not be read").
+GraphAr states a graph's tables and column types and has no word for a class, a predicate, a
+datatype or a label. graphar-rdf writes those beside the graph — the mapping and the shapes — and
+`rdf(graph)` reads them: each type's class and shape, each property's predicate, term type and
+datatype, the labels the shape document gives, and `match`, the triples as SQL over the graph's own
+views. keasy parses no mapping of its own. rudof is loaded for SHACL alone.
 
-This is fossil's own rule for the graph page: nothing on it waits for RDF to be parsed before the
-first paint, because the graph's tables never need it. rudof's module is the cost, and it is paid once
-per tab, after the draw.
+*What would reverse it:* a reading of RDF that graphar's does not give — a predicate the shapes do
+not label, a term map it does not read — that a screen needs. Then it is added to graphar's `rdf`,
+not read beside it here.
 
-*What would reverse it:* a first paint people see change — the names replaced by labels a moment
-later. Then `GraphScope` suspends on the mapping as it does on the join graph, and the cost of
-rudof's module moves before the draw.
+## The rules read the graph as triples, through graphar
 
-**What the mapping does not yet reach.** fossil writes a relation, and a multi-valued or
-language-tagged property, as a triples map over a SQL query (`rml:SQL2008Query`), not as a
-`rml:parentTriplesMap`; `withMapping` describes the relations that name a parent and the columns of
-a table-sourced triples map. So the labels of types and of single-valued columns arrive, and the
-label of an edge or of a multi-valued property does not: they read as their names in words. Run against
-fossil's `docs/programs/labels` with `withMapping` and `typeWords` on 2026-10-15: *Nobel laureate* and
-*galardonado con el Nobel* for `Person`, *birth date* for `birthDate`, and `awarded` (no label) for
-`Person_awarded_Prize`. This is kanzo-ui's to close, and the reason it is written here is that the
-pull request that adds the mapping to the graph (kanzo-ui #224) was written against the other shape.
-
-## The rules read the graph as triples, through the mapping
-
-The rules page validates a SHACL document over `"<graph>".triples`, a seven-column view that used to
-come with the graph. It is now `Mapping.triples` over the graph's own tables, **made on each check**
-(`create or replace`, a query and no data: nothing is materialised, DuckDB unfolds it when it is read),
-by `useRules` before rudof validates. A graph with no mapping, or one that rudof refuses, is a
-check that fails with rudof's own message; the graph page does not need it.
+The rules page validates a SHACL document over `"<graph>".triples`, a view of graphar's triples in the
+seven columns rudof reads — `s_type, s_value, p, o_type, o_value, o_datatype, o_lang`, a term's kind
+`I`, `B` or `L` and a blank node by its label — **made on each check** (`create or replace`, a query
+and no data: DuckDB unfolds it when it is read) by `useRules` before rudof validates
+(`rules-validation.ts`, `triplesFor`). The focus nodes are the subset's vertices by their `subject`
+column, spelled the same way. A graph whose document names no mapping is a check that fails as
+`graph/unreadable`; the graph page does not need it.
 
 *What would reverse it:* a check slower than the same one over a stored table — measured on a graph of
-the size of LDBC SNB — then the view becomes a table, made once per graph and dropped with it.
+the size of LDBC SNB — then the view becomes a table, made once per graph and dropped with it; or
+rudof reading graphar's columns as they are, which makes the view a name.
 
 ## The overview asks no question of its own
 
-The overview's vertex and edge tables are the join graph's types and edges (`rows`, `columns`), with
-`vertices` — every type as one relation, the canvas's — left out, and the global id left out of a type's
-columns: it is the graph's own arithmetic over GraphAr's per-type index, not a column the type has.
+The overview's vertex and edge tables are the `Graph`'s `vertexTypes` and `edgeTypes`, with their
+counts and properties as the graph document and its chunks say them.
 
 ## A graph built before this is not read; build it again
 
-**There is no compatibility.** `attachGraph` opens `fossil.graph.yml`. A graph that a `fossil/1`
-writer wrote has `fossil.json` and `vertex/<Type>.parquet` and no `fossil.graph.yml`; attaching it
-fails as `unreadable`, and keasy says so in its own words under the code `graph/unreadable`: *This
-graph's files cannot be read. It was built before graphs were written as Apache GraphAr, or its files
-are damaged. Build it again to open it.*
+**There is no compatibility.** keasy attaches `graph.graph.yml`. A graph that fossil's former
+executor wrote is `fossil.graph.yml`, with no mapping named in its `extra_info`, so neither the attach
+nor `rdf` reads it; attaching it fails as `unreadable`, and keasy says so in its own words under the
+code `graph/unreadable`: *This graph's files cannot be read. It was built before graphs were written
+as Apache GraphAr, or its files are damaged. Build it again to open it.*
 
-What keasy stores about a graph's output is two columns of `graphs`, `folder` (where the output lands
-under the sink) and `report` (fossil's run report, `{ location, dropped }`, opaque), and neither is read
-to open a graph: the page mounts the job and reads `fossil.graph.yml` under it. So **nothing in the
-database needs rewriting, and every completed graph needs to be run again**: *Run* on the graph writes
-a GraphAr graph under the same folder. The files of the earlier format stay in the folder, unread (a
-GraphAr graph is `vertex/<Type>/…` and `edge/…`, and the earlier one's `vertex/<Type>.parquet` is a
-different path), and go with the folder.
+What keasy stores about a graph's output is `folder` (where the output lands under the sink), and it
+is not read to open a graph: the page mounts the job and reads `graph.graph.yml` under it. So
+**nothing in the database needs rewriting, and every completed graph needs to be run again**: *Run*
+on the graph writes the graph under the same folder; the earlier files stay there, unread, and go
+with the folder.
+
+A saved dashboard is a spec per relation of the join graph (`byRelation`) and kanzo-ui 0.51 keys it by
+pattern (`byPattern`), refusing the earlier document. The Dashboard view says so in place of the
+dashboard, and saving one replaces it; nothing is migrated.
 
 *What would reverse it:* a deployment with graphs nobody can run again — the sources gone — and a
-need to read what they hold. Then the reader of `fossil/1` is not restored in keasy: the graphs are
-converted once, outside it, by running the old fossil and the new one over the same sources.
-
-The dev examples (`infra/dev/examples`) are programs, not outputs, and are run as they were. The new
-writer refuses what the old did not (a relative subject, a repeated subject, a parallel edge; fossil's
-format page lists them as `write/*` codes), so a program that depended on that is refused at its run
-and says why; the four dev programs were **not** run against it (their data is fetched by `make seed`).
+need to read what they hold. Then the graphs are converted once, outside keasy, not read here.
 
 ## Ask's offers yield to the person's question
 
@@ -108,9 +94,9 @@ Ask proposes questions to start from (`askOffers`) when the conversation is empt
 takes its calls in turn, so an offer being generated stands between the person and their own question.
 They now yield: once a question is the person's — typed and sent, handed over by the assistant's link
 (`?q=`), or an answer on its way — no offer starts, and one in flight is stopped (`hasAsked`,
-`ask-handoff.ts`; `ask-panel.tsx` cancels the query's signal). The assistant's `requirements` chips are
-not changed: `useTask` has no cancel, and they are asked once per accepted model, before a typed
-question can exist.
+`ask-handoff.ts`; `ask-panel.tsx` cancels the query's signal). The assistant's question chips are
+not changed: they are written from the preview's graph and held by Ask's oracles, and no model is
+asked for them.
 
 *What would reverse it:* offers that are cheap enough not to be a wait — a model that answers in
 less than the person takes to press Send. Then they run beside the question again.

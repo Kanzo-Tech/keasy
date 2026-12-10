@@ -1,4 +1,4 @@
-import { DiscoverPage, saveDashboard } from "../support/app";
+import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { discoverUrl } from "../support/fixtures";
 import { agreedCount, counted, expect, figured, test, unfiltered } from "../support/smoke";
 
@@ -9,7 +9,7 @@ import { agreedCount, counted, expect, figured, test, unfiltered } from "../supp
  */
 
 /** Comments that reply to a post, each with the post it replies to: 74,256 of the 151,043 comments. */
-const RELATION = "Comment>replyOfPost>Post";
+const RELATION = picked("Comment", [["replyOfPost", "Post"]]);
 const PATHS = 74_256;
 
 // 341,661 vertices: every view of them takes longer than the shop's 20.
@@ -17,17 +17,17 @@ test.describe.configure({ timeout: 300_000 });
 
 /** One tile of every kind and every chart mark, over a relation with a hop — a join. */
 const DASHBOARD = {
-  filters: [{ field: "browserUsed" }],
+  filters: [{ field: "comment.browserUsed" }],
   tiles: [
     { id: "count", kind: "stat", title: "Replies", measure: { op: "count" } },
-    { id: "length", kind: "stat", title: "Mean reply length", measure: { op: "avg", field: "length" } },
-    { id: "bar", kind: "chart", span: 1, type: "bar", title: "By browser", x: "browserUsed", y: { op: "count" } },
-    { id: "line", kind: "chart", span: 1, type: "line", title: "Length over time", x: "creationDate", y: { op: "avg", field: "length" } },
-    { id: "area", kind: "chart", span: 1, type: "area", title: "Posts replied to over time", x: "replyOfPost.creationDate", y: { op: "count" } },
-    { id: "histogram", kind: "chart", span: 1, type: "histogram", title: "By reply length", x: "length", y: { op: "count" } },
-    { id: "dot", kind: "chart", span: 1, type: "dot", title: "Reply against post", x: "replyOfPost.length", y: { op: "value", field: "length" } },
-    { id: "fit", kind: "chart", span: 1, type: "regression", title: "Fit of reply against post", x: "replyOfPost.length", y: { op: "value", field: "length" } },
-    { id: "rows", kind: "table", span: 3, title: "Reply rows", columns: ["browserUsed", "length", "replyOfPost.length"] },
+    { id: "length", kind: "stat", title: "Mean reply length", measure: { op: "avg", field: "comment.length" } },
+    { id: "bar", kind: "chart", span: 1, type: "bar", title: "By browser", x: "comment.browserUsed", y: { op: "count" } },
+    { id: "line", kind: "chart", span: 1, type: "line", title: "Length over time", x: "comment.creationDate", y: { op: "avg", field: "comment.length" } },
+    { id: "area", kind: "chart", span: 1, type: "area", title: "Posts replied to over time", x: "post.creationDate", y: { op: "count" } },
+    { id: "histogram", kind: "chart", span: 1, type: "histogram", title: "By reply length", x: "comment.length", y: { op: "count" } },
+    { id: "dot", kind: "chart", span: 1, type: "dot", title: "Reply against post", x: "post.length", y: { op: "value", field: "comment.length" } },
+    { id: "fit", kind: "chart", span: 1, type: "regression", title: "Fit of reply against post", x: "post.length", y: { op: "value", field: "comment.length" } },
+    { id: "rows", kind: "table", span: 3, title: "Reply rows", columns: ["comment.browserUsed", "comment.length", "post.length"] },
   ],
 };
 

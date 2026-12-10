@@ -1,18 +1,18 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo, type ReactNode } from "react";
-// eslint-disable-next-line no-restricted-imports -- the mapping describes the graph after its first paint; a mapping that cannot be read leaves the graph in the names its tables have
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { createContext, use, type ReactNode } from "react";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { engine, type Engine } from "@kanzo-tech/mosaic/engine";
 import type { TableExpr } from "@kanzo-tech/mosaic";
-import { readJoinGraph, withMapping, type JoinGraph, type MappingModel } from "@kanzo-tech/relations";
-import { MosaicProvider, useMosaic } from "@kanzo-tech/ui/analytics";
+import type { Graph } from "@kanzo-tech/graphar";
+import { rdf } from "@kanzo-tech/graphar/rdf";
+import { verticesOf } from "@kanzo-tech/graph";
+import { MosaicProvider } from "@kanzo-tech/ui/analytics";
 import { settled } from "@/lib/api/settled";
 import { toastError } from "@/lib/errors";
-import { type Attachment, attachJob } from "@/lib/fossil/attach";
+import { attachJob } from "@/lib/fossil/attach";
 import { graphKey, RELEASE_FAILED } from "@/lib/fossil/graph-cache";
 import { host } from "@/lib/fossil/host";
-import { parseMapping } from "@/lib/fossil/rudof";
 
 /** Everything read off a graph is read once, and dropped with the page. */
 export const ONCE = { staleTime: Infinity, gcTime: 0, retry: false } as const;
@@ -27,17 +27,18 @@ export { graphKey };
 export const GRAPH_GC_MS = 5 * 60_000;
 
 /**
- * A graph attached under {@link AttachedGraph.name} to the page's one engine: a graph's output, GraphAr's
- * `attachGraph` over the credential {@link host} vends for it (`lib/fossil/attach.ts`) — or the
- * assistant's preview, answered in memory (`lib/fossil/preview.ts`). SQL names it
- * `"<name>"."<Type>"`, and what it holds is its `graphar_*` relations, asked through the engine
- * by whoever needs to know; what its tables mean is `mapping.ttl` beside it (`mappingQuery`).
- * Everything read off a graph is keyed and named by `name`.
+ * A graph attached under {@link AttachedGraph.name} to the page's one engine: a graph's output,
+ * graphar's `attach` over the credential {@link host} vends for it (`lib/fossil/attach.ts`) — or the
+ * assistant's preview, written in memory (`lib/fossil/preview.ts`). SQL names it
+ * `"<name>"."<Type>"`; its `Graph` describes its types, edges and properties, and every read of it
+ * is SQL the engine runs. What it means as RDF is `rdf(graph)` (`rdfQuery`). Everything read off a
+ * graph is keyed and named by `name`.
  */
 export interface AttachedGraph {
   /** What SQL calls it, and what its cached reads are keyed under ({@link graphKey}). */
   name: string;
-  attachment: Attachment;
+  /** graphar's `Graph`, the one every part of the page takes. */
+  graph: Graph;
   /** The page's one engine, the graph attached to it: what the charts, the graph and the Ask agent read through. */
   engine: Engine;
 }
@@ -64,22 +65,22 @@ export function graphQuery(graphId: string) {
  * {@link graphQuery}'s options, for any graph: cached under `name`, attached by `attachTo` on the
  * page's engine, and given back as every graph is (`releaseGraphs`).
  */
-export function graphOf(name: string, attachTo: (engine: Engine, signal: AbortSignal) => Promise<Attachment>) {
+export function graphOf(name: string, attachTo: (engine: Engine, signal: AbortSignal) => Promise<Graph>) {
   return queryOptions({
     queryKey: graphKey(name),
     queryFn: async ({ signal }): Promise<AttachedGraph> => {
       const attachedTo = await engine({ signal });
-      const attachment = await attachTo(attachedTo, signal);
+      const graph = await attachTo(attachedTo, signal);
       // The cache gave up on this attach while it was out — the entry removed, reset, or its last
       // reader gone — and drops what it resolves to, so no `removed` event will ever carry it.
-      // `attachGraph` rejects on an abort only when a step fails, so one that ran to the end lands here:
+      // `attach` rejects on an abort only when a step fails, so one that ran to the end lands here:
       // it is given back now, or nothing ever would.
       // Nothing waits on this query any more, so a detach that fails is said here, by the failure path.
       if (signal.aborted) {
-        await attachment.detach().catch((err: unknown) => toastError(err, RELEASE_FAILED));
+        await graph.detach().catch((err: unknown) => toastError(err, RELEASE_FAILED));
         signal.throwIfAborted();
       }
-      return { name, attachment, engine: attachedTo };
+      return { name, graph, engine: attachedTo };
     },
     ...ONCE,
     gcTime: GRAPH_GC_MS,
@@ -108,56 +109,27 @@ export function GraphProvider({ graphId, children }: { graphId: string; children
 }
 
 /**
- * The graph's mapping, parsed (`mapping.ttl` beside it, by rudof's `Mapping`): what its tables mean
- * as RDF — classes, predicates, datatypes, labels — and the relation of triples the rules validate.
- * Read after the graph's first paint and not before: nothing on the graph page waits for rudof.
+ * The graph as RDF (`@kanzo-tech/graphar/rdf`): its types and properties with what the mapping the
+ * writer saved beside it says of them, and `match`, its triples as SQL. `null` for a graph whose
+ * document names no mapping. Read when something asks — the rules — and not before.
  */
-export function mappingQuery(graph: AttachedGraph) {
+export function rdfQuery(graph: AttachedGraph) {
   return queryOptions({
-    queryKey: [...graphKey(graph.name), "mapping"],
-    queryFn: async ({ signal }) => parseMapping(await graph.attachment.mapping({ signal })),
+    queryKey: [...graphKey(graph.name), "rdf"],
+    queryFn: ({ signal }) => rdf(graph.graph, { signal }),
     ...ONCE,
   });
 }
 
-/**
- * An attached graph to everything under it — a graph's, or a preview's. The graph's join graph is
- * read before the scope's `MosaicProvider`, which builds its one selection over it: a clause on one
- * relation reaches a part reading another. Suspends while the join graph is read; the graph is then
- * described by the mapping (`withMapping`) as soon as it is read, so the types, the relations and
- * the columns are called by their labels and a year is a time, and until then, or if it cannot be
- * read, by their names.
- */
+/** An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's `MosaicProvider`. */
 export function GraphScope({ graph, children }: { graph: AttachedGraph; children: ReactNode }) {
-  const plain = settled(
-    useSuspenseQuery({
-      queryKey: [...graphKey(graph.name), "join-graph"],
-      queryFn: ({ signal }) => readJoinGraph(graph.engine, graph.name, { signal }),
-      ...ONCE,
-    }),
-  );
-  const mapping = useQuery(mappingQuery(graph));
-  const failure = mapping.error;
-  useEffect(() => {
-    if (failure) toastError(failure, "The graph's labels could not be read");
-  }, [failure]);
-  const joins = useMemo(() => (mapping.data ? withMapping(plain, mapping.data.model()) : plain), [plain, mapping.data]);
   return (
     <GraphContext value={graph}>
-      <MosaicProvider engine={graph.engine} joins={joins} onFailure={chartFailed}>
+      <MosaicProvider engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
         {children}
       </MosaicProvider>
     </GraphContext>
   );
-}
-
-/**
- * What the graph's mapping states, as `withMapping` and `GraphRoot` read it (rudof's `Mapping.model()`):
- * `undefined` until it is read, and if it cannot be, so the graph draws without waiting on rudof.
- */
-export function useMappingModel(): MappingModel | undefined {
-  const { data } = useQuery(mappingQuery(useAttachedGraph()));
-  return useMemo(() => data?.model(), [data]);
 }
 
 export function useAttachedGraph(): AttachedGraph {
@@ -166,30 +138,15 @@ export function useAttachedGraph(): AttachedGraph {
   return graph;
 }
 
-/** The column the graph keys a vertex by — GraphAr numbers vertices within a type, and the graph's own global id is the same in every vertex type. */
-export function useGraphKey(): string {
-  return useVerticesType().key;
-}
-
-/** The graph's join graph — its types and the edges between them — the one the page's `MosaicProvider` holds. */
-export function useJoinGraph(): JoinGraph {
-  const { joins } = useMosaic();
-  if (!joins) throw new Error("useJoinGraph must be used within GraphProvider");
-  return joins;
-}
+/** The global id the graph view reads every vertex by, `@kanzo-tech/graph`'s, the same in every vertex type. */
+export const GRAPH_KEY = "dense_id";
 
 /**
- * Every vertex of the graph as one relation — the join graph's `vertices`, kanzo-ui's union of every
- * vertex type: its key, its `subject` (the primary key, the IRI the mapping makes of it) and every
- * column the types share. It is what a selection on the graph filters whatever the type, so it is the
- * relation a panel scopes by: the Ask panel's subset count, and the rules' focus nodes read back as
- * vertices.
+ * Every vertex of the graph as one relation (`@kanzo-tech/graph`'s `verticesOf`): its global id,
+ * {@link GRAPH_KEY}, and every property the types share — `subject`, the IRI, among them. It is what a
+ * selection on the graph filters whatever the type, so it is the relation a panel scopes by: the
+ * Ask panel's subset count, and the rules' focus nodes read back as vertices.
  */
-function useVerticesType() {
-  return useJoinGraph().types.find((t) => t.name === "vertices")!;
-}
-
-/** {@link useVerticesType}'s relation. */
 export function useVertices(): TableExpr {
-  return useVerticesType().table;
+  return verticesOf(useAttachedGraph().graph).table;
 }

@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { Profiled } from "@fossil-lang/types";
+import { engine } from "@kanzo-tech/mosaic/engine";
 import { http, invalidate, retryable, type Schemas } from "@/lib/api/client";
 import { bounds } from "@/lib/api/spec";
 import { host } from "@/lib/fossil/host";
-import { runInto } from "@/lib/fossil/executor";
+import { runInto } from "@/lib/fossil/run";
 import { toastError, wireOf } from "@/lib/errors";
 
 /**
@@ -138,13 +138,13 @@ const STOPPED = "Stopped";
 
 /**
  * Run `graph` here — the server has made this caller its runner (`POST /v1/graphs/{id}/run`). The browser
- * is the worker: it runs the program with fossil's executor (`run`, in a Web Worker) — sources read and the graph
- * written through credentials keasy vends to the runner alone — holding the lease while it does, and
- * reports how it ended. Only ever called from an explicit Run — the graph page's, or the assistant's
- * build; opening a page never runs anything. Answers how the run ended — the one already under way
- * here, when there is one — with what the profile answered handed to the run (`profiled`).
+ * is the worker: it runs the program's artefact on the page's engine and writes its triples as GraphAr
+ * (`runInto`) — sources read and the graph written through credentials keasy vends to the runner
+ * alone — holding the lease while it does, and reports how it ended. Only ever called from an explicit
+ * Run — the graph page's, or the assistant's build; opening a page never runs anything. Answers how the
+ * run ended — the one already under way here, when there is one.
  */
-export function startRun(graph: Schemas["Graph"], { profiled }: { profiled?: Profiled } = {}): Promise<RunOutcome> {
+export function startRun(graph: Schemas["Graph"]): Promise<RunOutcome> {
   const graphId = graph.id;
   const program = graph.script;
   const running = live.get(graphId);
@@ -163,11 +163,12 @@ export function startRun(graph: Schemas["Graph"], { profiled }: { profiled?: Pro
 
   const ended = (async (): Promise<RunOutcome> => {
     try {
-      // `run` reads every document and source the program names through the host, writes the
-      // graph under the graph, or throws its `FossilError` — in fossil's own worker, so the page
-      // paints and its Stop is pressable while it does. What the graph holds, the graph says: keasy
-      // records only that the run completed, and asks again for as long as the lease is ours.
-      await runInto(program, { host, into: { job: graphId }, profiled, signal: run.signal });
+      // `runInto` reads every document and source the program names through the host, writes the
+      // graph under the graph, or throws — on the engine's worker, so the page paints and its Stop is
+      // pressable while it does. What the graph holds, the graph says: keasy records only that the
+      // run completed, and asks again for as long as the lease is ours.
+      const page = await engine({ signal: run.signal });
+      await runInto(program, { host, engine: page, into: { job: graphId }, signal: run.signal });
       ran = true;
       await held.report(() => reportStatus(graphId, { status: "completed" }));
       return { status: "completed" };
@@ -187,7 +188,7 @@ export function startRun(graph: Schemas["Graph"], { profiled }: { profiled?: Pro
         return { status: "cancelled" };
       } else {
         // The run failed — its `FossilError`, whose `problem` is the wire form — or never started:
-        // the executor did not load. Asked again until the lease would lapse; after that the sweep
+        // the engine or fossil did not load. Asked again until the lease would lapse; after that the sweep
         // ends the graph anyway, as `graph/abandoned`, and the problem is said here.
         await held
           .report(() => reportStatus(graphId, { status: "failed", problem: wireOf(err) }))

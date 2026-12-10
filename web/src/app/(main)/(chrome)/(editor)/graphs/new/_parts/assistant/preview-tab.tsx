@@ -95,7 +95,7 @@ function Answers({ graph, questions, onAnswered }: { graph: AttachedGraph; quest
  * no model, and a decision as a question.
  */
 function Asked({ questions, onAnswered }: { questions: readonly Question[]; onAnswered: Answered }) {
-  const { chat, graph } = useGraphAsk();
+  const { chat, over } = useGraphAsk();
   const ready = useModelLoad().state === "ready";
   const { messages, status, sendMessage } = chat;
   const sent = messages.filter((m) => m.role === "user").length;
@@ -120,7 +120,7 @@ function Asked({ questions, onAnswered }: { questions: readonly Question[]; onAn
       if (reply?.role === "assistant" && question) onAnswered(question.id, outcomeOf(reply));
     });
   }, [messages, streaming, questions, onAnswered]);
-  const parts = askParts({ graph, send: (message) => void sendMessage(message) });
+  const parts = askParts({ over, send: (message) => void sendMessage(message) });
   // A question and its answer are one cell: each answer under the question that asked it.
   return (
     <div className="flex flex-col gap-3" data-preview-answers="">

@@ -25,7 +25,7 @@ vi.mock("@/lib/ai", () => ({ usePreloadModel: () => {}, useModelLoad: () => load
 vi.mock("@/components/model-status", () => ({ ModelStatus: () => null }));
 vi.mock("@/lib/fossil/graph", () => ({ GraphScope: ({ children }: { children: unknown }) => children }));
 vi.mock("@/lib/fossil/ask", () => ({
-  useGraphAsk: () => ({ chat: { messages: ask.messages, status: "ready", sendMessage: ask.sendMessage, error: undefined }, graph: {}, over: {} }),
+  useGraphAsk: () => ({ chat: { messages: ask.messages, status: "ready", sendMessage: ask.sendMessage, error: undefined }, over: {} }),
 }));
 const doubles = vi.hoisted(() => ({
   usePreview: vi.fn((program: string | null) => ({ state: program === null ? "idle" : "running", graph: null, rerun: () => {} })),
@@ -38,7 +38,7 @@ const doubles = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/fossil/preview", () => ({ usePreview: doubles.usePreview }));
 vi.mock("../use-build", () => ({ useBuild: doubles.useBuild }));
-vi.mock("./use-assistant", () => ({ useAssistant: doubles.useAssistant }));
+vi.mock("./use-assistant", () => ({ useAssistant: doubles.useAssistant, useOffers: () => null }));
 vi.mock("@/lib/assistant-conversation", async (actual) => ({
   ...(await actual<typeof import("@/lib/assistant-conversation")>()),
   useAssistantConversation: (id: string | null) => ({
@@ -114,7 +114,7 @@ const base: AssistantChatProps = {
     things: [{ id: "laureates", name: "Laureates", count: 1018, holds: ["name", "gender", "birth_date"] }],
     relations: [{ id: "r", sentence: "Each award has a laureate, a category and a year.", example: ["Marie Curie", "Physics", "1903"] }],
   },
-  offers: [{ id: "q1", text: "Who has won more than one Nobel?", spec: { of: "Award", show: { kind: "chart", type: "bar", x: "laureate.name", y: { op: "count" } } } }],
+  offers: [{ id: "q1", text: "Who has won more than one Nobel?", spec: { match: [{ as: "award", type: "Award" }, { edge: "laureate" }, { as: "laureate", type: "Laureate" }], show: { kind: "chart", type: "bar", x: "laureate.name", y: { op: "count" } } } }],
   decisions: null,
   build: null,
   failures: [],
@@ -365,7 +365,7 @@ describe("the assistant, as a conversation", () => {
     ask.sendMessage.mockClear();
     load.state = "loading";
     try {
-      const spec = { of: "Award", show: { kind: "chart", type: "bar", x: "category", y: { op: "count" } } } as const;
+      const spec = { match: [{ as: "award", type: "Award" }], show: { kind: "chart", type: "bar", x: "award.category", y: { op: "count" } } } as const;
       const { host } = mount({
         selected: new Set(["nobel:laureates.csv"]),
         decisions: [],
@@ -387,7 +387,7 @@ describe("the assistant, as a conversation", () => {
   });
 
   it("marks a typed question by what the preview's Ask answered, and keeps the spec it read it as", async () => {
-    const spec = { of: "Laureate", show: { kind: "table", columns: ["name"] } };
+    const spec = { match: [{ as: "laureate", type: "Laureate" }], show: { kind: "table", columns: ["laureate.name"] } };
     ask.messages = [
       { id: "u", role: "user", parts: [{ type: "text", text: "Who won twice?" }] },
       { id: "a", role: "assistant", parts: [{ type: "data-ask", data: { spec } }, { type: "data-answer", data: { spec } }] },
@@ -586,7 +586,6 @@ function useFakeAssistant({ seed, questions }: { seed: Seed; questions: Question
     program: "bindings",
     mapped: option === null ? null : `program ${option}`,
     writing: false,
-    described: null,
     pick: () => {},
     drop: () => {},
     choose: (decision: string, picked: string) => setChosen((prev) => ({ ...prev, [decision]: picked })),
@@ -654,7 +653,7 @@ describe("the assistant, wired", () => {
     expect(doubles.build).not.toHaveBeenCalled();
     await act(async () => button(host, "Build the graph")!.click());
     expect(doubles.save).toHaveBeenCalledTimes(1);
-    expect(doubles.useBuild.mock.lastCall!).toEqual(["program two", null, { conversation: "c1", name: "nobel" }]);
+    expect(doubles.useBuild.mock.lastCall!).toEqual(["program two", { conversation: "c1", name: "nobel" }]);
     expect(doubles.build).toHaveBeenCalledTimes(1);
   });
 

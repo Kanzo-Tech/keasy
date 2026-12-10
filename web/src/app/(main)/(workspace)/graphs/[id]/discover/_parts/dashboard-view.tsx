@@ -1,27 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { AnswerAdded } from "@kanzo-tech/ai/data";
 import { ScrollArea, Skeleton } from "@kanzo-tech/ui";
-import { JoinResolver, type Relation, relationKey } from "@kanzo-tech/relations";
+import type { Pattern } from "@kanzo-tech/graphar";
+import { patternKey } from "@kanzo-tech/mosaic";
 import { Dashboard, RelationPicker } from "@kanzo-tech/ui/analytics";
 import { SavedBy } from "@/components/provenance";
 import { Boundary, Failed } from "@/components/boundary";
-import { useJoinGraph } from "@/lib/fossil/graph";
+import { useAttachedGraph } from "@/lib/fossil/graph";
 import { useDashboardStore } from "./dashboard-store";
 
 /**
- * The Dashboard view: kanzo-ui's `Dashboard` over a relation of the graph — a type, or a type and the
+ * The Dashboard view: kanzo-ui's `Dashboard` over a pattern of the graph — a type, or a type and the
  * hops a `RelationPicker` takes from it — on the page's one selection, the graph's too. A lasso on
- * the canvas filters it, and a brush on its tiles is published on its relation and crossed by key
- * along the joins, so it greys out the canvas. The graph keeps one saved document, a spec per relation; a relation nobody
- * has edited draws the automatic one; the document is the page's (`./dashboard-store`), because the
- * Ask panel adds its answers to it too. The relation is the page's, and its `FilterBar` draws this
- * dashboard's filters.
+ * the canvas filters it, and a brush on its tiles is published on its pattern and crossed by key
+ * along the joins, so it greys out the canvas. The graph keeps one saved document, a spec per pattern
+ * (`byPattern`); a pattern nobody has edited draws the automatic one; the document is the page's
+ * (`./dashboard-store`), because the Ask panel adds its answers to it too. The pattern is the page's,
+ * and its `FilterBar` draws this dashboard's filters.
  */
 export interface DashboardViewProps {
-  relation: Relation;
-  onRelationChange: (relation: Relation) => void;
+  relation: Pattern;
+  onRelationChange: (relation: Pattern) => void;
   /** The tile *Open on the dashboard* asked for: scrolled into view, and ringed for a moment. */
   shown?: AnswerAdded;
 }
@@ -99,14 +100,12 @@ function useShowTile(
 }
 
 function SavedDashboard({ relation, onRelationChange, shown }: DashboardViewProps) {
-  const graph = useJoinGraph();
+  const { graph } = useAttachedGraph();
   const store = useDashboardStore();
   const board = useRef<HTMLDivElement>(null);
 
-  const key = relationKey(graph, relation);
-  useShowTile(board, shown, key, store.status === "ready" ? store.current.byRelation[key]?.tiles : undefined);
-  // Each step's key: an identity, which the dashboard draws no tile of.
-  const keys = useMemo(() => new JoinResolver(graph).steps(relation).map((step) => step.key), [graph, relation]);
+  const key = patternKey(relation);
+  useShowTile(board, shown, key, store.status === "ready" ? store.current.byPattern[key]?.tiles : undefined);
 
   // The document is read once; a failed read is shown in place of the dashboard, not replaced by
   // the automatic one an edit would then overwrite.
@@ -123,22 +122,21 @@ function SavedDashboard({ relation, onRelationChange, shown }: DashboardViewProp
       <ScrollArea className="min-h-0 flex-1" ref={board}>
         <Dashboard
           className="p-4"
-          exclude={keys}
           key={key}
           onChange={
             edit
               ? (spec) => {
-                  // `undefined` is "Reset to automatic": the relation's entry goes, and the automatic
+                  // `undefined` is "Reset to automatic": the pattern's entry goes, and the automatic
                   // dashboard follows its statistics again.
-                  const byRelation = { ...current.byRelation };
-                  if (spec === undefined) delete byRelation[key];
-                  else byRelation[key] = spec;
-                  edit.change({ ...current, byRelation });
+                  const byPattern = { ...current.byPattern };
+                  if (spec === undefined) delete byPattern[key];
+                  else byPattern[key] = spec;
+                  edit.change({ ...current, byPattern });
                 }
               : undefined
           }
           relation={relation}
-          value={current.byRelation[key]}
+          value={current.byPattern[key]}
         />
       </ScrollArea>
     </div>

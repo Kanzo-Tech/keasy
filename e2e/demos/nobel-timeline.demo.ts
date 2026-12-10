@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { TimelineHarness } from "@kanzo-tech/testing";
 
-import { DiscoverPage, saveDashboard } from "../support/app";
+import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { seedGraph } from "../support/seeds";
 import { categories } from "./charts";
 import { demo } from "./record";
@@ -11,13 +11,13 @@ import { demo } from "./record";
  * gender a reader picks and the country the dashboard ends on. Rooted at the award, so a pick on it
  * keeps awards — the dots on the map — and not laureates, which the map does not place.
  */
-const RELATION = "LaureateAward>laureate>Laureate>birthPlace>Country";
+const RELATION = picked("LaureateAward", [["laureate", "Laureate"], ["birthPlace", "Country"]]);
 const HOPS = [">laureate>Laureate", ">birthPlace>Country"];
 const DASHBOARD = {
   filters: [],
   tiles: [
     { id: "gender", kind: "chart", span: 1, type: "bar", x: "laureate.gender", y: { op: "count" } },
-    { id: "country", kind: "chart", span: 1, type: "bar", x: "laureate.birthPlace.name", y: { op: "count" } },
+    { id: "country", kind: "chart", span: 1, type: "bar", x: "country.name", y: { op: "count" } },
   ],
 };
 

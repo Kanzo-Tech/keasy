@@ -12,7 +12,6 @@ A step marked ⇧ waits for a library release, and keasy deletes in the same cha
 |---|---|
 | ⇧ **The Ask evaluation set to kanzo-ui** ([assistant](assistant.md#order)) | kanzo-ui taking the set |
 | ⇧ **kanzo-ui**: `Structure`, the conversation's keeping, library hooks on keasy's `QueryClient` ([below](#what-the-libraries-take)) | a kanzo-ui release |
-| **`joinGraphOf`'s tables stay**, described by fossil's mapping; why and what would reverse it on [the assistant page](assistant.md#the-three-steps-and-the-one-task) | a `JoinGraph` from a mapping in kanzo-ui, and `@fossil-lang/types` exporting the `Primitive` table |
 | **The two module stores** (`lib/fossil/build.ts`, `use-browser-graph-runner.ts`) stay `useSyncExternalStore`: a build's state names its graph before it ends, and a live run holds its Stop and its ending, neither of which a mutation's state carries | nothing; a state a mutation can carry reopens it |
 | **File icons**: the source picker picks an icon by extension (the file's `reader` names a format, not whether it is a table) | fossil |
 | **e2e**: `page.clock` for windows of time, and one `seeded(example)` fixture | see [e2e](#e2e) |
@@ -25,14 +24,15 @@ improved.
 | What keasy carries | Where | Goes to | Owned on |
 |---|---|---|---|
 | The conversation's keeping: whole saves after each reply, one at a time, the sealed record carried on in a new id | `lib/assistant-conversation.ts`, its hook test | `@kanzo-tech/ai`, on the AI SDK's `UIMessage[]` per id and `validateUIMessages`; keasy gives `load`/`save` against `/v1/conversations` and the privacy `keep` | [assistant](assistant.md#the-conversation-is-kept) |
-| `requirements`, and the guessed half of `profile` and `model` | `graphs/new/_parts/assistant/tasks/` | `JoinResolver` and Ask's paths; labels from annotations with `Intl`; the graph's facts on `JoinGraph` | [assistant](assistant.md#the-three-steps-and-the-one-task) |
+| `requirements`, and the sentences of `profile` and `model` | `graphs/new/_parts/assistant/tasks/` | Ask's offers over a `Graph`; labels from graphar's `rdf` with `Intl` | [assistant](assistant.md#the-three-steps-and-the-one-task) |
 | Library reads wrapped in keasy's own `useQuery` | `use-assistant.ts`, `use-source-descriptors.ts`, `overview.tsx`'s `useQueryRows` | the library's own hook, using TanStack Query inside on keasy's `QueryClient` from `QueryClientProvider` (a peer dependency) | here |
 
-**The catalogue is read once.** `@kanzo-tech/graph` reads a graph's catalogue (`graphar_vertex_types`,
-`graphar_edge_types`, `graphar_properties`) into the `JoinGraph` — its types with rows and columns, its
-edges with their ends and rows — and `GraphScope` holds it, cached under the graph: the overview's types-and-edges tables, the graph key and Ask's graph are that one read, and keasy holds
-no SQL over the catalogue. *What would reverse it:* something the overview shows that the `JoinGraph`
-does not carry — then it goes into the library's read, not back into a query here.
+**The graph is read once.** graphar's `attach` reads a graph's document and the counts and
+statistics of its chunks into the `Graph` — its vertex and edge types with counts and properties —
+and `GraphScope` holds it, cached under the graph: the overview's tables, the canvas, the dashboards
+and Ask's graph are that one read, and keasy holds no SQL over the graph's files. *What would reverse
+it:* something the overview shows that the `Graph` does not carry — then it goes into graphar's
+read, not back into a query here.
 
 **The library hooks share keasy's `QueryClient`** (the review's decision on TanStack Query). Each
 kanzo-ui hook that reads — a field's statistics, Ask's reads, the session — uses TanStack Query

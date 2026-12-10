@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { DiscoverPage, saveDashboard } from "../support/app";
+import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { seedGraph } from "../support/seeds";
 import { demo } from "./record";
 
@@ -12,11 +12,11 @@ import { demo } from "./record";
 const DASHBOARD = {
   filters: [],
   tiles: [
-    { id: "country", kind: "chart", span: 1, type: "bar", x: "country", y: { op: "count" } },
-    { id: "long", kind: "chart", span: 1, type: "histogram", x: "long", y: { op: "count" } },
-    { id: "lat", kind: "chart", span: 1, type: "histogram", x: "lat", y: { op: "count" } },
-    { id: "altitude", kind: "chart", span: 1, type: "histogram", x: "altitude", y: { op: "count" } },
-    { id: "positions", kind: "chart", span: 2, type: "dot", x: "long", y: { op: "value", field: "lat" } },
+    { id: "country", kind: "chart", span: 1, type: "bar", x: "airport.country", y: { op: "count" } },
+    { id: "long", kind: "chart", span: 1, type: "histogram", x: "airport.long", y: { op: "count" } },
+    { id: "lat", kind: "chart", span: 1, type: "histogram", x: "airport.lat", y: { op: "count" } },
+    { id: "altitude", kind: "chart", span: 1, type: "histogram", x: "airport.altitude", y: { op: "count" } },
+    { id: "positions", kind: "chart", span: 2, type: "dot", x: "airport.long", y: { op: "value", field: "airport.lat" } },
   ],
 };
 
@@ -28,7 +28,7 @@ const DASHBOARD = {
 demo("flights-crossfilter", "Crossfiltering over OpenFlights: a click, a brush, and the same filter on the map", {
   async arrange({ page, env }) {
     const id = await seedGraph(page, "openflights", { name: "Demo · OpenFlights" });
-    await saveDashboard(page, id, "Airport", DASHBOARD);
+    await saveDashboard(page, id, picked("Airport"), DASHBOARD);
     const discover = await DiscoverPage.open(page, env, id);
     // The Graph view set for step 3, then the dashboard the story starts on.
     const graph = await discover.onMap();

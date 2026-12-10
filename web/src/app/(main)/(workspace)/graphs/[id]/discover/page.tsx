@@ -20,7 +20,7 @@ import {
   useGraphPrefs,
   useGraphState,
 } from "@kanzo-tech/graph";
-import type { Relation } from "@kanzo-tech/relations";
+import type { Pattern } from "@kanzo-tech/graphar";
 import {
   ChartTimeline,
   FilterBar,
@@ -52,7 +52,7 @@ import type { AnswerAdded } from "@kanzo-tech/ai/data";
 import { HeaderEnd } from "@/app/(main)/_parts/header-end";
 import { AskPanel } from "./_parts/ask-panel";
 import { DashboardStoreProvider } from "./_parts/dashboard-store";
-import { GraphProvider, useAttachedGraph, useJoinGraph, useMappingModel } from "@/lib/fossil/graph";
+import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { GraphInfo } from "./_parts/graph-info";
 import { GraphSettings } from "./_parts/graph-settings";
 import { RulesBadge } from "./_parts/rules-badge";
@@ -178,13 +178,15 @@ function DiscoverFooter() {
 }
 
 function Workspace() {
-  const { name } = useAttachedGraph();
-  // The Timeline offers a year stored as a number (`xsd:gYear` over an `int32`) by its datatype here.
-  const mapping = useMappingModel();
+  const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
   const { look, sim, placement, timeline } = useGraphPrefs();
-  const graph = useJoinGraph();
-  const [relation, setRelation] = useState<Relation>(() => ({ root: graph.types[0]?.name ?? "", path: [] }));
+  // The dashboard's pattern: the graph's first vertex type, named as `RelationPicker` names a root
+  // (`person` for `Person`), until the reader picks another.
+  const [relation, setRelation] = useState<Pattern>(() => {
+    const type = graph.vertexTypes[0]?.type ?? "";
+    return [{ as: type.charAt(0).toLowerCase() + type.slice(1), type }];
+  });
   const [{ view, panel }, setDiscover] = useDiscoverState();
   const panelOpen = panel !== "none";
   // The dock's width while it is open; closed, it collapses to nothing and the main region stays
@@ -202,7 +204,7 @@ function Workspace() {
     <DashboardStoreProvider
       // The dock stays as it is, unlike the view switch, which closes it: the reader came from Ask.
       onOpen={(added) => {
-        setRelation(added.relation);
+        setRelation(added.pattern);
         setDiscover({ view: "dashboard" });
         setShown(added);
       }}
@@ -210,9 +212,8 @@ function Workspace() {
     <GraphRoot
       engine={engine}
       filterBy={selection}
-      from={name}
+      graph={graph}
       look={look}
-      mapping={mapping}
       sim={sim}
       onFailure={(error) => {
         // A canvas that cannot draw shows why in its own region; a selection or search that failed

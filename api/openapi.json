@@ -2181,7 +2181,7 @@
       },
       "GraphStatusReport": {
         "type": "object",
-        "description": "What the runner reports of a graph's run (POST `/v1/graphs/{id}/status`): that\nit still runs, every so often to hold its lease, and how it ended. The\nbrowser runs the program (`@fossil-lang/executor`) and writes the output\nwith a credential vended for the graph; keasy only records.",
+        "description": "What the runner reports of a graph's run (POST `/v1/graphs/{id}/status`): that\nit still runs, every so often to hold its lease, and how it ended. The\nbrowser runs the program's query on its own engine and writes the output\nas GraphAr (`@kanzo-tech/graphar/write`) with a credential vended for the\ngraph; keasy only records.",
         "required": [
           "status"
         ],
@@ -2213,7 +2213,7 @@
       },
       "Problem": {
         "type": "object",
-        "description": "Every 4xx/5xx the server writes, and every problem it stores:\n`application/problem+json` (RFC 9457), with the extension members\n`@kanzo-tech/kernel`'s `Problem.from` reads back (§3.2) — `code`, its\ndiscriminator, and `data`, what the code carries.",
+        "description": "Every 4xx/5xx the server writes, and every problem it stores:\n`application/problem+json` (RFC 9457), with the extension members\n`@kanzo-tech/shared`'s `Problem.from` reads back (§3.2) — `code`, its\ndiscriminator, and `data`, what the code carries.",
         "required": [
           "type",
           "title",

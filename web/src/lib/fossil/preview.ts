@@ -2,19 +2,18 @@
 
 // eslint-disable-next-line no-restricted-imports -- the preview fails as a state of the chat's, beside the decisions that changed it, and keeps the graph it had
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { Profiled } from "@fossil-lang/types";
 
 import { attachFiles } from "./attach";
 import { graphOf, type AttachedGraph } from "./graph";
-import { runInto } from "./executor";
+import { runInto } from "./run";
 import { host } from "./host";
 
 /**
- * The assistant's preview: the program run over the first rows of each source, in fossil's run
- * worker and into memory (`into: "memory"`, `executor.ts`), and its graph attached to the page's
- * engine from those bytes (`attachFiles`: GraphAr's `attachGraph` over the buffers the run answered) — nothing written to storage, nothing asked of keasy
+ * The assistant's preview: the program run on the page's engine and written into memory
+ * (`into: "memory"`, `run.ts`), and its graph attached from those bytes (`attachFiles`: graphar's
+ * `attach` over the buffers the writer put) — nothing written to storage, nothing asked of keasy
  * but the read credentials. The chat answers the person's questions over it, and a decision changed
- * is a program changed, which runs it again: 200 rows, in memory (docs/design/assistant.md, *the
+ * is a program changed, which runs it again, in memory (docs/design/assistant.md, *the
  * preview is in the chat*).
  */
 
@@ -38,10 +37,10 @@ export function previewName(program: string): string {
  * programs no longer shown are given back `GRAPH_GC_MS` after the last reader went, and one
  * run again replaces its attachment, which is then detached.
  */
-export function previewQuery(program: string, profiled: Profiled | null) {
+export function previewQuery(program: string) {
   const name = previewName(program);
   return graphOf(name, async (engine, signal) => {
-    const { files } = await runInto(program, { host, into: "memory", ...(profiled ? { profiled } : {}), signal });
+    const files = await runInto(program, { host, engine, into: "memory", signal });
     return attachFiles(name, { engine, files, signal });
   });
 }
@@ -50,9 +49,9 @@ export function previewQuery(program: string, profiled: Profiled | null) {
  * The preview of `program`, run as soon as there is one and again whenever it changes: `idle` while
  * `program` is `null`. `rerun` runs the same program again — after a failure, or a source changed.
  */
-export function usePreview(program: string | null, profiled: Profiled | null): PreviewState & { rerun: () => void } {
+export function usePreview(program: string | null): PreviewState & { rerun: () => void } {
   const query = useQuery({
-    ...previewQuery(program ?? "", profiled),
+    ...previewQuery(program ?? ""),
     enabled: program !== null,
     placeholderData: keepPreviousData,
   });

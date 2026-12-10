@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test";
 import type { ModelTurn, TileHarness } from "@kanzo-tech/testing";
 
-import { DiscoverPage, saveDashboard } from "../support/app";
+import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { scriptModel } from "../support/model";
 import { seedGraph } from "../support/seeds";
 import { demo } from "./record";
 
 /** Each prize with its category: the relation the dashboard's one tile picks Physics on. */
-const RELATION = "LaureateAward>category>Category";
+const RELATION = picked("LaureateAward", [["category", "Category"]]);
 const HOPS = [">category>Category"];
 const DASHBOARD = {
   filters: [],
@@ -23,9 +23,11 @@ const GERMANY = "Which ones were won in Germany?";
  * prizes counted by university, the eight on top; then the same, narrowed to a university in Germany.
  * The relation each needs is the page's to find, and the rows are DuckDB's, under the page's filter.
  */
-const BY_UNIVERSITY = { of: "LaureateAward", show: { kind: "chart", type: "bar", x: "university.name", y: { op: "count" } }, top: 8 };
+const BY_UNIVERSITY = {
+  match: [{ as: "laureateAward", type: "LaureateAward" }, { edge: "university" }, { as: "university", type: "University" }, { edge: "addressCountry" }, { as: "country", type: "Country" }],
+  show: { kind: "chart", type: "bar", x: "university.name", y: { op: "count" } }, top: 8 };
 const TURNS: ModelTurn[] = [
-  { when: `Question: ${GERMANY}`, reply: { text: JSON.stringify({ spec: { ...BY_UNIVERSITY, where: [{ field: "university.addressCountry.name", in: ["Germany"] }] } }) } },
+  { when: `Question: ${GERMANY}`, reply: { text: JSON.stringify({ spec: { ...BY_UNIVERSITY, where: [{ field: "country.name", in: ["Germany"] }] } }) } },
   { when: `Question: ${UNIVERSITIES}`, reply: { text: JSON.stringify({ spec: BY_UNIVERSITY }) } },
 ];
 

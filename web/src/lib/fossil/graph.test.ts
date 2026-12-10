@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-import { Problem } from "@kanzo-tech/kernel";
+import { Problem } from "@kanzo-tech/shared";
 
 const notFound = new Problem("graph/not-found", "No such graph", {}, { status: 404, title: "Not found" });
 

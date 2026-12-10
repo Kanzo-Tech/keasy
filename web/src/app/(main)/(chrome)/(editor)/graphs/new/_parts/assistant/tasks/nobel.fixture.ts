@@ -5,7 +5,6 @@
  */
 
 import type { Engine, Input, Primitive, Profile } from "@fossil-lang/types";
-import { type Draft, draftOf, type Names, structureOf } from "./model";
 import { profiledOf } from "./profile";
 
 const BASE = "https://data.example/nobel/";
@@ -15,6 +14,7 @@ type Col = [name: string, primitive: Primitive, nulls?: number];
 function source(file: string, columns: Col[], keys: string[], sample: (string | null)[][]): Profile["sources"][number] {
   return {
     binding: file.replace(/\.csv$/, ""),
+    format: "csv",
     descriptor: { key: `${BASE}${file}`, etag: "", columns: columns.map(([name, primitive]) => ({ name, primitive })) },
     columns: columns.map(([name, , nulls = 0]) => ({ name, null_count: nulls, distinct_count: sample.length })),
     candidate_keys: keys,
@@ -28,7 +28,7 @@ export const PROFILE: Profile = {
   sources: [
     source(
       "laureates.csv",
-      [["id", "integer"], ["name", "string"], ["gender", "string"], ["born", "date", 1]],
+      [["id", "integer"], ["name", "string"], ["gender", "string"], ["born", "time_date", 1]],
       ["id", "name"],
       [
         ["1", "Marie Curie", "female", "1867-11-07"],
@@ -87,43 +87,34 @@ export const INPUTS: Input[] = ["laureates", "awards", "institutions", "affiliat
 
 export const NOBEL = profiledOf(PROFILE, INPUTS);
 
-/** Names over it: every thing and edge of the structure the profile states. */
-export const NAMES: Names = {
-  types: { laureates: "Laureate", awards: "Award", institutions: "Institution", countries: "Country" },
-  edges: { "awards.laureate_id → laureates.id": "laureate", "affiliations.institution_id → institutions.id": "affiliation" },
-};
-
-/** The structure with those names. */
-export const DRAFT: Draft = draftOf(structureOf(NOBEL), NAMES);
-
-/** The DuckDB type a fixture column is described as; a file holds no language-tagged string. */
-const DUCKDB: Record<Exclude<Primitive, "lang_string">, string> = {
-  string: "VARCHAR",
-  integer: "BIGINT",
-  float: "DOUBLE",
-  bool: "BOOLEAN",
-  date: "DATE",
-  date_time: "TIMESTAMP",
-  time: "TIME",
-  g_year: "INTEGER",
-  any_uri: "VARCHAR",
+/**
+ * The Arrow type DuckDB answers a fixture column as — `typeId` and its parameters, as apache-arrow
+ * spells them (`Int` 2, `Float` 3, `Utf8` 5, `Bool` 6, `Date` 8, `Time` 9, `Timestamp` 10); a file
+ * holds no language-tagged string.
+ */
+const ARROW: Record<Exclude<Primitive, "string_lang">, Record<string, unknown>> = {
+  string: { typeId: 5 },
+  integer: { typeId: 2, bitWidth: 64, isSigned: true },
+  float: { typeId: 3, precision: 2 },
+  bool: { typeId: 6 },
+  time_date: { typeId: 8, unit: 0 },
+  time_date_time: { typeId: 10, unit: 2 },
+  time_hour: { typeId: 9, unit: 2, bitWidth: 64 },
+  time_year: { typeId: 2, bitWidth: 32, isSigned: true },
+  uri: { typeId: 5 },
 };
 
 /**
- * An engine that answers a `DESCRIBE` of a fixture file with its columns, as DuckDB would — all
- * fossil's `describe` asks at `depth: "types"`. Nothing else is answered.
+ * An engine that answers the statement that types a fixture file — a read of it with no rows — with
+ * its columns, as DuckDB-WASM would: all fossil's `describe` asks at `depth: "types"`. Nothing else
+ * is answered.
  */
 export const DESCRIBING: Engine = {
   async query(sql: string) {
     const described = PROFILE.sources.find((s) => sql.includes(s.descriptor.key));
-    if (!/^DESCRIBE/.test(sql) || !described) throw new Error(`The fixture engine answers no ${sql}`);
-    const header = ["column_name", "column_type", "null", "key", "default", "extra"];
-    const rows = described.descriptor.columns.map((c) => [c.name, DUCKDB[c.primitive as Exclude<Primitive, "lang_string">], "YES", null, null, null]);
-    return {
-      numRows: rows.length,
-      schema: { fields: header.map((name) => ({ name })) },
-      getChild: (name: string) => ({ get: (i: number) => rows[i]![header.indexOf(name)] }),
-    } as unknown as Awaited<ReturnType<Engine["query"]>>;
+    if (!/LIMIT 0$/.test(sql) || !described) throw new Error(`The fixture engine answers no ${sql}`);
+    const fields = described.descriptor.columns.map((c) => ({ name: c.name, nullable: true, type: ARROW[c.primitive as Exclude<Primitive, "string_lang">] }));
+    return { numRows: 0, schema: { fields }, getChild: () => null } as unknown as Awaited<ReturnType<Engine["query"]>>;
   },
   registerFiles: async () => [],
   dropFiles: async () => undefined,

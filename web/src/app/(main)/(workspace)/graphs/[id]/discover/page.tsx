@@ -19,6 +19,7 @@ import {
   GraphToolbar,
   useGraphPrefs,
   useGraphState,
+  verticesOf,
 } from "@kanzo-tech/graph";
 import type { Pattern } from "@kanzo-tech/graphar";
 import {
@@ -252,7 +253,7 @@ function Workspace() {
           vertices in the Graph view, the dashboard's relation in the Dashboard view. */}
       <FilterBar
         className="shrink-0 border-b px-3 py-0.5"
-        relation={view === "graph" ? "vertices" : relation}
+        relation={view === "graph" ? verticesOf(graph) : relation}
         rowNoun={view === "graph" ? "nodes" : "rows"}
       >
         {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
@@ -286,15 +287,15 @@ function Workspace() {
                   </div>
                 </MosaicClients>
               </div>
-              {/* The timeline over the column Settings → Timeline chose, counting `vertices` — every
-                  vertex type as one relation — drawn under the canvas as Cosmograph draws it, where a
+              {/* The timeline over the column Settings → Timeline chose, counting `verticesOf(graph)` —
+                  every vertex type as one relation — drawn under the canvas as Cosmograph draws it, where a
                   dashboard brushes years with a chart of its own. Hidden, not unmounted, in Dashboard view: its window keeps filtering the
                   page and stays in the bar as a chip to let go of, as the dashboard's filters do in
                   Graph view. A strip of its own, so the brush never covers the legend; with no
                   column chosen there is no strip, and the canvas takes its height. */}
               {timeline && (
                 <div className="shrink-0 border-t" hidden={view !== "graph"} style={{ minHeight: 44 }}>
-                  <ChartTimeline field={timeline} relation="vertices" title={`Timeline: ${timeline}`} />
+                  <ChartTimeline field={timeline} relation={verticesOf(graph)} title={`Timeline: ${timeline}`} />
                 </div>
               )}
             </ShellMain>

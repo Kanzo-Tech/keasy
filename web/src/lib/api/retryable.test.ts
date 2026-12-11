@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Problem } from "@kanzo-tech/kernel";
+import { Problem } from "@kanzo-tech/shared";
 import { HttpError, retryable } from "@keasy/api";
 
 const coded = (code: string, status?: number) => new Problem(code, "", {}, { status });

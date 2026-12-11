@@ -23,7 +23,7 @@ import { AssistantChat } from "./assistant-chat";
 import { graphName, type Replies, type Restored, restore } from "./conversation";
 import type { Question } from "./model";
 import type { Preview } from "./preview-tab";
-import { useAssistant } from "./use-assistant";
+import { useAssistant, useOffers } from "./use-assistant";
 
 /**
  * The assistant's page: the workspace's connections and readers, then the conversation —
@@ -122,12 +122,14 @@ function Resumed({
   const assistant = useAssistant({ connections, formats, about: replies.about, seed });
 
   // The preview runs the mapping's program; while it writes the next one, the last stays on screen.
-  const ran = usePreview(assistant.mapped, assistant.described);
+  const ran = usePreview(assistant.mapped);
   const preview: Preview =
     assistant.writing && ran.state !== "idle" ? { state: "running", graph: ran.graph, rerun: ran.rerun } : ran;
+  // The question chips are written over the preview's graph, once it has one.
+  const offers = useOffers(ran.state === "idle" ? null : ran.graph);
 
   // The whole graph, once asked for, from the conversation saved first: the build waits for the id the save answered.
-  const { progress, build } = useBuild(assistant.mapped, assistant.described, { conversation: kept.id, name: graphName(assistant.files) });
+  const { progress, build } = useBuild(assistant.mapped, { conversation: kept.id, name: graphName(assistant.files) });
   const [asked, setAsked] = useState<{ conversation: string; program: string } | null>(null);
   useEffect(() => {
     if (asked !== null && asked.conversation === kept.id && asked.program === assistant.mapped) build();
@@ -166,6 +168,7 @@ function Resumed({
     <AssistantChat
       {...assistant}
       build={progress}
+      offers={offers}
       built={kept.built}
       initial={seed.replies}
       onAdvanced={advanced}

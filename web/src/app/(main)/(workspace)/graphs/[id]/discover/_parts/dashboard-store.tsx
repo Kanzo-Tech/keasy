@@ -10,7 +10,7 @@ import { useParams } from "next/navigation";
 import { useDashboardWrites } from "./dashboard-writes";
 
 /**
- * The graph's saved dashboards — one document, a spec per relation — as the page holds them: what
+ * The graph's saved dashboards — one document, a spec per pattern — as the page holds them: what
  * the server has, the edit being typed over it, and the write. It is the page's and not the
  * Dashboard view's because two places change it: the view's editor, and the Ask panel's *Add to the
  * dashboard*. One draft for both, so an answer added while a tile is being edited lands on the edit
@@ -39,7 +39,7 @@ export type DashboardStore =
          * the card's to draw, so the page does not toast it.
          */
         add: (next: Dashboards) => Promise<unknown>;
-        /** *Open on the dashboard*: the Dashboard view, on the relation the tile was added to, showing it. */
+        /** *Open on the dashboard*: the Dashboard view, on the pattern the tile was added to, showing it. */
         open: (added: AnswerAdded) => void;
       };
     };
@@ -50,7 +50,7 @@ const SAVE_MS = 800;
 const StoreContext = createContext<DashboardStore | null>(null);
 
 export function DashboardStoreProvider({ onOpen, children }: {
-  /** The page shows the Dashboard view on `added.relation`, and brings the tile `added.id` into view. */
+  /** The page shows the Dashboard view on `added.pattern`, and brings the tile `added.id` into view. */
   onOpen: (added: AnswerAdded) => void;
   children: ReactNode;
 }) {

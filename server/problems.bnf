@@ -1,18 +1,18 @@
 (* ==========================================================================
    problems.bnf - THE CODES KEASY'S SERVER ANSWERS WITH.
 
-   A host's own registry, in the grammar of @kanzo-tech/kernel's `problems.bnf`
-   (read the grammar there): the same `base`, and no code of the kernel's. Every
+   A host's own registry, in the grammar of @kanzo-tech/shared's `problems.bnf`
+   (read the grammar there): the same `base`, and no code the shared registry holds. Every
    refusal the server writes is `application/problem+json` (RFC 9457) under one of
    these. `cargo xtask problems` writes `src/problems.rs` from this file and the
-   kernel's; `--check` fails on a difference, and on a row the kernel's registry
+   shared one; `--check` fails on a difference, and on a row the shared registry
    already holds.
 
    A comment directly above a row is the variant's doc comment.
 
    The grammar's `data` has no list: `dependents` (the names a refusal is about,
    on resource/in-use and connection/overlaps) is a string list
-   the kernel's grammar cannot declare, and is left off those rows.
+   its grammar cannot declare, and is left off those rows.
    ========================================================================== *)
 
 base "tag:kanzo.tech,2026:problem/" .

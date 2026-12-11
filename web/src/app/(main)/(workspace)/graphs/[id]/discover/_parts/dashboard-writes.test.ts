@@ -9,9 +9,9 @@ import { useDashboardWrites, type DashboardWritesOptions } from "./dashboard-wri
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const DELAY = 800;
-const stored: Dashboards = { byRelation: {} };
-const edited: Dashboards = { byRelation: { Person: { tiles: [] } } } as unknown as Dashboards;
-const withTile: Dashboards = { byRelation: { Person: { tiles: [{ id: "t" }] } } } as unknown as Dashboards;
+const stored: Dashboards = { byPattern: {} };
+const edited: Dashboards = { byPattern: { Person: { tiles: [] } } } as unknown as Dashboards;
+const withTile: Dashboards = { byPattern: { Person: { tiles: [{ id: "t" }] } } } as unknown as Dashboards;
 const refused = new Error("403 graph/forbidden");
 
 /** The hook mounted as the store mounts it, with `write` and `report` the test's. */

@@ -264,7 +264,8 @@ MIT and large (React Flow about 50 kB, ELK far more), so they are **optional pee
 never the root barrel, as `/table` and `/analytics` are.
 
 **Two views on it, both read from the same thing: the RML mapping fossil makes of a program**
-(`program.mapping()`, read by rudof's `Mapping.model()` — what `withMapping` already reads, U2):
+(graphar's `rdf(graph)` over the preview's graph — its types' classes, its properties' predicates,
+the mapping and the shapes the writer saved; `program.mapping()` left fossil in 0.3.0-alpha.35):
 
 | View | Draws | From the mapping | Where |
 |---|---|---|---|
@@ -406,42 +407,43 @@ it before any model is asked: one thing per file, its count when the profile rea
 whose profile takes too long for the reading line; then the reading takes `depth: "types"` first and
 the rest in the background, the way fossil's profile already splits.
 
-### `model` — structure and names from the profile
+### `model` — fossil's, from the profile
 
-- **Structure**: a thing per file with a key, that key the candidate an inclusion lands on or the
-  first; an edge per inclusion that lands on a key; a file with no key whose two inclusions land on
-  things a bridge, an edge across it (`structureOf`).
-- **Names** (`namesOf`): a thing by its file, singular (`affiliations` → `Affiliation`); an edge by the
-  column it leaves from without its `_id` (`laureate_id` → `laureate`); a field by its column
-  (`birth_date` → `birthDate`), a word of Fossil's suffixed (`fromValue`). A name taken in its scope
-  gets a number. The Data tab is where the person reads them.
-- **Decisions**, from the profile and the draft: a type whose file has more than one candidate key,
-  and that no edge lands on, asks which identifies the thing, and assumes the first (`key/<source>`);
-  an edge through a source no type stands on — *affiliations* between laureates and institutions —
-  asks whether each row is a link, or a thing counted on its own (`count/<source>`), and blocks.
+- **Inferred** (`infer` of `@fossil-lang/wasm`, 0.3.0-alpha.34): the profile and the person's choices
+  are the model — a type per file with a key, a field per column, an edge per inclusion that lands on a
+  key, a link file between two types an edge across it — and the ambiguities it stood at a default
+  for. It is the structure, names and decisions keasy computed itself until then, and the same rules:
+  fossil took them from here, so keasy keeps none. Names are the files' own, said as given and not
+  singularised (`laureates` → `Laureates`): a heuristic for it made `Purchasis`.
+- **Decisions** are fossil's ambiguities, worded by keasy (`decisionOf`): which column identifies a
+  type (`key/<source>`) and which of two columns keeps a name (`name/<type>/<name>`), each assumed at
+  the option fossil stood at; and whether a link file's row is a link or a thing counted on its own
+  (`count/<source>`), which blocks the build (`assumedOf`). The person's picks go back to `infer` as
+  `choices`.
 - **What it fills**: `understanding.relations` — one line per type with a real example from the
-  sample rows — and `decisions`. IRIs are keasy's, computed by fossil from the workspace's origin and
-  the names (`vocabularyOf`, `subjectOf` of `@fossil-lang/wasm`).
+  sample rows (`relationsOf`) — and `decisions`.
+- *What would reverse it:* a model fossil cannot infer that keasy's person needs — then it is
+  fossil's `infer` that learns it, not a pass here.
 
-### `mapping` — written from the accepted model, checked by fossil
+### `mapping` — fossil writes the program of the model
 
-- **Written** (`mappingsOf`): fossil declares the accepted types and binds the sources (the prelude,
-  from `grammarFor`); then one mapping per type — its `@subject`, each field from its column, each
-  edge read on its own file — and one more per edge read across a link file, joined on the type's
-  identity, writing again the fields the type requires.
+- **Written** (`write` of `@fossil-lang/wasm`): the one program the model implies, every IRI under
+  the workspace's origin — the types declared, the sources bound, one mapping per type and one more
+  per edge read across a link file. keasy writes no Fossil.
 - **Checked**: fossil opens the program, types the sources with `describe` at `depth: "types"`, and an
-  error of `diagnostics()` is a fault of the writer's, thrown and said where the conversation stopped.
-- **What it fills**: the program — prelude and mappings — which **Open in the editor** opens, and the
-  preview and the build run. The chat never shows Fossil.
+  error of `diagnostics()` is a model the files do not hold, thrown and said where the conversation
+  stopped (`writeProgram`).
+- **What it fills**: the program, which **Open in the editor** opens, and the preview and the build
+  run. The chat never shows Fossil.
 
-### `requirements` — questions the data can answer
+### `requirements` — questions the preview's graph can answer
 
-- **Written** (`offersOf`) as Ask's specs: for each edge one thing reaches, a count of the things by
-  the one they reach (*Award count by laureate*), and for each type a count by its first date or
-  category-like field (*Award count by category*); four at most, as chips. A name is said as given.
-- **Oracle**: Ask's own (`verify` of the `ask` Task) over the join graph the accepted model will be
-  (`joinGraphOf`), described as a built one is (`withMapping`) by the mapping fossil makes of the
-  declared types before any run — it holds every chip's spec, or the chip is not offered.
+- **Written** (`offersOf`) as Ask's specs over the preview's graph: for each edge type a count of its
+  sources by the one they reach (*Awards count by laureate*), and for each vertex type a count by its
+  first date or category-like property; four at most, as chips. A name is said as given.
+- **Oracle**: Ask's own (`verify` of the `ask` Task) over that graph and its engine — it holds every
+  chip's spec, or the chip is not offered. So the chips wait for the preview (`useOffers`), which is
+  the graph the person will have; nothing predicts it.
 - **Asked as its spec**: a chip taken is kept with its spec and sent to the preview's Ask as it
   (`askEdit`), which needs no model, so it is answered before the model has loaded.
 - **A question the person types** is asked once, by the preview's Ask — Ask's own Task, `ask` from
@@ -449,44 +451,15 @@ the rest in the background, the way fossil's profile already splits.
   it (answerable when it answers, or only asks the person a decision), and the spec Ask read it as is
   kept on the question (`data-question`'s `spec`, as Ask's `askKeep` keeps a spec), so a question
   reopened or asked over a new preview is asked again with no model.
-- *What would reverse it:* chips marked answerable here that Ask, over the built graph, cannot answer
-  — then the chips wait for the preview and are checked on it.
+- *What would reverse it:* chips that arrive too late to be read — a preview slower than the person's
+  first question — then they are written from the model before it runs, and checked on it after.
 
-**What left for the libraries, and what did not** (2026-10-15, with kanzo-ui 0.47 and fossil's GraphAr
-graph; [cleanup](cleanup.md)). Three of the Tasks' pieces re-derived what a library knows:
-
-- **`words`** (`tasks/words.ts`) — `spoken`, the identifier split into words, is gone: it is
-  `@kanzo-tech/mosaic`'s `splitWords` (it keeps an acronym's case, `ID`, where `spoken` lowered it),
-  the one split that `RelationPicker`, Ask's chips and a column's label read. A type's or an edge's words
-  in the page's language are `typeWords` and `edgeWords`, which Discover gets with no code of keasy's:
-  the graph is described by its mapping (`withMapping`, [the graph](graph.md#the-mapping-describes-the-graph-after-its-first-paint)).
-  **The assistant's own sentences need no plural, singular or article.** A name is said as given
-  (`splitWords`), never inflected: *Only a link: award → institution* and *A thing of its own:
-  affiliations*, not *One: an award has institutions*; *award: laureate, year and category*, not *each
-  award has a laureate, a year and a category*; counts are digits after a label (*Kinds of thing: 6*,
-  *Decisions with no safe answer: 2*), so no noun is counted into its plural. English morphology is
-  what no library offers and a heuristic for it is wrong at the first irregular noun, so there is none:
-  `plural`, `withArticle`, `inWords` and `words.ts` are deleted. What remains makes identifiers or
-  lists, beside its only caller: `pascal`, `camel` and `singular` (a link file's name as the type it
-  becomes, `affiliations` → `Affiliation`) in `tasks/model.ts`, `holdsLine` in `turns.tsx`, `thingName`
-  in `tasks/profile.ts`. A mapping's binding in the plan the `mapping` Task is given is `<Type>Rows`,
-  not the type's plural. *What would reverse it:* a library offering inflection by language (then a
-  sentence may count and article again, and says it in the page's language), or a reader who finds
-  *Kinds of thing: 6* colder than *six kinds of things* enough to be worth a heuristic.
-- **`requirements`** (`tasks/requirements.ts`) — its oracle is `JoinResolver`, Ask's own, over
-  `joinGraphOf`: the accepted model's tables, described by fossil's mapping of the declared types
-  (`withMapping`). The tables' shape stays written here — a table per type keyed by an identity, one
-  per edge named as fossil's run names it, each field's DuckDB type — because a mapping states what
-  rows mean, not how they are joined: an edge's ends are only in its SQL, and kanzo-ui's one
-  constructor of a `JoinGraph` (`readJoinGraph`) reads an attached graph. It is data in the library's
-  shape, not a second resolver. *What would reverse it:* kanzo-ui exporting a constructor of a
-  `JoinGraph` from a mapping, or fossil's mapping stating an edge's ends — then `joinGraphOf` is that
-  call; or the questions waiting for the preview, and Ask offering them over it.
-- **`profile`'s facts** — `profiledOf` is the one transform of fossil's `profile()` answer into the
-  shape the Tasks read, and nothing else reads the profile twice: the studio's checker describes at
-  `depth: "types"` (`use-source-descriptors.ts`), which is a different question. The
-  `Primitive` → DuckDB table in `requirements.ts` is the one fact still written here that fossil's
-  catalogue states; it goes when `@fossil-lang/types` exports the table.
+**The assistant's own sentences need no plural, singular or article.** A name is said as given
+(`splitWords`, `lib/words.ts`, the one split the assistant reads since `@kanzo-tech/relations` left
+kanzo-ui), never inflected: *Only a link: laureates → institutions*, *A thing of its own:
+affiliations*; counts are digits after a label, so no noun is counted into its plural. English
+morphology is what no library offers and a heuristic for it is wrong at the first irregular noun, so
+there is none. *What would reverse it:* a library offering inflection by language.
 
 **Failure is said, not swallowed.** A Task that throws, or whose oracles still refuse after its
 attempts, fails where its line was, with its problem (`llm/failed` when it has no code of its own) and **Retry**
@@ -524,32 +497,23 @@ changes them in the editor (**Open in the editor**). The assistant does not writ
 | 3 | **Schema** | 2 + choices | one `Schema`: types with a key and typed fields, edges with what backs them; and the decisions it raises | code | valid by construction |
 | 4 | **Align** | 3 + ShEx | each source onto a shape, each column onto a property | code, then a Task for what is left | closed list; 6 |
 | 5 | **Program** | 3 (+ 4) | the Fossil program, emitted from a mapping spec | fossil | 6 |
-| 6 | **Preview** | 5 | the graph over 200 rows, attached, and its `JoinGraph` (`readJoinGraph`) | fossil + engine | compiles; rows conform to the ShEx |
+| 6 | **Preview** | 5 | the graph, attached, and its `Graph` (graphar's `attach`) | fossil + engine + graphar | compiles; rows conform to the shapes |
 | 7 | **Offer** | 6 | Ask's specs over the preview's graph, ordered by what the person said | code, then the `focus` Task | Ask's `verify` |
 | 8 | **Ask** | 6 + a question | an answer card, kept as Ask's turn | Ask's Task, or none for a spec | Ask's oracles |
 | 9 | **Build** | 5 | the graph over every row | fossil | — |
 
 What each stage replaces:
 
-- **3, one `Schema`.** `Structure`, `Draft` and `Accepted` are one model in three passes, and
-  `relationsOf` walks the sample rows a fourth time to show an example. One `Schema` — computed from
-  the profile and the person's choices (`schemaOf(profile, choices)`) — is what the decisions read,
-  the program is written from, and the Data tab says. Names are the files' own, said as given:
-  `singular` goes with `plural` (the rule [above](#the-three-steps-and-the-one-task) already forbids
-  inflection), so a type is its file's words in PascalCase (`laureates` → `Laureates`), for the
-  person to rename in the editor.
-- **5, fossil emits the program.** `mappingsOf` writes Fossil by string templates, and keeps
-  knowledge of fossil's grammar in keasy. fossil's own design has a host hand it a mapping spec and
-  emit the program from it ([Profile, and the mapping a model proposes](https://kanzo-tech.github.io/fossil-lang/docs/design/profile));
-  keasy builds the spec (data) and fossil writes the text. Until fossil exports that, `mappingsOf`
-  stays, as the one place that writes Fossil, and goes when it does.
-- **6–7, the preview's graph is the graph.** `joinGraphOf` predicts the graph from the schema, with
-  a table of DuckDB types and fossil's edge-table naming (`${from}_${name}_${to}`) copied into keasy
-  so the prediction matches. The preview runs anyway, and `readJoinGraph` reads the real one: the
-  offers are written over it (stage 7), and *Here's what's in your data* shows its rows. The
-  prediction, its type table and its naming go. The cost is that the chips wait for the preview, which
-  reads 200 rows.
-- **7, offers are specs over the real graph** (built in #189 over the predicted one): each chip is
+- **3, one model** (built with fossil 0.3.0-alpha.34). `Structure`, `Draft` and `Accepted` were
+  one model in three passes. It is fossil's `Model` now, inferred from the profile and the person's
+  choices (`infer`), what the decisions read, the program is written from, and the Data tab says.
+  Names are the files' own, said as given, so a type is its file's words in PascalCase
+  (`laureates` → `Laureates`), for the person to rename in the editor.
+- **5, fossil emits the program** (built with fossil 0.3.0-alpha.34): keasy hands it the model and
+  `write` answers the text; keasy writes no Fossil.
+- **6–7, the preview's graph is the graph** (built with kanzo-ui 0.51): the chips are written over the
+  preview's `Graph`, and nothing predicts it. The cost is that the chips wait for the preview.
+- **7, offers are specs over the real graph** (built in #189 over the predicted one, over the preview's since kanzo-ui 0.51): each chip is
   Ask's spec, held by Ask's `verify`, asked with no model. `focus` reads *what is it about?* — which
   nothing reads today — and orders them, and when the words are a question it is asked (stage 8).
 - **8, one place asks, and keeps what it asked** (built 2026-10-21). A typed question was put to
@@ -578,21 +542,20 @@ prediction), then 3, then 4 and `focus`; 5 when fossil exports the emitter.
 
 ## The preview is in the panel
 
-**Built 2026-10-13.** Once there is a program, it runs over the first 200 rows
-of each source **into memory** — fossil's `run(program, { host, into: "memory", limit: 200 })`, in
-fossil's run worker, which answers the graph's files as bytes and writes nothing — and the files are
-attached to the assistant page's engine from those bytes (`attachFiles`, `lib/fossil/attach.ts`): the
-buffers are registered under a prefix of their own, `@kanzo-tech/graphar-duckdb`'s `attachGraph` reads
-the GraphAr graph from them, and detaching gives them back — the same graph a build writes, read the
-same way ([the graph](graph.md)). *What would reverse it:* fossil or `graphar-duckdb` offering the
-in-memory form themselves — then keasy's registration of the buffers goes, as fossil's former
-`attach({ files })` once promised it would. `usePreview(program, profiled)`
-(`lib/fossil/preview.ts`) is the hook: `idle`, `running` — the last graph kept on screen —, `ready`
-or `failed`, each graph named by its program and cached as a graph's is, so a decision changed is a
-preview of its own and the one it replaces is given back once nothing reads it. Inside `GraphScope`
-over it, `useGraphAsk()` (`lib/fossil/ask.ts`) is Ask as Discover's panel runs it, and the person's
-questions are answered in the chat with `AnswerCard`s over the sample. One door to fossil's executor,
-`lib/fossil/executor.ts`, maps `{ job }` and `"memory"` onto `run`'s `into`.
+**Built 2026-10-13, run canonically since fossil 0.3.0-alpha.35.** Once there is a program, it runs
+**into memory** — `runInto(program, { host, engine, into: "memory" })` (`lib/fossil/run.ts`): the
+artefact's query on the page's engine, its triples written by `@kanzo-tech/graphar/write` into a map
+of bytes, nothing written to storage — and the files are attached to the assistant page's engine from
+those bytes (`attachFiles`, `lib/fossil/attach.ts`): the buffers are registered under a prefix of
+their own, graphar's `attach` reads the graph from them, and detaching gives them back — the same
+graph a build writes, read the same way ([the graph](graph.md)). The artefact has no row limit, so
+the preview reads the whole of each source. *What would reverse it:* a preview that takes long enough
+to be a wait on a large source — then the artefact's query is limited per source before it runs.
+`usePreview(program)` (`lib/fossil/preview.ts`) is the hook: `idle`, `running` — the last graph kept
+on screen —, `ready` or `failed`, each graph named by its program and cached as a graph's is, so a
+decision changed is a preview of its own and the one it replaces is given back once nothing reads
+it. Inside `GraphScope` over it, `useGraphAsk()` (`lib/fossil/ask.ts`) is Ask as Discover's panel
+runs it, and the person's questions are answered in the chat with `AnswerCard`s over it.
 
 **How the panel reads it** (decided 2026-10-20, not built). The preview is the panel's *Preview* tab and
 runs as soon as there is a program — over the defaults, before any question is answered, which is what
@@ -796,19 +759,15 @@ that the pinned shards load and answer is a browser with WebGPU's to check (open
 kanzo-ui's evaluation set). *What would reverse it:* a page that runs third-party script before its
 own — then the registry must refuse what the page did not register, in the library.
 
-## The executor leaves the page's main thread
+## A run is the page's engine and graphar's writer
 
-**Confirmed 2026-10-12:** `startRun` (`graphs/[id]/_parts/use-browser-graph-runner.ts`) imports
-`@fossil-lang/executor` and calls `run`, which constructs `FossilExecutor` in the calling realm —
-the page. Nothing in `web/src` creates a `Worker`. Today that blocks only a page whose person is
-waiting for a run; with a preview run while they talk to the assistant, it would block the chat.
-
-**The worker is fossil's** (fossil 0.3.0-alpha.32): `run` starts a module worker of its own wherever
-`Worker` is a constructor, proxies the `Host` to the page, and a stopped run terminates it. keasy calls
-it from the page through `lib/fossil/executor.ts`'s door, and keeps no worker, protocol or port of its
-own; the CSP's `worker-src 'self'` admits it, as the bundle serves it. *What would reverse it:* a run
-that needs something only keasy's page holds and fossil's protocol cannot carry — then that crosses
-in fossil's protocol, not in a second worker here.
+fossil 0.3.0-alpha.35 has no executor: a program is `artefact()`, one DuckDB query, and the host runs
+it. `startRun` (`graphs/[id]/_parts/use-browser-graph-runner.ts`) runs it with `runInto` on the
+page's engine, which DuckDB-WASM runs in its own worker, so the page paints and its Stop is pressable
+while the query runs; the rows are grouped and written by graphar's writer, whose own wasm module
+runs on the page. keasy keeps no worker, protocol or port of its own. *What would reverse it:* a
+graph large enough that grouping its rows and encoding its chunks blocks the page — then the writer
+moves into a worker of graphar's, not one here.
 
 ## Cross-origin isolation
 

@@ -1,4 +1,4 @@
-import type { Attachment } from "./attach";
+import type { Graph } from "@kanzo-tech/graphar";
 import type { Query, QueryCache } from "@tanstack/react-query";
 
 const GRAPH = "graph";
@@ -33,8 +33,8 @@ function graphOf(query: Query): string | undefined {
  */
 export function releaseGraphs(cache: QueryCache, { onFailure }: { onFailure: (error: unknown) => void }): () => void {
   // The attachment each graph entry holds, or was last drawn from while a reader still reads it.
-  const held = new Map<Query, Attachment>();
-  const detach = (attachment: Attachment) => void attachment.detach().catch(onFailure);
+  const held = new Map<Query, Graph>();
+  const detach = (attachment: Graph) => void attachment.detach().catch(onFailure);
   const release = (query: Query) => {
     const attachment = held.get(query);
     held.delete(query);
@@ -49,7 +49,7 @@ export function releaseGraphs(cache: QueryCache, { onFailure }: { onFailure: (er
       release(query);
       return;
     }
-    const current = (query.state.data as { attachment: Attachment } | undefined)?.attachment;
+    const current = (query.state.data as { graph: Graph } | undefined)?.graph;
     const previous = held.get(query);
     if (current === previous) return;
     if (current !== undefined) {

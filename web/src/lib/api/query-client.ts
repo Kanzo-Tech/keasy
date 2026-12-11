@@ -1,7 +1,7 @@
 import "client-only";
 
 import { HttpError, type paths } from "@keasy/api";
-import { isProblem } from "@kanzo-tech/kernel";
+import { isProblem } from "@kanzo-tech/shared";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "@kanzo-tech/ui";
 

@@ -562,8 +562,9 @@ export interface components {
         /**
          * @description What the runner reports of a graph's run (POST `/v1/graphs/{id}/status`): that
          *     it still runs, every so often to hold its lease, and how it ended. The
-         *     browser runs the program (`@fossil-lang/executor`) and writes the output
-         *     with a credential vended for the graph; keasy only records.
+         *     browser runs the program's query on its own engine and writes the output
+         *     as GraphAr (`@kanzo-tech/graphar/write`) with a credential vended for the
+         *     graph; keasy only records.
          */
         GraphStatusReport: {
             /**
@@ -588,7 +589,7 @@ export interface components {
         /**
          * @description Every 4xx/5xx the server writes, and every problem it stores:
          *     `application/problem+json` (RFC 9457), with the extension members
-         *     `@kanzo-tech/kernel`'s `Problem.from` reads back (§3.2) — `code`, its
+         *     `@kanzo-tech/shared`'s `Problem.from` reads back (§3.2) — `code`, its
          *     discriminator, and `data`, what the code carries.
          */
         Problem: {

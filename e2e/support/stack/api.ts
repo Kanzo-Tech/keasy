@@ -1,4 +1,4 @@
-import { isProblem } from "@kanzo-tech/kernel";
+import { isProblem } from "@kanzo-tech/shared";
 import { createApiClient } from "@keasy/api";
 import { expect, type Page } from "@playwright/test";
 
@@ -14,7 +14,7 @@ const SAME_ORIGIN = { origin: new URL(BASE_URL).origin, "sec-fetch-site": "same-
 /**
  * keasy's API as the page's session calls it: `@keasy/api`'s typed client over the page's request
  * context, which carries the context's cookies through the edge and the web as the app's own
- * requests do. Every path is a spec path and every body typed; a refusal throws the kernel's `Problem` (see {@link expectRefusal}).
+ * requests do. Every path is a spec path and every body typed; a refusal throws `@kanzo-tech/shared`'s `Problem` (see {@link expectRefusal}).
  */
 export function api(page: Page) {
   return createApiClient({
@@ -82,6 +82,7 @@ Orders := io.csv("@${SOURCE}/orders.csv")
 
 Buyers : Person from People
     @subject = "https://example.org/person/{People.person_id}"
+    type     = "https://example.org/Person"
     name     = People.name
     email    = People.email
     city     = People.city
@@ -89,6 +90,7 @@ Buyers : Person from People
 
 Purchases : Order from Orders
     @subject = "https://example.org/order/{Orders.order_id}"
+    type     = "https://example.org/Order"
     product  = Orders.product
     quantity = Orders.quantity
     total    = Orders.total_eur

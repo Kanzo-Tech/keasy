@@ -19,8 +19,9 @@ import {
   GraphToolbar,
   useGraphPrefs,
   useGraphState,
+  verticesOf,
 } from "@kanzo-tech/graph";
-import type { Relation } from "@kanzo-tech/relations";
+import type { Pattern } from "@kanzo-tech/graphar";
 import {
   ChartTimeline,
   FilterBar,
@@ -52,7 +53,7 @@ import type { AnswerAdded } from "@kanzo-tech/ai/data";
 import { HeaderEnd } from "@/app/(main)/_parts/header-end";
 import { AskPanel } from "./_parts/ask-panel";
 import { DashboardStoreProvider } from "./_parts/dashboard-store";
-import { GraphProvider, useAttachedGraph, useJoinGraph, useMappingModel } from "@/lib/fossil/graph";
+import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { GraphInfo } from "./_parts/graph-info";
 import { GraphSettings } from "./_parts/graph-settings";
 import { RulesBadge } from "./_parts/rules-badge";
@@ -178,13 +179,15 @@ function DiscoverFooter() {
 }
 
 function Workspace() {
-  const { name } = useAttachedGraph();
-  // The Timeline offers a year stored as a number (`xsd:gYear` over an `int32`) by its datatype here.
-  const mapping = useMappingModel();
+  const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
   const { look, sim, placement, timeline } = useGraphPrefs();
-  const graph = useJoinGraph();
-  const [relation, setRelation] = useState<Relation>(() => ({ root: graph.types[0]?.name ?? "", path: [] }));
+  // The dashboard's pattern: the graph's first vertex type, named as `RelationPicker` names a root
+  // (`person` for `Person`), until the reader picks another.
+  const [relation, setRelation] = useState<Pattern>(() => {
+    const type = graph.vertexTypes[0]?.type ?? "";
+    return [{ as: type.charAt(0).toLowerCase() + type.slice(1), type }];
+  });
   const [{ view, panel }, setDiscover] = useDiscoverState();
   const panelOpen = panel !== "none";
   // The dock's width while it is open; closed, it collapses to nothing and the main region stays
@@ -202,7 +205,7 @@ function Workspace() {
     <DashboardStoreProvider
       // The dock stays as it is, unlike the view switch, which closes it: the reader came from Ask.
       onOpen={(added) => {
-        setRelation(added.relation);
+        setRelation(added.pattern);
         setDiscover({ view: "dashboard" });
         setShown(added);
       }}
@@ -210,9 +213,8 @@ function Workspace() {
     <GraphRoot
       engine={engine}
       filterBy={selection}
-      from={name}
+      graph={graph}
       look={look}
-      mapping={mapping}
       sim={sim}
       onFailure={(error) => {
         // A canvas that cannot draw shows why in its own region; a selection or search that failed
@@ -251,7 +253,7 @@ function Workspace() {
           vertices in the Graph view, the dashboard's relation in the Dashboard view. */}
       <FilterBar
         className="shrink-0 border-b px-3 py-0.5"
-        relation={view === "graph" ? "vertices" : relation}
+        relation={view === "graph" ? verticesOf(graph) : relation}
         rowNoun={view === "graph" ? "nodes" : "rows"}
       >
         {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
@@ -285,15 +287,15 @@ function Workspace() {
                   </div>
                 </MosaicClients>
               </div>
-              {/* The timeline over the column Settings → Timeline chose, counting `vertices` — every
-                  vertex type as one relation — drawn under the canvas as Cosmograph draws it, where a
+              {/* The timeline over the column Settings → Timeline chose, counting `verticesOf(graph)` —
+                  every vertex type as one relation — drawn under the canvas as Cosmograph draws it, where a
                   dashboard brushes years with a chart of its own. Hidden, not unmounted, in Dashboard view: its window keeps filtering the
                   page and stays in the bar as a chip to let go of, as the dashboard's filters do in
                   Graph view. A strip of its own, so the brush never covers the legend; with no
                   column chosen there is no strip, and the canvas takes its height. */}
               {timeline && (
                 <div className="shrink-0 border-t" hidden={view !== "graph"} style={{ minHeight: 44 }}>
-                  <ChartTimeline field={timeline} relation="vertices" title={`Timeline: ${timeline}`} />
+                  <ChartTimeline field={timeline} relation={verticesOf(graph)} title={`Timeline: ${timeline}`} />
                 </div>
               )}
             </ShellMain>

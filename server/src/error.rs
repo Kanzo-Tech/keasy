@@ -29,7 +29,7 @@ pub fn titled(mut problem: serde_json::Value) -> serde_json::Value {
 
 /// Every 4xx/5xx the server writes, and every problem it stores:
 /// `application/problem+json` (RFC 9457), with the extension members
-/// `@kanzo-tech/kernel`'s `Problem.from` reads back (§3.2) — `code`, its
+/// `@kanzo-tech/shared`'s `Problem.from` reads back (§3.2) — `code`, its
 /// discriminator, and `data`, what the code carries.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Problem {

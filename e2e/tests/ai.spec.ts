@@ -50,7 +50,7 @@ test("13 a model that stops writing mid-answer can be stopped, and the next ques
   await scriptModel(page, {
     turns: [
       { when: question(words), reply: { hang: true }, once: true },
-      { when: question(words), reply: { text: JSON.stringify({ spec: { of: "Person", show: { kind: "stat", measure: { op: "count" } } } }) } },
+      { when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" } } } }) } },
     ],
   });
   const panel = await askPanel(page, env, builtGraph);
@@ -69,7 +69,7 @@ test("14 a model that fails mid-answer fails the answer in Ask as llm/failed, no
   // Half a spec, then the engine fails: what was written is not taken for the answer.
   const words = "How many people are there?";
   await scriptModel(page, {
-    turns: [{ when: question(words), reply: { after: '{"spec":{"of":"Person","show":{"kind":"stat"', fail: "The GPU device was lost" } }],
+    turns: [{ when: question(words), reply: { after: '{"spec":{"match":[{"as":"person","type":"Person"}],"show":{"kind":"stat"', fail: "The GPU device was lost" } }],
   });
   await (await askPanel(page, env, builtGraph)).send(words);
   await expect(page.locator('[data-slot="chat-error"] [data-code="llm/failed"]')).toBeVisible({ timeout: 15_000 });
@@ -89,17 +89,17 @@ test("16 an answer the spec does not admit is refused in the reply, and the mode
   // The model names a field Person does not have, every time it is asked: the spec is checked before
   // anything runs, sent back with the check's own words, and refused once the attempts are spent.
   const words = "How many people wear a 42?";
-  const spec = { of: "Person", where: [{ field: "shoeSize", in: ["42"] }], show: { kind: "stat", measure: { op: "count" } } };
+  const spec = { match: [{ as: "person", type: "Person" }], where: [{ field: "person.shoeSize", in: ["42"] }], show: { kind: "stat", measure: { op: "count" } } };
   await scriptModel(page, { turns: [{ when: question(words), reply: { text: JSON.stringify({ spec }) } }] });
   await (await askPanel(page, env, builtGraph)).send(words);
-  await expect(page.getByText(/I could not answer that over this data: .*Person has no field shoeSize/)).toBeVisible({
+  await expect(page.getByText(/I could not answer that over this data: .*Person has no property shoeSize/)).toBeVisible({
     timeout: 15_000,
   });
   // No card: nothing was read on the engine.
   await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
   const asked = (await promptsOf(page)).filter((prompt) => prompt.includes(question(words)));
   expect(asked.length).toBeGreaterThan(1);
-  expect(asked[1]).toMatch(/It does not hold:[\s\S]*Person has no field shoeSize/);
+  expect(asked[1]).toMatch(/It does not hold:[\s\S]*Person has no property shoeSize/);
 });
 
 test("the assistant on a browser without WebGPU says so as llm/unavailable, not as no suggestions", async ({ page }) => {
@@ -114,7 +114,7 @@ test("an answer added to the dashboard is saved as a tile of its relation", asyn
   const title = `Asked ${Date.now()}`;
   const words = "How many people are there?";
   await scriptModel(page, {
-    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { of: "Person", show: { kind: "stat", measure: { op: "count" }, title } } }) } }],
+    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" }, title } } }) } }],
   });
   const answers = await (await askPanel(page, env, builtGraph)).composer();
   await answers.ask(words);
@@ -133,7 +133,7 @@ test("an answer added to the dashboard is saved as a tile of its relation", asyn
 test("the assistant's question reaches Ask once: asked as Discover opens, not again on a refresh", async ({ page, env, builtGraph }) => {
   const words = "How many people are there?";
   await scriptModel(page, {
-    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { of: "Person", show: { kind: "stat", measure: { op: "count" } } } }) } }],
+    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" } } } }) } }],
   });
   // What the assistant's last turn links to: Ask docked, the person's question handed over.
   await page.goto(`/graphs/${builtGraph}/discover?panel=ask&q=${encodeURIComponent(words)}`);

@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { splitWords } from "@kanzo-tech/relations";
+import { splitWords } from "@/lib/words";
 import {
   Badge,
   Button,
@@ -99,7 +99,7 @@ const previewable = (preview: Preview) => preview.state === "failed" || (preview
 
 /**
  * What each one of a thing holds, from its columns: "name, gender, birth date and 4 more". Column
- * names are the data's own words, so they are said (`birth_date` → "birth date", by mosaic's `splitWords`) and not renamed.
+ * names are the data's own words, so they are said (`birth_date` → "birth date", by `splitWords`) and not renamed.
  */
 export function holdsLine(holds: readonly string[], shown = 4): string | null {
   if (holds.length === 0) return null;

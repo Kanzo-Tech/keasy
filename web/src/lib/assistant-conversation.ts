@@ -107,7 +107,7 @@ const KEPT: { [K in keyof StoredParts]: (data: Json) => StoredParts[K] | null } 
   },
   // A spec is paths and the conditions the person asked under, as Ask's own `askKeep` keeps it.
   question: ({ id, text, spec }) =>
-    str(id) && str(text) ? { id, text, ...(isObject(spec) && str(spec.of) && isObject(spec.show) ? { spec: spec as unknown as AskSpec } : {}) } : null,
+    str(id) && str(text) ? { id, text, ...(isObject(spec) && Array.isArray(spec.match) && isObject(spec.show) ? { spec: spec as unknown as AskSpec } : {}) } : null,
   program: ({ program }) => (str(program) ? { program } : null),
 };
 

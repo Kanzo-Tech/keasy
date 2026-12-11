@@ -22,7 +22,7 @@ const attaches = vi.fn((graphId: string) => void attached.add(graphId));
 const detach = vi.fn(async (graphId: string) => void attached.delete(graphId));
 
 vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ({}) }));
-vi.mock("@kanzo-tech/ui/analytics", () => ({
+vi.mock("@kanzo-tech/analytics", () => ({
   MosaicProvider: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/lib/api/query-client", async () => {

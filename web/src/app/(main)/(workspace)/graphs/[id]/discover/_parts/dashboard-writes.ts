@@ -1,5 +1,5 @@
 import { useDebouncedCommit } from "@kanzo-tech/ui";
-import type { Dashboards } from "@kanzo-tech/ui/analytics";
+import type { Dashboards } from "@kanzo-tech/analytics";
 
 export interface DashboardWritesOptions {
   /** Writes a document. The writes must land in the order they were made: the store's mutation is scoped. */

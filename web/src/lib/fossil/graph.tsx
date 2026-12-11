@@ -7,7 +7,7 @@ import type { TableExpr } from "@kanzo-tech/mosaic";
 import type { Graph } from "@kanzo-tech/graphar";
 import { rdf } from "@kanzo-tech/graphar/rdf";
 import { verticesOf } from "@kanzo-tech/graph";
-import { MosaicProvider } from "@kanzo-tech/ui/analytics";
+import { MosaicProvider } from "@kanzo-tech/analytics";
 import { settled } from "@/lib/api/settled";
 import { toastError } from "@/lib/errors";
 import { attachJob } from "@/lib/fossil/attach";

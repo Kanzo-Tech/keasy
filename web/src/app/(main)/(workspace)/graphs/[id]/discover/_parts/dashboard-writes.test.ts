@@ -2,7 +2,7 @@
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Dashboards } from "@kanzo-tech/ui/analytics";
+import type { Dashboards } from "@kanzo-tech/analytics";
 
 import { useDashboardWrites, type DashboardWritesOptions } from "./dashboard-writes";
 

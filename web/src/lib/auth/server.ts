@@ -55,7 +55,8 @@ export function issuer(): string {
  *   attributes as they measure, which no nonce reaches, and the operator's brand stylesheet is inline.
  * - `connect-src https:`: the browser reads and writes the workspace's own cloud account with a
  *   credential keasy vends for one prefix, on the customer's hosts; the model's weights come from
- *   huggingface.co and its library from raw.githubusercontent.com, fetched, never run.
+ *   huggingface.co and its library from raw.githubusercontent.com, fetched, never run; and the
+ *   engine loads DuckDB's signed `parquet`, `httpfs` and `json` from https://extensions.duckdb.org.
  * - Development compiles with `eval` and talks to itself over a websocket; production allows neither.
  */
 function contentSecurityPolicy(): Record<string, string[]> {

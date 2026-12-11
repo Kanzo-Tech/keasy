@@ -28,7 +28,7 @@ export const PROFILE: Profile = {
   sources: [
     source(
       "laureates.csv",
-      [["id", "integer"], ["name", "string"], ["gender", "string"], ["born", "time_date", 1]],
+      [["id", "int"], ["name", "text"], ["gender", "text"], ["born", "date", 1]],
       ["id", "name"],
       [
         ["1", "Marie Curie", "female", "1867-11-07"],
@@ -38,7 +38,7 @@ export const PROFILE: Profile = {
     ),
     source(
       "awards.csv",
-      [["id", "integer"], ["year", "integer"], ["category", "string"], ["laureate_id", "integer"], ["share", "integer"]],
+      [["id", "int"], ["year", "int"], ["category", "text"], ["laureate_id", "int"], ["share", "int"]],
       ["id"],
       [
         ["10", "1903", "Physics", "1", "4"],
@@ -49,7 +49,7 @@ export const PROFILE: Profile = {
     ),
     source(
       "institutions.csv",
-      [["id", "integer"], ["name", "string"], ["city", "string"]],
+      [["id", "int"], ["name", "text"], ["city", "text"]],
       ["id"],
       [
         ["100", "Sorbonne", "Paris"],
@@ -58,7 +58,7 @@ export const PROFILE: Profile = {
     ),
     source(
       "affiliations.csv",
-      [["laureate_id", "integer"], ["institution_id", "integer"]],
+      [["laureate_id", "int"], ["institution_id", "int"]],
       [],
       [
         ["1", "100"],
@@ -66,7 +66,7 @@ export const PROFILE: Profile = {
         ["3", "101"],
       ],
     ),
-    source("countries.csv", [["code", "string"], ["name", "string"]], ["code", "name"], [["FR", "France"], ["DE", "Germany"]]),
+    source("countries.csv", [["code", "text"], ["name", "text"]], ["code", "name"], [["FR", "France"], ["DE", "Germany"]]),
   ],
   inclusions: [
     { from: { source: "awards", column: "laureate_id" }, to: { source: "laureates", column: "id" } },
@@ -89,19 +89,21 @@ export const NOBEL = profiledOf(PROFILE, INPUTS);
 
 /**
  * The Arrow type DuckDB answers a fixture column as — `typeId` and its parameters, as apache-arrow
- * spells them (`Int` 2, `Float` 3, `Utf8` 5, `Bool` 6, `Date` 8, `Time` 9, `Timestamp` 10); a file
- * holds no language-tagged string.
+ * spells them (`Int` 2, `Float` 3, `Utf8` 5, `Bool` 6, `Decimal` 7, `Date` 8, `Time` 9,
+ * `Timestamp` 10); a file holds no language-tagged string.
  */
-const ARROW: Record<Exclude<Primitive, "string_lang">, Record<string, unknown>> = {
-  string: { typeId: 5 },
-  integer: { typeId: 2, bitWidth: 64, isSigned: true },
+const ARROW: Record<Exclude<Primitive, "lang_text">, Record<string, unknown>> = {
+  text: { typeId: 5 },
+  int: { typeId: 2, bitWidth: 64, isSigned: true },
+  decimal: { typeId: 7, precision: 38, scale: 10, bitWidth: 128 },
   float: { typeId: 3, precision: 2 },
   bool: { typeId: 6 },
-  time_date: { typeId: 8, unit: 0 },
-  time_date_time: { typeId: 10, unit: 2 },
-  time_hour: { typeId: 9, unit: 2, bitWidth: 64 },
-  time_year: { typeId: 2, bitWidth: 32, isSigned: true },
-  uri: { typeId: 5 },
+  date: { typeId: 8, unit: 0 },
+  date_time: { typeId: 10, unit: 2 },
+  instant: { typeId: 10, unit: 2, timezone: "UTC" },
+  time: { typeId: 9, unit: 2, bitWidth: 64 },
+  year: { typeId: 2, bitWidth: 32, isSigned: true },
+  iri: { typeId: 5 },
 };
 
 /**
@@ -113,7 +115,7 @@ export const DESCRIBING: Engine = {
   async query(sql: string) {
     const described = PROFILE.sources.find((s) => sql.includes(s.descriptor.key));
     if (!/LIMIT 0$/.test(sql) || !described) throw new Error(`The fixture engine answers no ${sql}`);
-    const fields = described.descriptor.columns.map((c) => ({ name: c.name, nullable: true, type: ARROW[c.primitive as Exclude<Primitive, "string_lang">] }));
+    const fields = described.descriptor.columns.map((c) => ({ name: c.name, nullable: true, type: ARROW[c.primitive as Exclude<Primitive, "lang_text">] }));
     return { numRows: 0, schema: { fields }, getChild: () => null } as unknown as Awaited<ReturnType<Engine["query"]>>;
   },
   registerFiles: async () => [],

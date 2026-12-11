@@ -89,7 +89,7 @@ export function relationsOf(model: Model, profiled: Profiled): Relation[] {
   };
   /** What a row of `type` is called: its first text field, else its identity. */
   const display = (type: ModelType, row: Record<string, string | null>) => {
-    const named = type.fields.find((f) => f.primitive === "string" && row[f.column] != null);
+    const named = type.fields.find((f) => f.primitive === "text" && row[f.column] != null);
     return named ? row[named.column]! : type.identity.map((c) => row[c]).join("–");
   };
 

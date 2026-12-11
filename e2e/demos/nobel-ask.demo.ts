@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { ModelTurn, TileHarness } from "@kanzo-tech/testing";
+import { type ModelTurn, TileHarness } from "@kanzo-tech/testing";
 
 import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { scriptModel } from "../support/model";
@@ -73,7 +73,7 @@ demo("nobel-ask", "Ask over the Nobel prizes: an answer added to the dashboard a
     return { discover, graph, dashboard, answers, answered: { tile: undefined as TileHarness | undefined } };
   },
 
-  steps: ({ discover, graph, dashboard, answers, answered }) => [
+  steps: ({ discover, graph, dashboard, answers, answered }, { env }) => [
     {
       subtitle: "Filter the page: Physics only",
       action: async () => (await (await dashboard.tile("Count by category.name")).chart()).pick({ y: "Physics" }),
@@ -113,8 +113,8 @@ demo("nobel-ask", "Ask over the Nobel prizes: an answer added to the dashboard a
       // The page's onOpen: the Dashboard view on the answer's relation, the tile brought into view.
       action: () => answers.openOnDashboard(),
       async check() {
-        // By its title: the automatic tiles' table has a university.name column too.
-        const tile = await dashboard.tile("Count by university.name");
+        // The answer's tile is the last with its title: the automatic tiles, above it, chart university.name too.
+        const tile = (await env.getAllHarnesses(TileHarness.with({ title: "Count by university.name" }), dashboard.host)).at(-1)!;
         await expect
           .poll(async () => {
             const { top: y, height } = await tile.host.getDimensions();

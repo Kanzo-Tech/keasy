@@ -79,6 +79,19 @@ jobs:
         if: failure()
         run: docker compose --profile faults logs --no-color > compose.log
 
+      # A service that exited non-zero (a one-shot like auth-mappers stops `up --wait`) shows its
+      # own log here, in the job's: the artifact above is a download away from whoever reads the run.
+      - name: Logs of the services that failed
+        if: failure()
+        run: |
+          docker compose --profile faults ps -a --format '{{.Service}} {{.ExitCode}}' |
+            while read -r service code; do
+              [ "$code" = 0 ] && continue
+              echo "::group::$service (exit $code)"
+              docker compose --profile faults logs --no-color --tail 200 "$service"
+              echo "::endgroup::"
+            done
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

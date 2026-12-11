@@ -76,6 +76,10 @@ services:
       KEASY_WORKSPACE_NAME: Acme Corporation
       # A source per example (its data and its shapes) and the sink, in the API's own request format.
       KEASY_BOOTSTRAP_FILE: /etc/keasy/bootstrap.json
+    # The key that seals the AI model's key (src/sealing.rs).
+    secrets:
+      - source: acme-secret-key
+        target: secret-key
     healthcheck:
       retries: 30
       # The first `up` after `make clean` compiles every dependency.
@@ -194,6 +198,8 @@ secrets:
     file: ./infra/dev/secrets/keasy-oidc
   keasy-cookie:
     file: ./infra/dev/secrets/keasy-cookie
+  acme-secret-key:
+    file: ./infra/dev/secrets/acme-secret-key
 
 volumes:
   keasy-data:

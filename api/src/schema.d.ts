@@ -55,6 +55,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/chat/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Relay one chat completion to the workspace's model, for any member. The
+         *     answer streams back as the provider sends it, byte for byte; a reader who
+         *     leaves drops the stream, and with it the call to the provider.
+         */
+        post: operations["chat_completions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every member reads which model their Ask and assistant run on. */
+        get: operations["get_ai_model"];
+        /** An admin sets the workspace's external model; every member's calls go to it. */
+        put: operations["set_ai_model"];
+        post?: never;
+        /** An admin removes the external model, key and all. */
+        delete: operations["delete_ai_model"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/model/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An admin tries a model before saving it: one short question, its answer
+         *     discarded. Nothing is stored. With no `api_key` the stored key is tried,
+         *     as a save would keep it.
+         */
+        post: operations["test_ai_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/branding": {
         parameters: {
             query?: never;
@@ -364,6 +425,29 @@ export interface components {
             /** @description Their display name when they wrote it: for people to read, never to authorize on. */
             name: string;
         };
+        /** @description The workspace's model, as every member may see it. */
+        AiModelSettings: {
+            external?: null | components["schemas"]["AiModelView"];
+        };
+        /** @description The call that answered, its time to answer. */
+        AiModelTested: {
+            /**
+             * Format: int64
+             * @description How long the provider took to answer, in milliseconds.
+             */
+            latency_ms: number;
+        };
+        /**
+         * @description What anyone may see of the external model: never its key, only whether
+         *     there is one.
+         */
+        AiModelView: {
+            base_url: string;
+            has_key: boolean;
+            model: string;
+            updated_at: string;
+            updated_by: components["schemas"]["Actor"];
+        };
         /**
          * @description How this instance looks, as its deployment declares it (`KEASY_BRANDING_FILE`).
          *     Public: the web reads it to render the login page and the first paint,
@@ -402,6 +486,19 @@ export interface components {
             operate: boolean;
             /** @description Build on it: read a source, or a graph's output. */
             use: boolean;
+        };
+        /**
+         * @description An OpenAI chat completion request. `model` is the workspace's, whatever the
+         *     page names; everything else the protocol carries (`stream`, `tools`,
+         *     `response_format`, `temperature`) goes to the provider untouched.
+         */
+        ChatCompletionRequest: {
+            /** Format: int32 */
+            max_completion_tokens?: number | null;
+            /** Format: int32 */
+            max_tokens?: number | null;
+            /** @description The conversation, in the OpenAI message format. */
+            messages: Record<string, never>[];
         };
         Check: {
             message?: string | null;
@@ -714,7 +811,23 @@ export interface components {
          *     `area/kind-x` as `AreaKindX`.
          * @enum {string}
          */
-        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused";
+        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/unreachable" | "ai/refused" | "ai/silent";
+        /** @description An external model for the whole workspace. */
+        SetAiModelRequest: {
+            /**
+             * Format: password
+             * @description The key the provider takes. Left out, the stored one is kept; empty, the
+             *     model is called with none, as a local Ollama is.
+             */
+            api_key?: $Write<string | null>;
+            /**
+             * Format: uri
+             * @description The root of an OpenAI-compatible API, `http` or `https`.
+             */
+            base_url: string;
+            /** @description The model to call, as the provider names it. */
+            model: string;
+        };
         StorageCredentialsRequest: {
             access: components["schemas"]["Access"];
             scope: components["schemas"]["Scope"];
@@ -860,6 +973,177 @@ export interface operations {
             };
             /** @description The database did not answer in time */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chat_completions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description The provider's answer as it streams: OpenAI chat completion chunks (`text/event-stream`), ended by an error event carrying `ai/silent` if the provider goes quiet mid-answer; or one completion (`application/json`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No external model is set */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider could not be reached, or refused */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider did not begin its answer in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_ai_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's external model, or none; never its key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelSettings"];
+                };
+            };
+        };
+    };
+    set_ai_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAiModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, the key sealed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelView"];
+                };
+            };
+            /** @description Not an http(s) root, or no model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_ai_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was none: Ask and the assistant run on the model in the page */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_ai_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAiModelRequest"];
+            };
+        };
+        responses: {
+            /** @description The model answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelTested"];
+                };
+            };
+            /** @description Not an http(s) root, or no model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider could not be reached, or refused: a wrong key, an unknown model */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider did not answer in time */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -12,6 +12,7 @@ use keasy_server::configuration::{
     ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
 use keasy_server::database::Database;
+use keasy_server::sealing::SecretKey;
 use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
 use keasy_server::startup::Application;
 
@@ -23,6 +24,12 @@ pub struct TestApp {
     pub db: Database,
     pub realm: Realm,
     _dir: tempfile::TempDir,
+}
+
+/// The key the test instance seals with: the server's, and the second handle's.
+pub fn secret_key() -> SecretKey {
+    use base64::Engine;
+    SecretKey::from_base64(&base64::engine::general_purpose::STANDARD.encode([42u8; 32])).unwrap()
 }
 
 /// The organization the test instance serves, and the application's client.
@@ -70,6 +77,7 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
     let dir = tempfile::tempdir().unwrap();
     let database = DatabaseSettings {
         data_dir: dir.path().to_path_buf(),
+        secret_key: secret_key(),
     };
     let db_path = database.path();
     let settings = Settings {
@@ -96,7 +104,7 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
     TestApp {
         address,
         client: reqwest::Client::builder().build().unwrap(),
-        db: Database::open(&db_path).unwrap(),
+        db: Database::open(&db_path, secret_key()).unwrap(),
         realm,
         _dir: dir,
     }

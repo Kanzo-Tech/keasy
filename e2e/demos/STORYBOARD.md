@@ -302,7 +302,7 @@ subjects of rudof's Shape Fragment instead, so step 6's check is what proves the
 **Arrange (off camera)**
 
 1. `env`; seed; `saveDashboard(id, "LaureateAward>laureate>Laureate>birthPlace>Country", …)` — two
-   bar tiles, *Count by laureate.gender* and *Count by laureate.birthPlace.name*: each award with its laureate
+   bar tiles, *Count by laureate.gender* and *Count by country.name*: each award with its laureate
    and the country the laureate was born in, rooted at the award so a pick keeps awards, the dots on
    the map. (A dashboard's pick is withdrawn when its relation changes, so the gender and the
    country the story ends on are one relation.)
@@ -320,7 +320,7 @@ subjects of rudof's Shape Fragment instead, so step 6's check is what proves the
 | 3 | 1900–1930: 9 in 10 mapped prizes were won in Europe | `bar.remove("date")`; `timeline.brush([1900, 1930])`; `graph.frame()` | `timeline.range()` → `/^19(00\|01) – 19(29\|30)$/`; `discover.kept()` → `/^(156\|151)$/` (every prize in the window; 93 or 90 of them mapped) |
 | 4 | 1990–2000: 65 of 86 mapped prizes were won in the US | `bar.remove("date")`; `timeline.brush([1990, 2000])`; `graph.frame()` | `timeline.range()` → `"1990 – 2000"`; `discover.kept()` → `"117"` (86 mapped) · **poster** |
 | 5 | Only the women — play the century again | `discover.view("Dashboard")`; *Count by laureate.gender* `pick({ y: "female" })`; `discover.view("Graph")`; `bar.remove("date")`; brush 1900–2029 and play to the end | `discover.kept()` → `"68"` (29 mapped); `bar.chips()` holds `laureate.gender` |
-| 6 | One filter, every view | `discover.view("Dashboard")` | *Count by laureate.birthPlace.name*'s top bar is `USA`; `bar.chips()` holds `date` and `laureate.gender` |
+| 6 | One filter, every view | `discover.view("Dashboard")` | *Count by country.name*'s top bar is `USA`; `bar.chips()` holds `date` and `laureate.gender` |
 
 *Mapped* is said because the map places 749 of the 1,026 awards — those whose first affiliation has
 a city on record — and the readout counts every prize the window keeps, mapped or not (`select
@@ -400,10 +400,10 @@ from awards aw where aw.lat is not null;
 | 1 | Pick the files on the composer | the `@Nobel laureates` pill opens its menu; *Select all*; Escape | the pill reads *6 files* |
 | 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the details pinned above the thread hold the sentence |
 | 3 | What I am doing, step by step | scroll to the *What I am doing* steps | *Proposed the types* |
-| 4 | What is in your data | *Here's what's in your data* | six things, one per file |
-| 5 | What has no safe answer is yours to decide | `chooseRadio(…, LINK, "Only a link: award → institution")` | that option is checked |
+| 4 | What is in your data | the panel *Your graph*'s *Data* tab (the panel turns to *Preview* once the preview is ready) | six things, one per file |
+| 5 | What has no safe answer is yours to decide | `chooseRadio(…, LINK, "Only a link: awards → institutions")` | that option is checked |
 | 6 | What has a safe default is taken, and said | scroll to the assumption | *I assumed: id* (a country by its id) |
-| 7 | Take the questions it suggests | the chips *How many prizes were awarded in each category?* and *Which institutions are behind the most prizes?* | two questions kept |
+| 7 | Take the questions it suggests | the chips *Awards count by category* and *Awards count by laureate* | two questions kept |
 | 8 | That's all: show me a preview | *That's all, show me a preview* | *Here is your data over its first 200 rows* |
 | 9 | Each question answered, over the first 200 rows | scroll to the answers | two answer cards, none being replaced · **poster** |
 | 10 | Change an assumption: the preview runs again | the assumption's *Change*, then `chooseRadio(…, COUNTRY, "name")` | the mapping was asked again for `{countries.name}`; two answer cards again, none stale |

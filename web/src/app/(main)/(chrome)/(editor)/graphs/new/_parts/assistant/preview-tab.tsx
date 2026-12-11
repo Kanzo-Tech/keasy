@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { UIMessage } from "ai";
 import { MessageCircleQuestion, Sparkles } from "lucide-react";
 import { askEdit, type AskTurn } from "@kanzo-tech/ai/data";
@@ -103,8 +103,13 @@ function Asked({ questions, onAnswered }: { questions: readonly Question[]; onAn
   // chip is asked as its spec, which needs no model; one the person typed waits for it.
   const waiting = (status === "ready" || status === "error") && sent < questions.length ? questions[sent] : null;
   const next = waiting && (waiting.spec || ready) ? waiting : null;
+  // Sending is no effect to run twice: React mounts a component twice in development (Strict Mode),
+  // and a second send of the same question would be answered as the one after it. The question last
+  // sent, by its id, is sent once.
+  const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (next === null) return;
+    if (next === null || asked.current === next.id) return;
+    asked.current = next.id;
     // The chip's own words, beside the spec Ask reads (`askEdit`).
     void sendMessage(next.spec ? { parts: [{ type: "text", text: next.text }, ...askEdit(next.spec).parts.slice(1)] } : { text: next.text });
   }, [next, sendMessage]);

@@ -42,7 +42,7 @@ demo("flights-crossfilter", "Crossfiltering over OpenFlights: a click, a brush, 
   steps: ({ discover, graph, dashboard, bar }) => [
     {
       subtitle: "Click a country — every chart follows",
-      action: async () => (await (await dashboard.tile("Count by country")).chart()).pick({ y: "United States" }),
+      action: async () => (await (await dashboard.tile("Count by airport.country")).chart()).pick({ y: "United States" }),
       async check() {
         await expect.poll(() => discover.kept()).toBe("551");
         await dashboard.settled();
@@ -50,7 +50,7 @@ demo("flights-crossfilter", "Crossfiltering over OpenFlights: a click, a brush, 
     },
     {
       subtitle: "Drag across longitude — just the West",
-      action: async () => (await (await dashboard.tile("Count by long")).chart()).brush({ x: [-128, -98.98] }),
+      action: async () => (await (await dashboard.tile("Count by airport.long")).chart()).brush({ x: [-128, -98.98] }),
       // US airports west of 98.98°W. Both edges sit in gaps of the data — the west one in the 7° between
       // southeast Alaska and the Pacific coast, the east one 0.49° from the nearest airport — so a drag a pixel off
       // still reads the same figure.

@@ -1,0 +1,9 @@
+# The least that renders: one organization, no edge, no Ingress.
+domain: keasy.example.com
+keycloak:
+  url: https://auth.example.com
+authProxy:
+  enabled: false
+organizations:
+  acme:
+    secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=

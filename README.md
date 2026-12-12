@@ -210,8 +210,10 @@ Everything else is `docker compose`, which reads `compose.yaml` and `compose.ove
 own. The platform's release is the tag in the `include:` of `compose.override.yaml`, the
 `@kanzo-tech/ui` version `web/package.json` names; infra-ci fails when the two differ;
 the Rust toolchain is pinned once, in `server/rust-toolchain.toml`. Images are published to GHCR by
-`.github/workflows/images.yml` on `v*` tags, after the server and web CI pass. There is no deployment yet:
-what one will need to know is in [`docs/design/permissions.md`](docs/design/permissions.md#when-a-deployment-exists)
+`.github/workflows/images.yml` on `v*` tags, after the server and web CI pass. They are deployed to
+Kubernetes by the Helm chart in [`deploy/helm/keasy`](deploy/helm/keasy/README.md): the web, the edge and one
+server per organization, on the platform's Keycloak; what a deployment needs to know beyond it is in
+[`docs/design/permissions.md`](docs/design/permissions.md#when-a-deployment-exists)
 and [`docs/design/assistant.md`](docs/design/assistant.md).
 
 ## Demos

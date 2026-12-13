@@ -102,14 +102,9 @@ services:
   # session policy, on this same endpoint). The bucket's CORS is cors.json, put by
   # s3-init: the server default exposes no Content-Range, and the browser's
   # ranged reads (fossil's object_store) fail without it.
-  # 4.56 is the floor: DuckDB 2.0's httpfs sends If-Match with the ETag a HEAD
-  # gave, and before 4.56 a small object stored inline (no chunks, no Md5) was
-  # given a different ETag by the conditional check (getObjectETag) than by HEAD,
-  # so every read of it answered 412. What would reverse it: nothing, a downgrade
-  # brings the 412 back.
-  # chrislusf/seaweedfs:4.57 is sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+  # chrislusf/seaweedfs:4.48 is sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
   s3:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.48
     command:
       - mini
       - -s3.port=9000

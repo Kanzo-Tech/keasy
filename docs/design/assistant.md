@@ -544,13 +544,13 @@ prediction), then 3, then 4 and `focus`; 5 when fossil exports the emitter.
 
 **Built 2026-10-13, run canonically since fossil 0.3.0-alpha.35.** Once there is a program, it runs
 **into memory** — `runInto(program, { host, engine, into: "memory" })` (`lib/fossil/run.ts`): the
-artefact's query on the page's engine, its triples written by `@kanzo-tech/graphar/write` into a map
+program's plan, its tables written by `@kanzo-tech/graphar/write` on the page's engine into a map
 of bytes, nothing written to storage — and the files are attached to the assistant page's engine from
 those bytes (`attachFiles`, `lib/fossil/attach.ts`): the buffers are registered under a prefix of
 their own, graphar's `attach` reads the graph from them, and detaching gives them back — the same
-graph a build writes, read the same way ([the graph](graph.md)). The artefact has no row limit, so
+graph a build writes, read the same way ([the graph](graph.md)). The plan has no row limit, so
 the preview reads the whole of each source. *What would reverse it:* a preview that takes long enough
-to be a wait on a large source — then the artefact's query is limited per source before it runs.
+to be a wait on a large source — then the plan's queries are limited per source before they run.
 `usePreview(program)` (`lib/fossil/preview.ts`) is the hook: `idle`, `running` — the last graph kept
 on screen —, `ready` or `failed`, each graph named by its program and cached as a graph's is, so a
 decision changed is a preview of its own and the one it replaces is given back once nothing reads
@@ -761,13 +761,13 @@ own — then the registry must refuse what the page did not register, in the lib
 
 ## A run is the page's engine and graphar's writer
 
-fossil 0.3.0-alpha.35 has no executor: a program is `artefact()`, one DuckDB query, and the host runs
-it. `startRun` (`graphs/[id]/_parts/use-browser-graph-runner.ts`) runs it with `runInto` on the
+fossil has no executor: a program is `compile()`, a `Plan` of DuckDB queries, one per vertex and
+edge type, and the host runs them. `startRun` (`graphs/[id]/_parts/use-browser-graph-runner.ts`) runs it with `runInto` on the
 page's engine, which DuckDB-WASM runs in its own worker, so the page paints and its Stop is pressable
-while the query runs; the rows are grouped and written by graphar's writer, whose own wasm module
-runs on the page. keasy keeps no worker, protocol or port of its own. *What would reverse it:* a
-graph large enough that grouping its rows and encoding its chunks blocks the page — then the writer
-moves into a worker of graphar's, not one here.
+while the queries run; graphar's writer has DuckDB `COPY` every Parquet chunk in that same worker,
+and only the information files and the mapping come from its wasm module on the page. keasy keeps no
+worker, protocol or port of its own. *What would reverse it:* a graph whose layout blocks the page —
+then that part of the writer moves into a worker of graphar's, not one here.
 
 ## Cross-origin isolation
 

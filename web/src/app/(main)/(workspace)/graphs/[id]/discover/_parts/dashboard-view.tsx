@@ -5,7 +5,7 @@ import type { AnswerAdded } from "@kanzo-tech/ai/data";
 import { ScrollArea, Skeleton } from "@kanzo-tech/ui";
 import type { Pattern } from "@kanzo-tech/graphar";
 import { patternKey } from "@kanzo-tech/mosaic";
-import { Dashboard, RelationPicker } from "@kanzo-tech/ui/analytics";
+import { Dashboard, RelationPicker } from "@kanzo-tech/analytics";
 import { SavedBy } from "@/components/provenance";
 import { Boundary, Failed } from "@/components/boundary";
 import { useAttachedGraph } from "@/lib/fossil/graph";

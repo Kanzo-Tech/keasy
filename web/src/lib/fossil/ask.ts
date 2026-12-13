@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useMosaic } from "@kanzo-tech/ui/analytics";
+import { useMosaic } from "@kanzo-tech/analytics";
 import { useAskChat } from "@kanzo-tech/ai/data";
 import { useModel } from "@/lib/ai";
 import { useAttachedGraph } from "./graph";

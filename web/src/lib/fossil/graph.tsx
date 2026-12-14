@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, type ReactNode } from "react";
-import { internalCoordinatorOf } from "@kanzo-tech/mosaic/engine";
+import { createContext, use, type ReactNode } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { engine, type Engine } from "@kanzo-tech/mosaic/engine";
 import type { TableExpr } from "@kanzo-tech/mosaic";
@@ -124,7 +123,6 @@ export function rdfQuery(graph: AttachedGraph) {
 
 /** An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's `MosaicProvider`. */
 export function GraphScope({ graph, children }: { graph: AttachedGraph; children: ReactNode }) {
-  useEffect(() => diagnose(graph.engine), [graph.engine]);
   return (
     <GraphContext value={graph}>
       <MosaicProvider engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
@@ -151,62 +149,4 @@ export const GRAPH_KEY = "dense_id";
  */
 export function useVertices(): TableExpr {
   return verticesOf(useAttachedGraph().graph).table;
-}
-
-// DIAGNOSTIC, temporary (geo.spec.ts:95 on CI): every statement the coordinator sends, when it
-// starts and settles, and Mosaic's own query log, as `[diag]` console lines the smoke prints. Not for merge.
-const diagnosed = new WeakSet<object>();
-function diagnose(engine: Engine) {
-  try {
-    if (typeof window === "undefined" || window.localStorage.getItem("keasy:diag") !== "1") return;
-    const coordinator = internalCoordinatorOf(engine) as unknown as {
-      manager: { db: { query(request: { type: string; sql: string }, options?: { signal?: AbortSignal }): Promise<unknown> } };
-      logger(logger: unknown): void;
-      logQueries(on: boolean): void;
-    };
-    if (diagnosed.has(coordinator)) return;
-    diagnosed.add(coordinator);
-    const t0 = performance.now();
-    const at = () => ((performance.now() - t0) / 1000).toFixed(2);
-    const say = (...args: unknown[]) =>
-      console.info(["[diag]", at(), ...args.map((a) => (typeof a === "string" ? a : String(JSON.stringify(a, (_k, v: unknown) => (typeof v === "bigint" ? String(v) : v))).slice(0, 400)))].join(" "));
-    coordinator.logger({ log: say, info: say, debug: () => {}, warn: say, error: say, group: () => {}, groupCollapsed: () => {}, groupEnd: () => {} });
-    const db = coordinator.manager.db;
-    let n = 0;
-    coordinator.manager.db = {
-      query(request, options) {
-        const id = ++n;
-        say(`start #${id} ${request.type}`, request.sql.replace(/\s+/g, " ").slice(0, 300));
-        const run = db.query(request, options);
-        run.then(
-          () => say(`done #${id}`),
-          (error: unknown) => say(`fail #${id}`, String(error).slice(0, 200)),
-        );
-        options?.signal?.addEventListener("abort", () => say(`abort #${id}`));
-        return run;
-      },
-    };
-    // The engine's own door, which the canvas reads through on the same lane as the coordinator.
-    try {
-      const door = engine as unknown as { query(sql: string, options: { signal?: AbortSignal }): Promise<unknown> };
-      const read = door.query.bind(door);
-      let m = 0;
-      door.query = (sql, options) => {
-        const id = ++m;
-        say(`door start #${id}`, sql.replace(/\s+/g, " ").slice(0, 300));
-        const run = read(sql, options);
-        run.then(
-          () => say(`door done #${id}`),
-          (error: unknown) => say(`door fail #${id}`, String(error).slice(0, 200)),
-        );
-        options?.signal?.addEventListener("abort", () => say(`door abort #${id}`));
-        return run;
-      };
-    } catch (error) {
-      say("door not wrapped", String(error));
-    }
-    say("installed");
-  } catch (error) {
-    console.info("[diag] could not install", String(error));
-  }
 }

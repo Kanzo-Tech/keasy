@@ -1,13 +1,13 @@
 # The graph keasy reads
 
-Status: written against fossil 0.3.0-alpha.35, `@kanzo-tech/graphar` 0.1.0-alpha.4 and kanzo-ui
-0.51, and run against them in keasy's tests; the end-to-end suite runs it against the dev stack.
+Status: written against fossil 0.3.0-alpha.40, `@kanzo-tech/graphar` 0.1.0-alpha.9 and kanzo-ui
+0.53, and run against them in keasy's tests; the end-to-end suite runs it against the dev stack.
 
-A run is fossil's artefact and graphar's writer. fossil runs nothing: `program.artefact()` is one
-DuckDB query whose rows are the program's triples `(s, type, p, o, datatype, lang)`, ordered by
-subject, with the shape documents they conform to. keasy runs the query on the page's engine, over
-the sources read under the credentials `mount` vends, and `@kanzo-tech/graphar/write` writes the
-triples as an Apache GraphAr graph — `graph.graph.yml`, its Parquet chunks, and beside them the
+A run is fossil's plan and graphar's writer. fossil runs nothing: `program.compile()` is the
+program's `Plan`, a DuckDB query per vertex type (its subjects, a typed column per property) and per
+edge type (source, destination), with the shape documents they conform to: the tables GraphAr
+stores. `@kanzo-tech/graphar/write` runs them on the page's engine, over the sources read under the
+credentials `mount` vends, and `COPY`s them in DuckDB as an Apache GraphAr graph — `graph.graph.yml`, its Parquet chunks, and beside them the
 RML-Core mapping and the shape document the graph document names in its `extra_info`. Every file is
 written through `@fossil-lang/storage`'s `writer`, under the credential vended for the graph's job:
 the host never signs a URL.
@@ -16,9 +16,8 @@ the host never signs a URL.
 
 Three small modules, each a composition of the packages' own doors:
 
-- **`lib/fossil/run.ts`** — `runInto`: `open`, `describe` and `artefact` (`@fossil-lang/wasm`), the
-  query run on the engine a batch at a time from a temporary table, the rows grouped by subject, and
-  `write(put, { rdf: { shapes, subjects } })`. `put` is the job's `writer`, or a map in memory for the
+- **`lib/fossil/run.ts`** — `runInto`: `open`, `describe` and `compile` (`@fossil-lang/wasm`), and
+  `write(engine, put, { shapes, tables: plan })`. `put` is the job's `writer`, or a map in memory for the
   assistant's preview.
 - **`lib/fossil/attach.ts`** — `mount` for the read credential of a job's prefix, then graphar's
   `attach` over the files that prefix holds, or over the buffers a run into memory answered

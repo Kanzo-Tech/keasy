@@ -138,7 +138,7 @@ const STOPPED = "Stopped";
 
 /**
  * Run `graph` here — the server has made this caller its runner (`POST /v1/graphs/{id}/run`). The browser
- * is the worker: it runs the program's artefact on the page's engine and writes its triples as GraphAr
+ * is the worker: it compiles the program and writes its plan's tables as GraphAr on the page's engine
  * (`runInto`) — sources read and the graph written through credentials keasy vends to the runner
  * alone — holding the lease while it does, and reports how it ended. Only ever called from an explicit
  * Run — the graph page's, or the assistant's build; opening a page never runs anything. Answers how the

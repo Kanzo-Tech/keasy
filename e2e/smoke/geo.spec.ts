@@ -97,6 +97,12 @@ test("leaving Discover with a dashboard filter in force logs nothing, and the pa
   // queries behind `requestAnimationFrame`, so what a page queues on its way out runs well after it
   // unmounts: a graph detached as the page goes, rather than when the cache collects it, is gone
   // under those queries.
+  // DIAGNOSTIC, temporary: the engine's statements, printed to the job's log. Not for merge.
+  await page.addInitScript(() => window.localStorage.setItem("keasy:diag", "1"));
+  page.on("console", (m) => {
+    if (m.text().startsWith("[diag]")) console.log(m.text());
+  });
+  setInterval(() => void page.evaluate(() => console.info("[diag] tick", document.querySelector('[role=region][aria-label=Filters] [role=status]')?.textContent)).catch(() => {}), 5000).unref();
   await page.addInitScript(() => {
     const frame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (run) => frame((t) => setTimeout(() => run(t), 250));

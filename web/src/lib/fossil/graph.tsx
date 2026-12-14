@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use, useEffect, type ReactNode } from "react";
+import { internalCoordinatorOf } from "@kanzo-tech/mosaic/engine";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { engine, type Engine } from "@kanzo-tech/mosaic/engine";
 import type { TableExpr } from "@kanzo-tech/mosaic";
@@ -123,6 +124,7 @@ export function rdfQuery(graph: AttachedGraph) {
 
 /** An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's `MosaicProvider`. */
 export function GraphScope({ graph, children }: { graph: AttachedGraph; children: ReactNode }) {
+  useEffect(() => diagnose(graph.engine), [graph.engine]);
   return (
     <GraphContext value={graph}>
       <MosaicProvider engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
@@ -149,4 +151,37 @@ export const GRAPH_KEY = "dense_id";
  */
 export function useVertices(): TableExpr {
   return verticesOf(useAttachedGraph().graph).table;
+}
+
+// DIAGNOSTIC, temporary (geo.spec.ts:95 on CI): every statement the engine runs, when it starts and
+// settles, and Mosaic's own query log, as `[diag]` console lines the smoke prints. Not for merge.
+const DIAG = Symbol.for("keasy/diag");
+function diagnose(engine: Engine) {
+  if (typeof window === "undefined" || window.localStorage.getItem("keasy:diag") !== "1") return;
+  const coordinator = internalCoordinatorOf(engine) as unknown as {
+    databaseConnector(): { query(request: { type: string; sql: string }, options?: { signal?: AbortSignal }): Promise<unknown> } & Record<symbol, unknown>;
+    logger(logger: unknown): void;
+    logQueries(on: boolean): void;
+  };
+  const connector = coordinator.databaseConnector();
+  if (connector[DIAG]) return;
+  connector[DIAG] = true;
+  const t0 = performance.now();
+  const at = () => ((performance.now() - t0) / 1000).toFixed(2);
+  const say = (...args: unknown[]) => console.info("[diag]", at(), ...args.map((a) => (typeof a === "string" ? a : JSON.stringify(a)?.slice(0, 400))));
+  coordinator.logger({ log: say, info: say, debug: say, warn: say, error: say, group: say, groupCollapsed: say, groupEnd: () => {} });
+  coordinator.logQueries(true);
+  const query = connector.query.bind(connector);
+  let n = 0;
+  connector.query = (request, options) => {
+    const id = ++n;
+    say(`start #${id} ${request.type}`, request.sql.replace(/\s+/g, " ").slice(0, 300));
+    const run = query(request, options);
+    run.then(
+      () => say(`done #${id}`),
+      (error: unknown) => say(`fail #${id}`, String(error).slice(0, 200)),
+    );
+    options?.signal?.addEventListener("abort", () => say(`abort #${id}`));
+    return run;
+  };
 }

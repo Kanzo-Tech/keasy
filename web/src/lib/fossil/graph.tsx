@@ -186,6 +186,25 @@ function diagnose(engine: Engine) {
         return run;
       },
     };
+    // The engine's own door, which the canvas reads through on the same lane as the coordinator.
+    try {
+      const door = engine as unknown as { query(sql: string, options: { signal?: AbortSignal }): Promise<unknown> };
+      const read = door.query.bind(door);
+      let m = 0;
+      door.query = (sql, options) => {
+        const id = ++m;
+        say(`door start #${id}`, sql.replace(/\s+/g, " ").slice(0, 300));
+        const run = read(sql, options);
+        run.then(
+          () => say(`door done #${id}`),
+          (error: unknown) => say(`door fail #${id}`, String(error).slice(0, 200)),
+        );
+        options?.signal?.addEventListener("abort", () => say(`door abort #${id}`));
+        return run;
+      };
+    } catch (error) {
+      say("door not wrapped", String(error));
+    }
     say("installed");
   } catch (error) {
     console.info("[diag] could not install", String(error));

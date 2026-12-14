@@ -100,7 +100,9 @@ test("leaving Discover with a dashboard filter in force logs nothing, and the pa
   // DIAGNOSTIC, temporary: the engine's statements, printed to the job's log. Not for merge.
   await page.addInitScript(() => window.localStorage.setItem("keasy:diag", "1"));
   page.on("console", (m) => {
-    console.log(`[page ${m.type()}] ${m.text().slice(0, 400)}`);
+    void Promise.all(m.args().map((a) => a.jsonValue().catch(() => "?")))
+      .then((args) => console.log(`[page ${m.type()}] ${m.text().slice(0, 300)} ${JSON.stringify(args).slice(0, 1500)}`))
+      .catch(() => {});
   });
   setInterval(() => void page.evaluate(() => console.info("[diag] tick", [...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" | "), window.localStorage.getItem("keasy:diag"))).catch(() => {}), 5000).unref();
   await page.addInitScript(() => {

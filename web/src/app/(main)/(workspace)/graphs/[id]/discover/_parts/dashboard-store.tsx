@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { type Dashboards, parseDashboards } from "@kanzo-tech/ui/analytics";
+import { type Dashboards, parseDashboards } from "@kanzo-tech/analytics";
 import type { AnswerAdded } from "@kanzo-tech/ai/data";
 import { $api, type Schemas } from "@/lib/api/client";
 import { queryClient } from "@/lib/api/query-client";

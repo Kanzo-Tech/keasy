@@ -29,7 +29,7 @@ import {
   TileEditorAside,
   useMosaic,
   useTileEditorOpen,
-} from "@kanzo-tech/ui/analytics";
+} from "@kanzo-tech/analytics";
 import {
   Button,
   Resizable,

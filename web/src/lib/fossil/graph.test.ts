@@ -6,7 +6,7 @@ import { Problem } from "@kanzo-tech/shared";
 const notFound = new Problem("graph/not-found", "No such graph", {}, { status: 404, title: "Not found" });
 
 vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ({}) }));
-vi.mock("@kanzo-tech/ui/analytics", () => ({ MosaicProvider: () => null }));
+vi.mock("@kanzo-tech/analytics", () => ({ MosaicProvider: () => null }));
 vi.mock("@/lib/api/query-client", async () => {
   const { QueryClient } = await import("@tanstack/react-query");
   return { queryClient: new QueryClient() };

@@ -147,7 +147,7 @@ demo("nobel-timeline", "Nobel prizes on a map and a timeline: a century of scien
         async check() {
           const dashboard = await discover.dashboard();
           // Where the 68 women were born: the USA 18, France 6, Poland 5.
-          expect((await categories(await dashboard.tile("Count by laureate.birthPlace.name")))[0]).toBe("USA");
+          expect((await categories(await dashboard.tile("Count by country.name")))[0]).toBe("USA");
           const chips = await bar.chips();
           expect(chips.some((chip) => /\bdate\b/.test(chip))).toBe(true);
           expect(chips.some((chip) => /\blaureate\.gender\b/.test(chip))).toBe(true);

@@ -58,6 +58,10 @@ test("13 a model that stops writing mid-answer can be stopped, and the next ques
   // Nothing bounds a model in the page but the person: the answer waits until they stop it.
   const stop = page.getByRole("complementary", { name: "Ask panel" }).getByRole("button", { name: "Stop" });
   await expect(stop).toBeVisible({ timeout: 15_000 });
+  // Stop shows as the answer begins, before the page has asked the model; a stop then is a stop too,
+  // but it leaves the hanging turn unspent, and the next question would hang instead. Stop once the
+  // model is writing, which is the case this test is about.
+  await expect.poll(async () => (await promptsOf(page)).some((prompt) => prompt.includes(question(words))), { timeout: 15_000 }).toBe(true);
   await stop.click();
   await expect(stop).toBeHidden();
   const answers = await panel.composer();

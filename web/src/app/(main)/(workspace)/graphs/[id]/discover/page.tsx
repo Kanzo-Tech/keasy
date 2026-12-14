@@ -181,7 +181,13 @@ function DiscoverFooter() {
 function Workspace() {
   const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
-  const { look, sim, placement, timeline } = useGraphPrefs();
+  const { look, sim, placement, timeline: chosen } = useGraphPrefs();
+  // The timeline's column is a preference, kept across graphs: `birthday`, chosen on the Nobel graph,
+  // is still chosen on the flights graph, which has no such column, and its count failed with a
+  // Binder Error. Settings → Timeline already offers only this graph's columns and shows a stored
+  // one it lacks as None (`resolvePref`: a value not offered falls back); the strip reads it the same
+  // way. What would reverse it: `useGraphPrefs` resolving `time-by` against the graph, in kanzo-ui.
+  const timeline = graph.vertexTypes.some((type) => type.properties.some((p) => p.name === chosen)) ? chosen : "";
   // The dashboard's pattern: the graph's first vertex type, named as `RelationPicker` names a root
   // (`person` for `Person`), until the reader picks another.
   const [relation, setRelation] = useState<Pattern>(() => {

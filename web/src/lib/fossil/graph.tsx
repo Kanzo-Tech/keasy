@@ -157,6 +157,7 @@ export function useVertices(): TableExpr {
 // settles, and Mosaic's own query log, as `[diag]` console lines the smoke prints. Not for merge.
 const DIAG = Symbol.for("keasy/diag");
 function diagnose(engine: Engine) {
+  console.info("[diag] diagnose", typeof window !== "undefined" && window.localStorage.getItem("keasy:diag"));
   if (typeof window === "undefined" || window.localStorage.getItem("keasy:diag") !== "1") return;
   const coordinator = internalCoordinatorOf(engine) as unknown as {
     databaseConnector(): { query(request: { type: string; sql: string }, options?: { signal?: AbortSignal }): Promise<unknown> } & Record<symbol, unknown>;

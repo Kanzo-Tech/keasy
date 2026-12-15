@@ -30,10 +30,10 @@ async fn no_response_carries_the_key() {
     let spec = serde_json::to_value(keasy_server::startup::openapi()).unwrap();
     for view in ["AiModelView", "AiModelSettings"] {
         let schema = spec["components"]["schemas"][view].to_string();
-        for secret in ["writeOnly", "password", "api_key"] {
+        for marker in ["writeOnly", "password", "api_key"] {
             assert!(
-                !schema.contains(secret),
-                "{view} mentions {secret}: {schema}"
+                !schema.contains(marker),
+                "{view} mentions {marker}: {schema}"
             );
         }
     }

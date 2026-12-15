@@ -16,8 +16,8 @@ use serde::de::DeserializeOwned;
 use tokio::sync::{Mutex, MutexGuard};
 
 use crate::domain::{Actor, Provenance};
-use crate::sealing::SecretKey;
 use crate::error::{Refusal, ServerCode};
+use crate::sealing::SecretKey;
 
 const READ_POOL_SIZE: usize = 4;
 

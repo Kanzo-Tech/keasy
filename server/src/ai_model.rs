@@ -9,9 +9,9 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::sealing::{self, SecretKey};
 use crate::database::{DbError, DbResult};
 use crate::domain::Actor;
+use crate::sealing::{self, SecretKey};
 
 /// What the key is sealed to: a key copied into another table does not open.
 const AAD: &str = "ai-model";

@@ -31,7 +31,10 @@ async fn no_response_carries_the_key() {
     for view in ["AiModelView", "AiModelSettings"] {
         let schema = spec["components"]["schemas"][view].to_string();
         for secret in ["writeOnly", "password", "api_key"] {
-            assert!(!schema.contains(secret), "{view} mentions {secret}: {schema}");
+            assert!(
+                !schema.contains(secret),
+                "{view} mentions {secret}: {schema}"
+            );
         }
     }
 }
@@ -88,9 +91,10 @@ async fn leaving_the_key_out_keeps_it_and_an_empty_one_removes_it() {
     assert_eq!(kept["model"], "m2");
     assert_eq!(kept["has_key"], true, "{kept}");
 
-    let (_, removed) =
-        put(json!({ "base_url": "http://ollama:11434/v1", "model": "qwen2.5:1.5b", "api_key": "" }))
-            .await;
+    let (_, removed) = put(
+        json!({ "base_url": "http://ollama:11434/v1", "model": "qwen2.5:1.5b", "api_key": "" }),
+    )
+    .await;
     assert_eq!(removed["has_key"], false, "{removed}");
 }
 
@@ -101,10 +105,22 @@ async fn only_an_http_root_and_a_named_model_are_taken() {
     let admin = app.token(ADMIN);
     for (body, field) in [
         (json!({ "base_url": "not a url", "model": "m" }), "base_url"),
-        (json!({ "base_url": "ftp://a.example/v1", "model": "m" }), "base_url"),
-        (json!({ "base_url": "https://a.example/v1?x=1", "model": "m" }), "base_url"),
-        (json!({ "base_url": "https://user:sk@a.example/v1", "model": "m" }), "base_url"),
-        (json!({ "base_url": "https://a.example/v1", "model": "  " }), "model"),
+        (
+            json!({ "base_url": "ftp://a.example/v1", "model": "m" }),
+            "base_url",
+        ),
+        (
+            json!({ "base_url": "https://a.example/v1?x=1", "model": "m" }),
+            "base_url",
+        ),
+        (
+            json!({ "base_url": "https://user:sk@a.example/v1", "model": "m" }),
+            "base_url",
+        ),
+        (
+            json!({ "base_url": "https://a.example/v1", "model": "  " }),
+            "model",
+        ),
     ] {
         let (status, refusal) = app.send(Method::PUT, "/v1/ai/model", &admin, body).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{refusal}");

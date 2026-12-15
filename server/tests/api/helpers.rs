@@ -12,8 +12,8 @@ use keasy_server::configuration::{
     ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
 use keasy_server::database::Database;
-use keasy_server::sealing::SecretKey;
 use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
+use keasy_server::sealing::SecretKey;
 use keasy_server::startup::Application;
 
 /// The server on a free port over a fresh database, verifying tokens against

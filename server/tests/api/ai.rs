@@ -83,12 +83,22 @@ async fn an_admin_tests_a_model_with_the_stored_key_and_stores_nothing() {
     let try_it = json!({ "base_url": url, "model": "llama3.2" });
 
     let (status, _) = app
-        .send(Method::POST, "/v1/ai/model/test", &app.token(EDITOR), try_it.clone())
+        .send(
+            Method::POST,
+            "/v1/ai/model/test",
+            &app.token(EDITOR),
+            try_it.clone(),
+        )
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     let (status, tested) = app
-        .send(Method::POST, "/v1/ai/model/test", &app.token(ADMIN), try_it.clone())
+        .send(
+            Method::POST,
+            "/v1/ai/model/test",
+            &app.token(ADMIN),
+            try_it.clone(),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{tested}");
     assert!(tested["latency_ms"].is_u64());

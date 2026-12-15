@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { apiError } from "@keasy/api";
-import { Problem } from "@kanzo-tech/kernel";
+import { Problem } from "@kanzo-tech/shared";
 import type { ModelLoad } from "@kanzo-tech/llm";
 import { loadLocalModel, localModel, localModelLoad, localProvider, setLocalProvider, watchLocalModel } from "@kanzo-tech/llm/local";
 import { useQueryClient } from "@tanstack/react-query";

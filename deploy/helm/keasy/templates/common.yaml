@@ -1,0 +1,12 @@
+{{- /*
+Every resource of this chart is rendered by orleap-common. Before the library
+generates them, the chart checks the values it cannot run without
+(_validate.tpl) and adds one server — workload, service, volume, secret — per
+entry of `organizations` (_helpers.tpl), so each organization is a values entry
+and not a hand-written manifest.
+*/ -}}
+{{- include "keasy.validate" . -}}
+{{- include "orleap-common.loader.init" . -}}
+{{- include "keasy.organizations" . -}}
+{{- include "keasy.ingress" . -}}
+{{ include "orleap-common.loader.generate" . }}

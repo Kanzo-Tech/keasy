@@ -1,0 +1,11 @@
+.DS_Store
+.git/
+*.tmp
+*.orig
+*.swp
+.idea/
+.vscode/
+# Inputs of the lint and unit tests, not part of the packaged chart.
+ci/
+tests/
+README.md.gotmpl

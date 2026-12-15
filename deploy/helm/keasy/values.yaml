@@ -1,0 +1,351 @@
+# Default values for the keasy chart.
+#
+# Two kinds of keys live here:
+#
+#   * keasy's own: `domain`, `keycloak`, `oidc`, `authProxy`, `server` and
+#     `organizations`. They say what keasy needs to know, and the chart turns
+#     them into the variables each component reads.
+#   * the orleap-common API: `workloads`, `services`, `ingresses`,
+#     `persistence`, `secrets`, `defaultPodOptions`... (docs/values-reference.md
+#     in orleap/helm-charts). The web and the edge are declared there directly;
+#     every organization's server is added to them from `organizations`.
+#
+# Not deployed by this chart, and expected to exist: Keycloak with the `kanzo`
+# realm and keasy's client declared in it (kanzo-ui's auth-realm), and, if
+# `authProxy.redisUrl` is set, the Redis/Valkey the edge keeps sessions in.
+#
+# A plain `helm install` with no values does not render, on purpose: the domain,
+# Keycloak's URL and each organization's secret key have no sensible default,
+# and templates/_validate.tpl refuses to render without them.
+#
+# Minimum to install (ci/orgs-values.yaml is a complete example):
+#   --set domain=keasy.example.com
+#   --set keycloak.url=https://auth.example.com
+#   --set authProxy.clientSecret=... --set authProxy.cookieSecret=...
+#   --set organizations.acme.secretKey=$(openssl rand -base64 32)
+
+# =========================================================================
+# keasy
+# =========================================================================
+
+# -- (string) Base domain. Every organization is served at
+# `<alias>.<domain>`; the web reads the organization from that subdomain.
+domain: ""
+
+keycloak:
+  # -- (string) Keycloak's origin as the browser reaches it, e.g.
+  # `https://auth.example.com`. The issuer every token names is derived from
+  # it, so it must be exactly what Keycloak's KC_HOSTNAME is.
+  url: ""
+  # -- (string) Keycloak's origin inside the cluster, e.g.
+  # `http://keycloak.auth.svc:8080`. Keys, token redemption and logout go
+  # through it. Empty: `keycloak.url`.
+  internalUrl: ""
+  # -- Realm keasy's client and organizations are declared in.
+  realm: kanzo
+
+oidc:
+  # -- keasy's OIDC client, declared in the realm by kanzo-ui's auth-realm.
+  clientId: keasy
+
+# -- Edge in front of the web (oauth2-proxy, kanzo-ui's `auth-proxy`): it signs
+# the person in as keasy's client, keeps the session and forwards the access
+# token to the web. One proxy serves every organization.
+authProxy:
+  # -- Deploy the edge. Off only when something else signs people in and
+  # forwards the token; the web never does it by itself.
+  enabled: true
+  # -- (string) Client secret of `oidc.clientId` in Keycloak. Ignored with
+  # `existingSecret`.
+  clientSecret: ""
+  # -- (string) Cookie secret: 16, 24 or 32 bytes (`openssl rand -base64 32 |
+  # head -c 32`). Ignored with `existingSecret`.
+  cookieSecret: ""
+  # -- (string) Secret holding `client-secret` and `cookie-secret`, managed
+  # outside the chart (sealed-secrets, external-secrets...). The two values
+  # above are then ignored.
+  existingSecret: ""
+  # -- (string) Redis/Valkey sessions are kept in, e.g.
+  # `redis://valkey.auth.svc:6379`, as the platform runs it. Empty: sessions
+  # live in the cookie itself.
+  redisUrl: ""
+  # -- Scopes requested: keasy's API in `aud` and every organization the person
+  # belongs to.
+  scope: openid email profile organization:* keasy-api
+  # -- (string) Domains the edge may redirect back to after sign-in. Empty:
+  # `.<domain>`, every organization.
+  whitelistDomains: ""
+  # -- Extra oauth2-proxy variables (`OAUTH2_PROXY_*`), merged over the
+  # chart's.
+  extraEnv: {}
+
+# -- Defaults of every organization's server. Each entry of `organizations` can
+# override any of these keys.
+server:
+  image:
+    registry: ghcr.io
+    repository: kanzo-tech/keasy-server
+    # -- (string) Empty: the chart's appVersion.
+    tag: ""
+  # -- `RUST_LOG` filter. The server logs JSON to stdout.
+  logLevel: info
+  # -- Name the organization's workspace takes the first time it starts.
+  workspaceName: Workspace
+  # -- S3 and STS endpoints of a non-AWS object store (SeaweedFS, MinIO...).
+  # Empty: AWS. The credentials are not here: they are connections stored by
+  # the server (through the API or `bootstrap`).
+  s3:
+    # -- (string) `AWS_ENDPOINT_URL_S3`.
+    endpointUrl: ""
+    # -- (string) `AWS_ENDPOINT_URL_STS`.
+    stsEndpointUrl: ""
+  # -- The server's SQLite database. SQLite allows one writer, so every server
+  # runs one replica and an update stops the old pod before the new one starts.
+  persistence:
+    size: 1Gi
+    # -- (string) Empty: the cluster's default (or `global.storageClass`).
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+    # -- Keep the volume when the release is uninstalled: it holds the
+    # organization's dashboards, members and sealed credentials.
+    retain: true
+  # -- Resources of each server's container.
+  resources: {}
+  # -- orleap-common preset (nano, micro, small...), used when `resources` is empty.
+  resourcesPreset: small
+  # -- Extra variables of each server's container (orleap-common `env` map).
+  env: {}
+  # -- Extra pod options (orleap-common `pod`: nodeSelector, tolerations...).
+  pod: {}
+
+# -- Organizations, keyed by their alias in Keycloak (the subdomain they are
+# served at). Each one gets its own server: a Deployment, a Service named
+# `<fullname>-server-<alias>` (the web addresses it by that name), a volume and
+# a Secret. Every key of `server` can be overridden per organization.
+organizations: {}
+  # acme:
+  #   # Sealing key of the credentials the server stores: 32 random bytes,
+  #   # base64 (`openssl rand -base64 32`). Losing it makes the volume
+  #   # unreadable, and the server refuses to start with a key that does not
+  #   # open the existing database.
+  #   secretKey: ""
+  #   # Or a Secret managed outside the chart, with the key under `secret-key`
+  #   # (and, if `bootstrapInSecret`, the bootstrap file under `bootstrap.json`).
+  #   existingSecret: ""
+  #   bootstrapInSecret: false
+  #   # Secrets and connections the server makes sure exist at every start
+  #   # (KEASY_BOOTSTRAP_FILE). Written to the organization's Secret as JSON.
+  #   bootstrap: {}
+  #   # Secrets and connections as in infra/dev/bootstrap.json:
+  #   #   {secrets: [{name, spec: {kind: s3, ...}}], connections: [...]}
+  #   # The organization's branding: what goes under `branding:` in
+  #   # KEASY_BRANDING_FILE (infra/dev/branding.example.yml: logo, theme_css,
+  #   # families). An invalid one stops the server.
+  #   branding: {}
+  #   workspaceName: Acme
+  #   persistence:
+  #     size: 5Gi
+  #     existingClaim: ""
+
+# =========================================================================
+# Kubernetes objects (orleap-common)
+# =========================================================================
+
+global:
+  # -- (string) Registry for every image, in place of each image's own.
+  imageRegistry: ""
+  # -- Pull secrets of every pod, e.g. `[ghcr-pull]` while the images are private.
+  imagePullSecrets: []
+  # -- (string) Storage class of every volume without its own.
+  storageClass: ""
+  labels: {}
+  annotations: {}
+
+defaultPodOptions:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  podAntiAffinityPreset: soft
+
+defaultContainerOptions:
+  image:
+    pullPolicy: IfNotPresent
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+workloads:
+  # -- The web, one for every organization. Stateless: it holds no secret and
+  # no session, so it scales freely.
+  web:
+    type: deployment
+    replicas: 2
+    pod:
+      annotations:
+        checksum/config: '{{ include "keasy.checksum.web" . }}'
+      securityContext:
+        # The image's `keasy` user (node:22-alpine, adduser -S).
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+    containers:
+      web:
+        image:
+          registry: ghcr.io
+          repository: kanzo-tech/keasy-web
+          tag: ""
+        ports:
+          http:
+            containerPort: 3000
+        env:
+          KEASY_BASE_DOMAIN: '{{ .Values.domain }}'
+          KEASY_API_URL: '{{ include "keasy.apiUrl" . }}'
+          KEASY_OIDC_ISSUER_URL: '{{ include "keasy.issuerUrl" . }}'
+          KEASY_OIDC_JWKS_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/certs'
+          KEASY_OIDC_CLIENT_ID: '{{ .Values.oidc.clientId }}'
+        # Next answers on the port as soon as it is up. Its API forward
+        # refuses a request without an organization's host with a 4xx, so an
+        # HTTP probe would fail on a healthy web: the library's default
+        # tcpSocket is the honest check.
+        readinessProbe:
+          periodSeconds: 10
+        livenessProbe:
+          periodSeconds: 20
+          failureThreshold: 3
+        startupProbe:
+          periodSeconds: 5
+          failureThreshold: 12
+        resourcesPreset: small
+    autoscaling:
+      enabled: false
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 80
+    pdb:
+      enabled: false
+      maxUnavailable: 1
+
+  # -- The edge (oauth2-proxy), configured as kanzo-ui's `auth-proxy`.
+  auth-proxy:
+    enabled: '{{ .Values.authProxy.enabled }}'
+    type: deployment
+    replicas: 2
+    pod:
+      annotations:
+        checksum/config: '{{ include "keasy.checksum.authProxy" . }}'
+    containers:
+      proxy:
+        image:
+          registry: quay.io
+          repository: oauth2-proxy/oauth2-proxy
+          tag: v7.15.5
+        ports:
+          http:
+            containerPort: 4180
+        env:
+          OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+          OAUTH2_PROXY_PROVIDER: keycloak-oidc
+          # The issuer is the browser's origin for Keycloak; redemption,
+          # verification and renewal go through the cluster, so discovery is
+          # skipped and the endpoints are named.
+          OAUTH2_PROXY_OIDC_ISSUER_URL: '{{ include "keasy.issuerUrl" . }}'
+          OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+          OAUTH2_PROXY_LOGIN_URL: '{{ include "keasy.issuerUrl" . }}/protocol/openid-connect/auth'
+          OAUTH2_PROXY_REDEEM_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/token'
+          OAUTH2_PROXY_OIDC_JWKS_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/certs'
+          OAUTH2_PROXY_VALIDATE_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/userinfo'
+          OAUTH2_PROXY_BACKEND_LOGOUT_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/logout?id_token_hint={id_token}'
+          OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+          OAUTH2_PROXY_CLIENT_ID: '{{ .Values.oidc.clientId }}'
+          OAUTH2_PROXY_CLIENT_SECRET:
+            secretKeyRef:
+              name: '{{ include "keasy.authProxy.secretName" . }}'
+              key: client-secret
+          OAUTH2_PROXY_COOKIE_SECRET:
+            secretKeyRef:
+              name: '{{ include "keasy.authProxy.secretName" . }}'
+              key: cookie-secret
+          # Served over HTTPS behind the ingress: the cookie is host-only and Secure.
+          OAUTH2_PROXY_COOKIE_NAME: __Host-session
+          OAUTH2_PROXY_COOKIE_SECURE: "true"
+          OAUTH2_PROXY_COOKIE_SAMESITE: lax
+          OAUTH2_PROXY_COOKIE_REFRESH: 1m
+          OAUTH2_PROXY_SESSION_STORE_TYPE: '{{ ternary "redis" "cookie" (not (empty .Values.authProxy.redisUrl)) }}'
+          OAUTH2_PROXY_REDIS_CONNECTION_URL: '{{ .Values.authProxy.redisUrl }}'
+          OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+          OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+          OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"
+          OAUTH2_PROXY_REVERSE_PROXY: "true"
+          # keasy's part (compose.yaml).
+          OAUTH2_PROXY_SCOPE: '{{ .Values.authProxy.scope }}'
+          OAUTH2_PROXY_UPSTREAMS: 'http://{{ include "orleap-common.lib.object.nameById" (dict "rootContext" . "collection" "services" "identifier" "web") }}:3000'
+          OAUTH2_PROXY_PROXY_PREFIX: /api/auth
+          OAUTH2_PROXY_WHITELIST_DOMAINS: '{{ .Values.authProxy.whitelistDomains | default (printf ".%s" .Values.domain) }}'
+          # An API call whose session ended answers 401, which the page turns
+          # into a sign-in.
+          OAUTH2_PROXY_API_ROUTES: ^/api/v1/
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 20
+        resourcesPreset: nano
+    pdb:
+      enabled: false
+      maxUnavailable: 1
+
+services:
+  web:
+    ports:
+      http:
+        port: 3000
+        targetPort: http
+  auth-proxy:
+    enabled: '{{ .Values.authProxy.enabled }}'
+    ports:
+      http:
+        port: 4180
+        targetPort: http
+
+secrets:
+  auth-proxy:
+    enabled: '{{ and .Values.authProxy.enabled (not .Values.authProxy.existingSecret) }}'
+    stringData:
+      client-secret: '{{ .Values.authProxy.clientSecret }}'
+      cookie-secret: '{{ .Values.authProxy.cookieSecret }}'
+
+persistence:
+  # -- Scratch space of the web: Next's image cache and /tmp, on a read-only
+  # root filesystem.
+  web-tmp:
+    type: emptyDir
+    advancedMounts:
+      web:
+        web:
+          - path: /tmp
+            subPath: tmp
+          - path: /app/web/.next/cache
+            subPath: next-cache
+
+ingresses:
+  # -- The way in for every organization. With no `hosts`, the chart routes
+  # `<alias>.<domain>` of every organization to the edge (to the web when
+  # `authProxy.enabled` is false). With `tls: [{}]` the certificate is
+  # `<fullname>-tls` and covers every host.
+  main:
+    enabled: false
+    className: ""
+    annotations: {}
+    certManager: {}
+    hosts: []
+    tls: []

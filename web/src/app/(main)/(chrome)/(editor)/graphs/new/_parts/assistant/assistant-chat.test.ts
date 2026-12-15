@@ -19,13 +19,16 @@ vi.mock("@kanzo-tech/navigation/next", () => ({
 
 // What the chat and the flow read from outside, each a double: the page's model, the preview's
 // graph and Ask over it, the preview and the build, the kept conversation, and the hook's Tasks.
-const ask = vi.hoisted(() => ({ sendMessage: vi.fn(async () => {}), messages: [] as unknown[] }));
+const ask = vi.hoisted(() => ({ sendMessage: vi.fn(async () => {}), regenerate: vi.fn(async () => {}), messages: [] as unknown[] }));
 const load = vi.hoisted(() => ({ state: "ready" }));
 vi.mock("@/lib/ai", () => ({ usePreloadModel: () => {}, useModelLoad: () => load }));
 vi.mock("@/components/model-status", () => ({ ModelStatus: () => null }));
 vi.mock("@/lib/fossil/graph", () => ({ GraphScope: ({ children }: { children: unknown }) => children }));
 vi.mock("@/lib/fossil/ask", () => ({
-  useGraphAsk: () => ({ chat: { messages: ask.messages, status: "ready", sendMessage: ask.sendMessage, error: undefined }, over: {} }),
+  useGraphAsk: () => ({
+    chat: { messages: ask.messages, status: "ready", sendMessage: ask.sendMessage, regenerate: ask.regenerate, error: undefined },
+    over: {},
+  }),
 }));
 const doubles = vi.hoisted(() => ({
   usePreview: vi.fn((program: string | null) => ({ state: program === null ? "idle" : "running", graph: null, rerun: () => {} })),
@@ -383,6 +386,30 @@ describe("the assistant, as a conversation", () => {
       expect(host.textContent).not.toContain("Preparing the model");
     } finally {
       load.state = "ready";
+    }
+  });
+
+  it("asks again a question stopped before its answer, and only then the next", async () => {
+    ask.sendMessage.mockClear();
+    ask.regenerate.mockClear();
+    // The first question's request stopped with no reply: its message is the chat's last.
+    ask.messages = [{ id: "u", role: "user", parts: [{ type: "text", text: "Who won twice?" }] }];
+    try {
+      const { host } = mount({
+        selected: new Set(["nobel:laureates.csv"]),
+        decisions: [],
+        program: "program",
+        preview: { state: "ready", graph: { name: "preview-1" } as never, rerun: () => {} },
+        questions: [
+          { id: "q1", text: "Who won twice?", answerable: null },
+          { id: "q2", text: "Who won first?", answerable: null },
+        ],
+      });
+      await through(host);
+      expect(ask.regenerate).toHaveBeenCalledTimes(1);
+      expect(ask.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      ask.messages = [];
     }
   });
 

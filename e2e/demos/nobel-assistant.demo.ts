@@ -12,12 +12,12 @@ const FILES = ["laureates", "awards", "categories", "institutions", "affiliation
 const ABOUT = "Nobel prizes: who won them, in what, and where they worked";
 
 /** The decision with no safe default, and the answer the demo gives it. */
-const LINK = "Each row of affiliations links award to institution. Is a row only that link, or a thing counted on its own?";
-const ONE = "Only a link: award → institution";
+const LINK = "Each row of affiliations links awards to institutions. Is a row only that link, or a thing counted on its own?";
+const ONE = "Only a link: awards → institutions";
 
 /** Two of the questions on offer, written from the model as Ask's specs (`offersOf`): asked with no model. */
-const BY_CATEGORY = "Award count by category";
-const BY_LAUREATE = "Award count by laureate";
+const BY_CATEGORY = "Awards count by category";
+const BY_LAUREATE = "Awards count by laureate";
 
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
@@ -87,7 +87,13 @@ demo("nobel-assistant", "The guided assistant: the Nobel files to a preview in t
     },
     {
       subtitle: "What is in your data, beside the conversation",
-      action: () => expect(page.getByRole("complementary", { name: "Your graph" })).toBeVisible(),
+      // The panel turns to Preview once the preview is ready, which may be before this step: what the
+      // files hold is under Data.
+      async action() {
+        const panel = page.getByRole("complementary", { name: "Your graph" });
+        await expect(panel).toBeVisible();
+        await panel.getByRole("tab", { name: "Data" }).click();
+      },
       check: () => expect(page.locator("[data-things] > li")).toHaveCount(FILES.length, { timeout: 60_000 }),
     },
     {

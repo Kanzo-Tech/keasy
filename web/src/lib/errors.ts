@@ -1,19 +1,18 @@
 import { type Code, CODES, type Foreign, helpUrl, isCode, isFossilError } from "@fossil-lang/types";
-import { isProblem } from "@kanzo-tech/kernel";
+import { isProblem } from "@kanzo-tech/shared";
 import { type ProblemDescription, toast } from "@kanzo-tech/ui";
 
 import type { RefusalCode } from "@keasy/api";
 import { schemaOf } from "@/lib/api/spec";
-import { lower, WORDS } from "@/lib/vocabulary";
 
 /**
  * Failures the browser names itself, in the same `area/kind` grammar as fossil's and the server's: a
  * query the engine refused, a model call that failed uncoded, a Task whose answer its oracles still
  * refused when its attempts were spent (in its own words: what it wrote and why it did not hold), a
- * graph whose files do not read as Apache GraphAr, and anything uncoded. A failure the server names too keeps the server's code
+ * graph whose files do not read as Apache GraphAr, a job vended more than one prefix (fossil 0.3.0-alpha.35 left the check to the host that writes), and anything uncoded. A failure the server names too keeps the server's code
  * (`rules/refused`, rudof refusing a rules document).
  */
-export type ClientCode = "query/failed" | "llm/failed" | "task/unheld" | "graph/unreadable" | "web/unknown";
+export type ClientCode = "query/failed" | "llm/failed" | "task/unheld" | "graph/unreadable" | "storage/ambiguous-prefix" | "web/unknown";
 
 /** A failure the browser raises itself, coded so it reaches the screen by the same path as the others. */
 export class ClientError extends Error {
@@ -38,11 +37,6 @@ interface Copy {
   link?: { label: string; href: string };
 }
 
-/** `bytes` in binary gigabytes, as a person reads a memory figure. */
-function gib(bytes: number): string {
-  return `${(bytes / 2 ** 30).toLocaleString("en", { maximumFractionDigits: 1 })} GiB`;
-}
-
 /** Why a failure that says so happened: `data.reason`. */
 const reasonOf = (data: unknown) => (data as { reason?: unknown } | undefined)?.reason;
 
@@ -54,7 +48,7 @@ const reasonOf = (data: unknown) => (data as { reason?: unknown } | undefined)?.
 const signIn = { label: "Sign in again", href: "/api/auth/sign_out?rd=%2F" };
 
 /**
- * Keyed by every code there is — the server's and the kernel's registry (kanzo-ui's sign-in, graph,
+ * Keyed by every code there is — the server's and the shared registry (kanzo-ui's sign-in, graph,
  * engine and model calls), the browser's own and fossil's — so a code renamed is a type error here.
  */
 const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
@@ -91,7 +85,7 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
         ? "The model ran out of room before it finished answering, so nothing was kept. Ask about less at once, or clear the filters and ask again."
         : "The model stopped before it finished answering, so nothing was kept. Ask again.",
   },
-  // `attachGraph` refused the files: the graph was built before keasy wrote Apache GraphAr, or they are damaged.
+  // graphar's `attach` refused the files: the graph was built before keasy wrote Apache GraphAr, or they are damaged.
   "graph/unreadable": {
     title: "This graph's files cannot be read.",
     detail:
@@ -127,14 +121,6 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
         : "A file the program reads was not found. Check the path and the connection it is read through.";
     },
   },
-  "run/over-budget": {
-    title: "Too large for the browser",
-    detail: (data) => {
-      const budget = (data as { budget?: unknown } | undefined)?.budget;
-      const limit = typeof budget === "number" ? ` (${gib(budget)})` : "";
-      return `This ${lower(WORDS.graph)} needs more memory than the browser can give it${limit}. Nothing was written — try it with less data.`;
-    },
-  },
 };
 
 /**
@@ -168,7 +154,7 @@ export function pageOf(code: string): string | undefined {
 }
 
 /**
- * A failure by the fields every coded error here shares — fossil's `FossilError`, the kernel's
+ * A failure by the fields every coded error here shares — fossil's `FossilError`, the shared package's
  * `Problem` the server's refusals are read as, kanzo-ui's `AuthError`, `GraphError`, `EngineError` and `LlmError` — which is what
  * kanzo-ui's `Problem` reads. `detail` is a stored problem's word for `message`.
  */

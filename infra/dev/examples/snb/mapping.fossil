@@ -28,13 +28,13 @@ KnowsRow        := io.csv("@LDBC SNB/data/dynamic/person_knows_person_0_0.csv", 
 // The roots of the two hierarchies (continents, `Thing`) have no parent, and a
 // mapping writes an edge for every row it reads: the roots are their own
 // population, as the comments below are.
-Continents : Place from PlaceRow.where(PlaceRow.isPartOf == null)
+Continents : Place from PlaceRow.where(PlaceRow.isPartOf == none)
     @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{PlaceRow.id}"
     name     = PlaceRow.name
     url      = PlaceRow.url
     type     = PlaceRow.type
 
-Places : Place from PlaceRow.where(PlaceRow.isPartOf != null)
+Places : Place from PlaceRow.where(PlaceRow.isPartOf != none)
     @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{PlaceRow.id}"
     name     = PlaceRow.name
     url      = PlaceRow.url
@@ -48,12 +48,12 @@ Organisations : Organisation from OrganisationRow
     type        = OrganisationRow.type
     isLocatedIn = Place(OrganisationRow.place)
 
-RootTagClass : TagClass from TagClassRow.where(TagClassRow.isSubclassOf == null)
+RootTagClass : TagClass from TagClassRow.where(TagClassRow.isSubclassOf == none)
     @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tagclass/{TagClassRow.id}"
     name     = TagClassRow.name
     url      = TagClassRow.url
 
-TagClasses : TagClass from TagClassRow.where(TagClassRow.isSubclassOf != null)
+TagClasses : TagClass from TagClassRow.where(TagClassRow.isSubclassOf != none)
     @subject     = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tagclass/{TagClassRow.id}"
     name         = TagClassRow.name
     url          = TagClassRow.url

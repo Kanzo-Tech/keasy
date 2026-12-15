@@ -108,7 +108,7 @@ describe("what is kept of the conversation", () => {
     { connection: "nobel", path: "awards.csv" },
   ];
   // Answered: the spec Ask read it as is kept, so it is asked again with no model; whether it answers is not.
-  const spec = { of: "Laureate", show: { kind: "table", columns: ["name"] } } as never;
+  const spec = { match: [{ as: "laureate", type: "Laureate" }], show: { kind: "table", columns: ["laureate.name"] } } as never;
   const questions = [{ id: "q1", text: "Who won twice?", answerable: true, spec }];
   const done: Replies = { about: "Nobel prizes", built: false };
   const turnsOf = (decisions: DecisionItem[], replies: Replies = done) =>

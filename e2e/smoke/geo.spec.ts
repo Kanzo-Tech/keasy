@@ -1,4 +1,4 @@
-import { DiscoverPage, saveDashboard } from "../support/app";
+import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { rules } from "../support/seeds";
 import { agreedCount, counted, expect, figured, test, unfiltered } from "../support/smoke";
 
@@ -18,19 +18,19 @@ test.describe.configure({ timeout: 300_000 });
 
 /** One tile of every kind and every chart mark, over Airport — the relation a type alone is. */
 const DASHBOARD = {
-  filters: [{ field: "country" }],
+  filters: [{ field: "airport.country" }],
   tiles: [
     { id: "count", kind: "stat", title: "Airports", measure: { op: "count" } },
-    { id: "altitude", kind: "stat", title: "Mean altitude", measure: { op: "avg", field: "altitude" } },
-    { id: "bar", kind: "chart", span: 1, type: "bar", title: "By country", x: "country", y: { op: "count" } },
-    { id: "line", kind: "chart", span: 1, type: "line", title: "Altitude along latitude", x: "lat", y: { op: "avg", field: "altitude" } },
-    { id: "area", kind: "chart", span: 1, type: "area", title: "Along longitude", x: "long", y: { op: "count" } },
-    { id: "histogram", kind: "chart", span: 1, type: "histogram", title: "By altitude", x: "altitude", y: { op: "count" } },
-    { id: "dot", kind: "chart", span: 1, type: "dot", title: "Positions", x: "long", y: { op: "value", field: "lat" } },
+    { id: "altitude", kind: "stat", title: "Mean altitude", measure: { op: "avg", field: "airport.altitude" } },
+    { id: "bar", kind: "chart", span: 1, type: "bar", title: "By country", x: "airport.country", y: { op: "count" } },
+    { id: "line", kind: "chart", span: 1, type: "line", title: "Altitude along latitude", x: "airport.lat", y: { op: "avg", field: "airport.altitude" } },
+    { id: "area", kind: "chart", span: 1, type: "area", title: "Along longitude", x: "airport.long", y: { op: "count" } },
+    { id: "histogram", kind: "chart", span: 1, type: "histogram", title: "By altitude", x: "airport.altitude", y: { op: "count" } },
+    { id: "dot", kind: "chart", span: 1, type: "dot", title: "Positions", x: "airport.long", y: { op: "value", field: "airport.lat" } },
     // The fit is what Mosaic pre-aggregates under another tile's brush: kanzo-ui 0.32.0 failed it
     // there with `Binder Error … "t0"`, then `preagg_… does not exist` on every brush after.
-    { id: "fit", kind: "chart", span: 1, type: "regression", title: "Altitude against latitude", x: "lat", y: { op: "value", field: "altitude" } },
-    { id: "rows", kind: "table", span: 3, title: "Airport rows", columns: ["name", "iataCode", "country"] },
+    { id: "fit", kind: "chart", span: 1, type: "regression", title: "Altitude against latitude", x: "airport.lat", y: { op: "value", field: "airport.altitude" } },
+    { id: "rows", kind: "table", span: 3, title: "Airport rows", columns: ["airport.name", "airport.iataCode", "airport.country"] },
   ],
 };
 
@@ -41,7 +41,7 @@ test("the flights graph opens in Graph view: every airport, and the routes betwe
 });
 
 test("the flights dashboard draws every tile kind, and holds under a brush and a filter chip", async ({ page, env, geoGraph }) => {
-  await saveDashboard(page, geoGraph, "Airport", DASHBOARD);
+  await saveDashboard(page, geoGraph, picked("Airport"), DASHBOARD);
   const discover = await DiscoverPage.open(page, env, geoGraph, { view: "dashboard" });
   const dashboard = await discover.dashboard();
   const bar = await discover.filters();
@@ -71,15 +71,15 @@ test("the flights dashboard draws every tile kind, and holds under a brush and a
   expect(kept).toBeGreaterThan(0);
   expect(kept).toBeLessThan(AIRPORTS);
   await (await (await dashboard.tile("Altitude against latitude")).chart()).settled();
-  // A clause chip reads its field and range: *altitude 3976.6 – 7990.0*. It shows once the
+  // A clause chip reads its field and range: *airport.altitude 3976.6 – 7990.0*. It shows once the
   // page delivers the brush's clause, a while after the brush.
-  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("altitude "))).toBe(true);
-  await bar.remove("altitude");
+  await expect.poll(async () => (await bar.chips()).some((chip) => chip.startsWith("airport.altitude "))).toBe(true);
+  await bar.remove("airport.altitude");
   await expect.poll(() => unfiltered(discover, "Airports")).toBe(UNFILTERED);
 
   // The dashboard's filter chip: the 40 airports in Spain. The control's value list is the library's
   // and has no harness method yet, so it is driven by its roles.
-  await bar.open("country");
+  await bar.open("airport.country");
   await page.getByRole("textbox", { name: "Filter values" }).fill("Spain");
   // Each value with its count over the whole relation.
   await page.getByRole("option", { name: "Spain 40", exact: true }).click();
@@ -101,20 +101,22 @@ test("leaving Discover with a dashboard filter in force logs nothing, and the pa
     const frame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (run) => frame((t) => setTimeout(() => run(t), 250));
   });
-  await saveDashboard(page, geoGraph, "Airport", DASHBOARD);
+  await saveDashboard(page, geoGraph, picked("Airport"), DASHBOARD);
   const discover = await DiscoverPage.open(page, env, geoGraph, { view: "dashboard" });
   await discover.dashboard();
   const bar = await discover.filters();
   await expect.poll(() => unfiltered(discover, "Airports")).toBe(UNFILTERED);
 
-  await bar.open("country");
+  await bar.open("airport.country");
   await page.getByRole("textbox", { name: "Filter values" }).fill("United States");
   await page.getByRole("option", { name: /^United States \d/ }).click();
   await page.keyboard.press("Escape");
   expect(counted(await agreedCount(discover, { figure: "Airports" }))).toBeLessThan(AIRPORTS);
   // The dashboard hidden, its clause still on the page, the canvas drawing what it keeps.
   await discover.view("Graph");
-  await expect.poll(async () => (await discover.filters()).readout()).toMatch(/ of 3,218 nodes$/);
+  // The readout counts the vertices anew for the Graph view, behind the canvas's own reads and the
+  // late frames: the smoke's 60 s, as every harness here waits.
+  await expect.poll(async () => (await discover.filters()).readout(), { timeout: 60_000 }).toMatch(/ of 3,218 nodes$/);
 
   // Leaving by a link unmounts the page in the browser: the dashboard withdraws its clause as it
   // goes, and every client still connected asks again. Those queries must not outlive their clients

@@ -26,14 +26,15 @@ import {
   TableRow,
 } from "@kanzo-tech/ui";
 import type { Schemas } from "@/lib/api/client";
-import { GraphProvider, useJoinGraph } from "@/lib/fossil/graph";
+import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { counted, formatDate, formatGraphDuration } from "@/lib/ui/format";
 import { PART_TABLE_HEIGHT } from "@/lib/ui/table-heights";
 
 /**
  * What a completed graph holds, as the graph itself says it — opened with a read credential vended
- * for the graph, and read as the join graph the page's other parts read (`useJoinGraph`), so keasy
- * asks the catalogue no question of its own. Suspends while it opens; keasy keeps no copy of it.
+ * for the graph, and read off the `Graph` the page's other parts read (`useAttachedGraph`), its
+ * vertex and edge types as the graph document and its chunks count them, so keasy asks the catalogue
+ * no question of its own. Suspends while it opens; keasy keeps no copy of it.
  */
 export function Overview({ graph }: { graph: Schemas["Graph"] }) {
   return (
@@ -49,7 +50,7 @@ interface Held {
   columns: { name: string; type: string }[];
 }
 
-/** A vertex type of the graph: GraphAr's `graphar_vertex_types` row, as the join graph reads it. */
+/** A vertex type of the graph, as its graph document names it and its chunks count it. */
 interface VertexType {
   name: string;
   rows: number;
@@ -64,21 +65,15 @@ interface EdgeTable extends VertexType {
 const sum = (tables: { rows: number }[]) => tables.reduce((n, t) => n + t.rows, 0);
 
 function Holds({ graph }: { graph: Schemas["Graph"] }) {
-  const joins = useJoinGraph();
+  const { graph: attached } = useAttachedGraph();
   const { types, edges, held } = useMemo(() => {
-    // `vertices` is every type as one relation, the canvas's; the types are what the graph holds.
-    const vertices = joins.types.filter((t) => t.of === undefined);
     const held = new Map<string, Held>(
-      vertices.map((t) => [
-        t.name,
-        // The global id is the graph's own arithmetic over GraphAr's per-type index, not a column of the type.
-        { name: t.name, rows: t.rows ?? 0, columns: t.columns.filter((c) => c.role !== "address").map((c) => ({ name: c.name, type: c.type })) },
-      ]),
+      attached.vertexTypes.map((t) => [t.type, { name: t.type, rows: t.count, columns: t.properties.map((p) => ({ name: p.name, type: p.type })) }]),
     );
-    const types: VertexType[] = vertices.map((t) => ({ name: t.name, rows: t.rows ?? 0 }));
-    const edges: EdgeTable[] = joins.edges.map((e) => ({ name: e.name, rows: e.rows ?? 0, source: e.source, destination: e.destination }));
+    const types: VertexType[] = attached.vertexTypes.map((t) => ({ name: t.type, rows: t.count }));
+    const edges: EdgeTable[] = attached.edgeTypes.map((e) => ({ name: e.edgeType, rows: e.count, source: e.srcType, destination: e.dstType }));
     return { types, edges, held };
-  }, [joins]);
+  }, [attached]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -140,7 +135,7 @@ function Holds({ graph }: { graph: Schemas["Graph"] }) {
             </TableHeader>
             <TableBody>
               {edges.map((e) => (
-                <TableRow key={e.name}>
+                <TableRow key={`${e.source}_${e.name}_${e.destination}`}>
                   <TableCell className="font-medium">{e.name}</TableCell>
                   <TableCell>{e.source}</TableCell>
                   <TableCell>{e.destination}</TableCell>

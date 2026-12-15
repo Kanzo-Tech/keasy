@@ -22,12 +22,8 @@ const attaches = vi.fn((graphId: string) => void attached.add(graphId));
 const detach = vi.fn(async (graphId: string) => void attached.delete(graphId));
 
 vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ({}) }));
-vi.mock("@kanzo-tech/ui/analytics", () => ({
+vi.mock("@kanzo-tech/analytics", () => ({
   MosaicProvider: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@kanzo-tech/relations", () => ({
-  readJoinGraph: async () => ({ types: [], edges: [] }),
-  withMapping: (graph: unknown) => graph,
 }));
 vi.mock("@/lib/api/query-client", async () => {
   const { QueryClient } = await import("@tanstack/react-query");
@@ -44,10 +40,9 @@ vi.mock("@/lib/fossil/host", () => ({ host: {} }));
 vi.mock("@/lib/fossil/attach", () => ({
   attachJob: async (graphId: string) => {
     attaches(graphId);
-    return { detach: () => detach(graphId), mapping: async () => "" };
+    return { vertexTypes: [], edgeTypes: [], detach: () => detach(graphId) };
   },
 }));
-vi.mock("@/lib/fossil/rudof", () => ({ parseMapping: async () => ({ model: () => ({ tables: [] }) }) }));
 
 const { queryClient } = await import("@/lib/api/query-client");
 const { GRAPH_GC_MS, GraphProvider, graphKey, useAttachedGraph } = await import("./graph");

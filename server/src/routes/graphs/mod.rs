@@ -83,8 +83,9 @@ fn name(name: Option<String>) -> Result<Option<String>, Refusal> {
 
 /// What the runner reports of a graph's run (POST `/v1/graphs/{id}/status`): that
 /// it still runs, every so often to hold its lease, and how it ended. The
-/// browser runs the program (`@fossil-lang/executor`) and writes the output
-/// with a credential vended for the graph; keasy only records.
+/// browser runs the program's query on its own engine and writes the output
+/// as GraphAr (`@kanzo-tech/graphar/write`) with a credential vended for the
+/// graph; keasy only records.
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct GraphStatusReport {
     /// `running` (renews the lease), or the end: `completed`, `failed` or

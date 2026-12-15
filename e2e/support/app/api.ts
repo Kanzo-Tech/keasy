@@ -17,12 +17,29 @@ export async function saveRules(page: Page, graphId: string, example: Example): 
 }
 
 /**
- * Saves `spec` as the graph's dashboard for the relation keyed `relationKey` (`"Airport"`,
- * `"Comment>replyOfPost>Post"`), as the Dashboard view's editor does.
+ * A dashboard's pattern as the Dashboard view's `RelationPicker` builds it: the root type, then each
+ * hop out of the last type — `[edge, type]` — every vertex named by its type with its first letter
+ * lower, numbered where the pattern already names one so (`person`, `person2`).
  */
-export async function saveDashboard(page: Page, graphId: string, relationKey: string, spec: unknown): Promise<void> {
+export function picked(root: string, hops: readonly (readonly [edge: string, type: string])[] = []): readonly object[] {
+  const taken = new Set<string>();
+  const vertex = (type: string) => {
+    const base = type.charAt(0).toLowerCase() + type.slice(1);
+    let as = base;
+    for (let n = 2; taken.has(as); n++) as = `${base}${n}`;
+    taken.add(as);
+    return { as, type };
+  };
+  return [vertex(root), ...hops.flatMap(([edge, type]) => [{ edge, direction: "out" }, vertex(type)])];
+}
+
+/**
+ * Saves `spec` as the graph's dashboard for `pattern` ({@link picked}), keyed as the Dashboard view
+ * keys it — the pattern's JSON, `@kanzo-tech/mosaic`'s `patternKey` — as its editor does.
+ */
+export async function saveDashboard(page: Page, graphId: string, pattern: readonly object[], spec: unknown): Promise<void> {
   await api(page).PUT("/v1/graphs/{id}/dashboard", {
     params: { path: { id: graphId } },
-    body: { spec: { byRelation: { [relationKey]: spec } } },
+    body: { spec: { byPattern: { [JSON.stringify(pattern)]: spec } } },
   });
 }

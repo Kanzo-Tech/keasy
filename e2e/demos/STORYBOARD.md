@@ -38,15 +38,18 @@ demo's **Numbers**. The OpenFlights and SNB queries run in `infra/dev/examples/<
 
 1. `env = await playwright(page)`; seed.
 2. `page.goto(discoverUrl(id, { view: "dashboard" }))` — never the Graph view: 327K nodes.
-3. `dashboard = await env.getHarness(DashboardHarness); await dashboard.settled()`.
+3. `saveDashboard(page, id, picked("Person"), …)` — *Count by person.gender* (bar) and *Count by person.birthday*
+   (line), one row. Saved, because the automatic dashboard charts the first three categories in the
+   columns' order (browserUsed, email, firstName), and gender is not one.
+4. `dashboard = await env.getHarness(DashboardHarness); await dashboard.settled()`.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Pick what to explore | `await discover.relation("Person")` | `dashboard.tile("Count by gender")` resolves; `discover.figure("Rows")` → `"1,528"` and `discover.counts()` matches nothing: no filter yet |
-| 2 | Every column gets a chart — click a bar to filter | `(await (await dashboard.tile("Count by gender")).chart()).pick({ y: "female" })` | `discover.kept()` → `"778"`; `bar.chips()` contains `gender …female` |
-| 3 | Drag across time to narrow it further | `(await (await dashboard.tile("Count by birthday")).chart()).brush({ x: [new Date("1985-01-01"), new Date("1990-01-01")] })` | `discover.figure("Rows")` → `"391"` · **poster** |
+| 1 | Pick what to explore | `await discover.relation("Person")` | `dashboard.tile("Count by person.gender")` resolves; `discover.figure("Rows")` → `"1,528"` and `discover.counts()` matches nothing: no filter yet |
+| 2 | Click a bar to filter | `(await (await dashboard.tile("Count by person.gender")).chart()).pick({ y: "female" })` | `discover.kept()` → `"778"`; `bar.chips()` contains `gender …female` |
+| 3 | Drag across time to narrow it further | `(await (await dashboard.tile("Count by person.birthday")).chart()).brush({ x: [new Date("1985-01-01"), new Date("1990-01-01")] })` | `discover.figure("Rows")` → `"391"` · **poster** |
 | 4 | Every filter lands in the bar | hover the `gender` chip (`bar` has no hover: `page.getByRole("button", { name: /\bgender\b/ }).hover()` is the one raw call) | `bar.chips()` has two entries: gender and birthday |
 
 The brush is written in data now: *born 1985–1989*, where today's take drags 30 %→62 % of the width
@@ -147,7 +150,7 @@ is 31 whether the lasso's clause is ANDed with the search's or stands alone. Lef
 
 **Arrange (off camera)**
 
-1. `env`; seed; `saveDashboard(page, id, "Airport", …)` — *Count by country* (bar), *Count by long*, *Count by lat*, *Count by altitude* (histograms) and *long × lat*. Saved, because the automatic dashboard charts the first three categories in the graph's order (name, iataCode, icaoCode), and country is not one.
+1. `env`; seed; `saveDashboard(page, id, "Airport", …)` — *Count by airport.country* (bar), *Count by airport.long*, *Count by airport.lat*, *Count by airport.altitude* (histograms) and *airport.long × airport.lat*. Saved, because the automatic dashboard charts the first three categories in the graph's order (name, iataCode, icaoCode), and country is not one.
 2. `discover.open(id)`; `discover.onMap()` — the Graph view, set for step 3.
 3. `discover.view("Dashboard")`; `dashboard.settled()`.
 
@@ -155,8 +158,8 @@ is 31 whether the lasso's clause is ANDed with the search's or stands alone. Lef
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Click a country — every chart follows | `(await (await dashboard.tile("Count by country")).chart()).pick({ y: "United States" })` | `discover.kept()` → `"551"`; `dashboard.settled()` |
-| 2 | Drag across longitude — just the West | `(await (await dashboard.tile("Count by long")).chart()).brush({ x: [-128, -98.98] })` | `discover.kept()` → `"135"` · **poster** |
+| 1 | Click a country — every chart follows | `(await (await dashboard.tile("Count by airport.country")).chart()).pick({ y: "United States" })` | `discover.kept()` → `"551"`; `dashboard.settled()` |
+| 2 | Drag across longitude — just the West | `(await (await dashboard.tile("Count by airport.long")).chart()).brush({ x: [-128, -98.98] })` | `discover.kept()` → `"135"` · **poster** |
 | 3 | Switch to the graph — the same filter, framed on the map | `discover.view("Graph")`; `graph.ready()`; `graph.frame()` — one step | `discover.kept()` → `"135"`; `bar.chips()` has the country and the long clauses |
 
 The take brushes `[-128, -98.98]`, whose edges both sit in gaps of the data, so it reads **135** (US
@@ -200,7 +203,7 @@ lands in the bar"* is the check of the last step rather than a step of its own.
 | 2 | Ask about what's in view, in plain words | `answers.ask("Which universities won the most prizes?")` | a new answer card began |
 | 3 | The answer is a chart, over the Physics prizes in view | `answers.answer()` | the tile is by *University*; its rows hold UC **16**, not **43** (every category's) · **poster** |
 | 4 | Add it to the dashboard | `answers.addToDashboard()` | the card offers *Open on the dashboard* (the tile is on the answer's relation's dashboard, not the one in view) |
-| 5 | Open it on the dashboard | `answers.openOnDashboard()` | that tile is in view |
+| 5 | Open it on the dashboard | `answers.openOnDashboard()` | that tile — the last *Count by university.name*: the automatic tiles above it chart university.name too — is in view |
 | 6 | Ask again: which ones were won in Germany? | `answers.ask("Which ones were won in Germany?")`; `answers.answer()` | its rows are not empty |
 | 7 | This one filters: keep what it found | `answers.filterTo()` | `discover.kept()` > 0 |
 | 8 | The same prizes on the map, framed on Germany | `view("Graph")`; `graph.frame()` | the Graph view's readout counts nodes (prizes and their universities), not the dashboard's rows: > 0 and ≤ 22 + 21 |
@@ -302,7 +305,7 @@ subjects of rudof's Shape Fragment instead, so step 6's check is what proves the
 **Arrange (off camera)**
 
 1. `env`; seed; `saveDashboard(id, "LaureateAward>laureate>Laureate>birthPlace>Country", …)` — two
-   bar tiles, *Count by laureate.gender* and *Count by laureate.birthPlace.name*: each award with its laureate
+   bar tiles, *Count by laureate.gender* and *Count by country.name*: each award with its laureate
    and the country the laureate was born in, rooted at the award so a pick keeps awards, the dots on
    the map. (A dashboard's pick is withdrawn when its relation changes, so the gender and the
    country the story ends on are one relation.)
@@ -320,7 +323,7 @@ subjects of rudof's Shape Fragment instead, so step 6's check is what proves the
 | 3 | 1900–1930: 9 in 10 mapped prizes were won in Europe | `bar.remove("date")`; `timeline.brush([1900, 1930])`; `graph.frame()` | `timeline.range()` → `/^19(00\|01) – 19(29\|30)$/`; `discover.kept()` → `/^(156\|151)$/` (every prize in the window; 93 or 90 of them mapped) |
 | 4 | 1990–2000: 65 of 86 mapped prizes were won in the US | `bar.remove("date")`; `timeline.brush([1990, 2000])`; `graph.frame()` | `timeline.range()` → `"1990 – 2000"`; `discover.kept()` → `"117"` (86 mapped) · **poster** |
 | 5 | Only the women — play the century again | `discover.view("Dashboard")`; *Count by laureate.gender* `pick({ y: "female" })`; `discover.view("Graph")`; `bar.remove("date")`; brush 1900–2029 and play to the end | `discover.kept()` → `"68"` (29 mapped); `bar.chips()` holds `laureate.gender` |
-| 6 | One filter, every view | `discover.view("Dashboard")` | *Count by laureate.birthPlace.name*'s top bar is `USA`; `bar.chips()` holds `date` and `laureate.gender` |
+| 6 | One filter, every view | `discover.view("Dashboard")` | *Count by country.name*'s top bar is `USA`; `bar.chips()` holds `date` and `laureate.gender` |
 
 *Mapped* is said because the map places 749 of the 1,026 awards — those whose first affiliation has
 a city on record — and the readout counts every prize the window keeps, mapped or not (`select
@@ -400,10 +403,10 @@ from awards aw where aw.lat is not null;
 | 1 | Pick the files on the composer | the `@Nobel laureates` pill opens its menu; *Select all*; Escape | the pill reads *6 files* |
 | 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the details pinned above the thread hold the sentence |
 | 3 | What I am doing, step by step | scroll to the *What I am doing* steps | *Proposed the types* |
-| 4 | What is in your data | *Here's what's in your data* | six things, one per file |
-| 5 | What has no safe answer is yours to decide | `chooseRadio(…, LINK, "Only a link: award → institution")` | that option is checked |
+| 4 | What is in your data | the panel *Your graph*'s *Data* tab (the panel turns to *Preview* once the preview is ready) | six things, one per file |
+| 5 | What has no safe answer is yours to decide | `chooseRadio(…, LINK, "Only a link: awards → institutions")` | that option is checked |
 | 6 | What has a safe default is taken, and said | scroll to the assumption | *I assumed: id* (a country by its id) |
-| 7 | Take the questions it suggests | the chips *How many prizes were awarded in each category?* and *Which institutions are behind the most prizes?* | two questions kept |
+| 7 | Take the questions it suggests | the chips *Awards count by category* and *Awards count by laureate* | two questions kept |
 | 8 | That's all: show me a preview | *That's all, show me a preview* | *Here is your data over its first 200 rows* |
 | 9 | Each question answered, over the first 200 rows | scroll to the answers | two answer cards, none being replaced · **poster** |
 | 10 | Change an assumption: the preview runs again | the assumption's *Change*, then `chooseRadio(…, COUNTRY, "name")` | the mapping was asked again for `{countries.name}`; two answer cards again, none stale |

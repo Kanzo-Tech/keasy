@@ -108,7 +108,7 @@ export class DiscoverPage extends ComponentHarness {
   }
 
   /**
-   * Picks the dashboard's relation: its root type, then each hop by its step as `relationKey` writes
+   * Picks the dashboard's relation: its root type, then each hop by its step as `RelationPicker` carries
    * it (`">replyOfPost>Post"`, `"<isLocatedIn<Comment"`), through the library's `RelationPickerHarness`.
    * The relation is not in the URL, so it is picked, not linked.
    */

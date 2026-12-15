@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback } from "react";
-import type { Profiled } from "@fossil-lang/types";
 import { connectionsQuery, http, invalidate, type Schemas } from "@/lib/api/client";
 import { queryClient } from "@/lib/api/query-client";
 import { startBuild, useProgramBuild, type BuildProgress, type BuildSteps } from "@/lib/fossil/build";
@@ -57,8 +56,8 @@ export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"
       await invalidate("/v1/graphs");
       return running!;
     },
-    async full(graph, profiled) {
-      const ended = await startRun(graph, { profiled });
+    async full(graph) {
+      const ended = await startRun(graph);
       if (ended.status === "failed") throw ended.problem;
       if (ended.status === "cancelled") throw new DOMException("The build was stopped", "AbortError");
     },
@@ -73,11 +72,10 @@ export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"
  */
 export function useBuild(
   program: string | null,
-  profiled: Profiled | null,
   { sink, name, conversation }: BuildOutput = {},
 ): { progress: BuildProgress | null; build: () => void } {
   const build = useCallback(() => {
-    if (program !== null) startBuild(program, profiled ?? undefined, keasySteps({ sink, name, conversation }));
-  }, [program, profiled, sink, name, conversation]);
+    if (program !== null) startBuild(program, keasySteps({ sink, name, conversation }));
+  }, [program, sink, name, conversation]);
   return { progress: useProgramBuild(program), build };
 }

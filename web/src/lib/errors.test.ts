@@ -1,32 +1,25 @@
 import { FossilError, isFossilError } from "@fossil-lang/types";
-import { Problem } from "@kanzo-tech/kernel";
+import { Problem } from "@kanzo-tech/shared";
 import { describe, expect, it } from "vitest";
 import { coded, descriptionOf, fieldProblem, pageOf, wireOf } from "./errors";
 
-const overBudget = () =>
+const notFound = () =>
   FossilError.from({
-    code: "run/over-budget",
-    title: "Over budget",
-    detail: "the join asked for 4096 bytes past a 2048-byte budget",
+    code: "source/not-found",
+    title: "Source not found",
+    detail: "nothing at s3://lake/in/users.csv",
     severity: "error",
-    data: { budget: 2048, consumer: "join", requested: 4096, reserved: 0 },
+    data: { location: "s3://lake/in/users.csv" },
   });
 
 describe("a failure, kept as JSON", () => {
   it("is fossil's problem whole when fossil raised it, branched on by code", () => {
-    const err = overBudget();
-    expect(isFossilError(err, "run/over-budget")).toBe(true);
+    const err = notFound();
+    expect(isFossilError(err, "source/not-found")).toBe(true);
     const shown = wireOf(err);
-    expect(shown.code).toBe("run/over-budget");
-    expect(shown.data).toEqual({ budget: 2048, consumer: "join", requested: 4096, reserved: 0 });
-    expect(pageOf(shown.code)).toContain("run/over-budget");
-  });
-
-  it("says a run too large for the browser in keasy's words", () => {
-    expect(descriptionOf("run/over-budget")).toMatchObject({ title: "Too large for the browser" });
-    expect(descriptionOf("run/over-budget", { budget: 2 * 2 ** 30 })?.detail).toContain("(2 GiB)");
-    expect(descriptionOf("run/over-budget", { budget: 1.5 * 2 ** 30 })?.detail).toContain("(1.5 GiB)");
-    expect(descriptionOf("run/over-budget")?.detail).not.toContain("GiB");
+    expect(shown.code).toBe("source/not-found");
+    expect(shown.data).toEqual({ location: "s3://lake/in/users.csv" });
+    expect(pageOf(shown.code)).toContain("source/not-found");
   });
 
   it("names the missing file of a source from the location it carries", () => {
@@ -36,7 +29,7 @@ describe("a failure, kept as JSON", () => {
   });
 
   it("leaves a fossil code with no entry in fossil's own words", () => {
-    expect(descriptionOf("write/duplicate-value")).toBeUndefined();
+    expect(descriptionOf("pipeline/cycle")).toBeUndefined();
   });
 
   it("says a cut-off answer is cut off, not that the call failed, and what to do about it", () => {
@@ -121,10 +114,10 @@ describe("a host failure fossil wrapped", () => {
   it("keeps keasy's code in a stored problem, a level further down", () => {
     const missing = new Problem("graph/not-found", "No such graph", {}, { status: 404, title: "Graph not found" });
     const refused = FossilError.of("storage/host-refused", { scope: "graph x" }, { cause: missing });
-    const unread = FossilError.of("document/unread", { documents: ["people.csv"] }, { cause: refused.problem });
+    const unread = FossilError.of("document/not-registered", { document: "people.shex" }, { cause: refused.problem });
     const stored = JSON.parse(JSON.stringify(unread.problem)) as typeof unread.problem;
     expect(wireOf(FossilError.from(stored))).toMatchObject({
-      code: "document/unread",
+      code: "document/not-registered",
       cause: { code: "storage/host-refused", cause: { code: "graph/not-found" } },
     });
   });

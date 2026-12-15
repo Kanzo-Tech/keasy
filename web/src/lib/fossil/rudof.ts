@@ -1,11 +1,9 @@
-import type { Mapping } from "@kanzo-tech/rudof-wasm";
-
 import { queryClient } from "@/lib/api/query-client";
 
 /**
- * rudof's wasm module, instantiated once and only when something reads RDF: the graph's mapping
- * (`GraphScope`, after its first paint) and the rules. A failed instantiation is not kept: the next
- * read tries again.
+ * rudof's wasm module, instantiated once and only when the rules are read: keasy runs SHACL with
+ * it, and nothing else — what a graph means as RDF is graphar's. A failed instantiation is not kept:
+ * the next read tries again.
  */
 export function rudof() {
   return queryClient.fetchQuery({
@@ -18,10 +16,4 @@ export function rudof() {
     staleTime: Infinity,
     gcTime: Infinity,
   });
-}
-
-/** `mapping.ttl` as rudof reads it: RML-Core, which `model()` says per table and `triples()` renders as a relation. */
-export async function parseMapping(text: string): Promise<Mapping> {
-  const { Mapping } = await rudof();
-  return Mapping.parse(text);
 }

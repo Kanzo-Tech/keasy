@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import type { Profiled } from "@fossil-lang/types";
 
 /**
  * The whole graph built from a program, once the person asks for it — *Build the graph* in the
@@ -24,7 +23,7 @@ export interface BuildSteps<G extends { id: string }> {
   /** The graph, made and made this tab's to run. */
   create(program: string): Promise<G>;
   /** The whole graph, run. Resolves once it is written; rejects with why it was not. */
-  full(graph: G, profiled: Profiled | undefined): Promise<void>;
+  full(graph: G): Promise<void>;
 }
 
 /**
@@ -33,7 +32,6 @@ export interface BuildSteps<G extends { id: string }> {
  */
 export async function build<G extends { id: string }>(
   program: string,
-  profiled: Profiled | undefined,
   steps: BuildSteps<G>,
   onChange: (progress: BuildProgress) => void,
 ): Promise<BuildProgress> {
@@ -45,7 +43,7 @@ export async function build<G extends { id: string }>(
   try {
     const graph = await steps.create(program);
     set({ state: "building", graphId: graph.id });
-    await steps.full(graph, profiled);
+    await steps.full(graph);
     return set({ state: "done", graphId: graph.id });
   } catch (problem) {
     return set({ state: "failed", problem });
@@ -68,10 +66,10 @@ function subscribe(listener: () => void) {
  * Start building `program` here, unless this tab builds it already, or has built it: a second ask is
  * the first build. One that failed may be asked again.
  */
-export function startBuild<G extends { id: string }>(program: string, profiled: Profiled | undefined, steps: BuildSteps<G>): void {
+export function startBuild<G extends { id: string }>(program: string, steps: BuildSteps<G>): void {
   const now = byProgram.get(program);
   if (now && now.state !== "failed") return;
-  void build(program, profiled, steps, (next) => {
+  void build(program, steps, (next) => {
     byProgram.set(program, next);
     for (const listener of listeners) listener();
   });

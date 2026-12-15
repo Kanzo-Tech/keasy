@@ -2,8 +2,7 @@
 
 import type { ComponentProps } from "react";
 import type { ChatDataRenderers } from "@kanzo-tech/ai";
-import { AnswerCard, askEdit, AskChips, type AskMessage, type AskOutput, type AskTurn } from "@kanzo-tech/ai/data";
-import type { JoinGraph } from "@kanzo-tech/relations";
+import { AnswerCard, askEdit, AskChips, type AskInput, type AskMessage, type AskOutput, type AskTurn } from "@kanzo-tech/ai/data";
 import { Question, QuestionChoice, QuestionChoices, QuestionPrompt } from "@kanzo-tech/ui";
 import { describeProblem } from "@/components/problem-view";
 
@@ -18,11 +17,12 @@ type Adding = Pick<ComponentProps<typeof AnswerCard>, "dashboards" | "onAdd" | "
  * person's own `data-ask` part, an edit or a pick, draws nothing: their message says it.
  */
 export function askParts({
-  graph,
+  over,
   send,
   adding,
 }: {
-  graph: JoinGraph;
+  /** What Ask was asked over: the graph, and the engine it is attached on. */
+  over: Pick<AskInput, "graph" | "engine">;
   send: (message: Pick<AskMessage, "parts">) => void;
   adding?: Adding;
 }): ChatDataRenderers {
@@ -31,8 +31,8 @@ export function askParts({
       const output = part.data as AskOutput;
       return (
         <div className="flex flex-col gap-2">
-          <AnswerCard answer={output} describe={describeProblem} graph={graph} stopped={stopped} {...(adding as object)} />
-          {output.rows !== undefined && <AskChips onChange={(next) => send(askEdit(next))} over={{ graph }} spec={output.spec} />}
+          <AnswerCard answer={output} describe={describeProblem} graph={over.graph} stopped={stopped} {...(adding as object)} />
+          {output.rows !== undefined && <AskChips onChange={(next) => send(askEdit(next))} over={over} spec={output.spec} />}
         </div>
       );
     },

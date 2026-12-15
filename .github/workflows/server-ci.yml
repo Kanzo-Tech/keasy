@@ -31,8 +31,8 @@ jobs:
         working-directory: server
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # src/problems.rs is generated from problems.bnf and @kanzo-tech/kernel's,
-      # which npm ships: the kernel's is read from api/node_modules.
+      # src/problems.rs is generated from problems.bnf and @kanzo-tech/shared's,
+      # which npm ships: the shared one is read from api/node_modules.
       - uses: pnpm/action-setup@v4
         with:
           version: 9

@@ -7,7 +7,7 @@ vi.mock("@/lib/api/client", async () => {
 vi.mock("@/lib/fossil/host", () => ({ host: {} }));
 vi.mock("@/lib/errors", () => ({ toastError: vi.fn(), wireOf: vi.fn() }));
 
-const { Problem } = await import("@kanzo-tech/kernel");
+const { Problem } = await import("@kanzo-tech/shared");
 const { lease, LEASE_MS } = await import("./use-browser-graph-runner");
 
 /** A clock that `wait` advances, so the retries run without real time passing. */

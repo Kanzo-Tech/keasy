@@ -1,47 +1,38 @@
 import { mount } from "@fossil-lang/storage";
-import { FossilError, type GraphFile, type Host } from "@fossil-lang/types";
-import { attachGraph, GraphArError, type GraphAttachment } from "@kanzo-tech/graphar-duckdb";
+import type { Host } from "@fossil-lang/types";
+import { attach, GraphArError, type Graph } from "@kanzo-tech/graphar";
 import type { Engine } from "@kanzo-tech/mosaic/engine";
 
 import { ClientError } from "@/lib/errors";
 
 /**
- * How keasy attaches what a run wrote: a GraphAr graph and the RML-Core mapping beside it
- * (`/docs/format` on fossil's site). fossil keeps no reader of its own: the host composes `mount`
- * (the credential), `attachGraph` (the views and the five `graphar_*` relations) and, for the
- * meaning, rudof's `Mapping` (`lib/fossil/rudof.ts`). The names are fixed by fossil's writer and
- * joined by no pointer: the graph document, and the mapping beside it.
+ * How keasy attaches a graph: an Apache GraphAr graph `@kanzo-tech/graphar/write` wrote
+ * (`lib/fossil/run.ts`), read by `@kanzo-tech/graphar`'s `attach` over the files the host reaches —
+ * the job's prefix, under the credential `mount` vends, or the preview's bytes in memory. What it
+ * means as RDF is `rdf(graph)` (`@kanzo-tech/graphar/rdf`), from the mapping the writer named in the
+ * graph document's `extra_info`.
  */
-export const GRAPH_ENTRY = "fossil.graph.yml";
-export const MAPPING_FILE = "mapping.ttl";
+export const GRAPH_NAME = "graph";
+export const GRAPH_ENTRY = `${GRAPH_NAME}.graph.yml`;
 
-/** A user-defined type has no storage in GraphAr; fossil's `langstring` is two strings, and DuckDB's spelling is this. */
-const USER_TYPES = { langstring: "STRUCT(value VARCHAR, lang VARCHAR)" } as const;
-
-/** A graph attached to the page's engine under `name`: SQL names it `"<name>"."<Type>"`. */
-export interface Attachment {
-  /** The catalog: `"<name>"."<Type>"`, and `"<name>".graphar_vertex_types` and its four siblings. */
-  readonly name: string;
-  /** The text of `mapping.ttl`, read from where the graph is: what the graph means as RDF. */
-  mapping(options: { signal: AbortSignal }): Promise<string>;
-  /** Gives back what the attach took: the catalog and the credential. A second call does nothing. */
-  detach(): Promise<void>;
-}
+/** A user-defined type has no storage in GraphAr: graphar-rdf's `langString` is two strings, as DuckDB spells them. */
+const USER_TYPES = { langString: "STRUCT(value VARCHAR, lang VARCHAR)" } as const;
 
 interface Where {
   /** What SQL calls each file of the graph, handed paths relative to the graph document. */
   resolve: (paths: readonly string[]) => Promise<string[]>;
-  /** The text of a file of the graph. */
-  text: (path: string, signal: AbortSignal) => Promise<string>;
   /** What attaching took besides the catalog. */
   release: () => Promise<void>;
 }
 
-/** Attach a graph that `where` reaches, under `name`; what the attach made is given back when it fails. */
-async function attached(engine: Engine, name: string, where: Where, signal: AbortSignal | undefined): Promise<Attachment> {
-  let graph: GraphAttachment;
+/**
+ * Attach a graph that `where` reaches, under `name`: graphar's `Graph`, whose `detach` gives back
+ * the catalog and then what `where` took. What the attach made is given back when it fails.
+ */
+async function attached(engine: Engine, name: string, where: Where, signal: AbortSignal | undefined): Promise<Graph> {
+  let graph: Graph;
   try {
-    graph = await attachGraph(engine, name, where.resolve, { entry: GRAPH_ENTRY, signal, userTypes: USER_TYPES });
+    graph = await attach(engine, name, where.resolve, { entry: GRAPH_ENTRY, signal, userTypes: USER_TYPES });
   } catch (failure) {
     // eslint-disable-next-line no-restricted-syntax -- the attach's own failure is the one thrown below; a release that also failed adds nothing the person can act on
     await where.release().catch(() => undefined);
@@ -52,32 +43,28 @@ async function attached(engine: Engine, name: string, where: Where, signal: Abor
     throw failure;
   }
   let released = false;
-  return {
-    name,
-    mapping: ({ signal }) => where.text(MAPPING_FILE, signal),
-    detach: async () => {
-      if (released) return;
-      released = true;
-      await graph.detach();
-      await where.release();
-    },
+  const detach = async () => {
+    if (released) return;
+    released = true;
+    await graph.detach();
+    await where.release();
   };
+  return { ...graph, detach, [Symbol.asyncDispose]: detach };
 }
 
 /**
  * A job's graph, under the credential the host vends `read` on for it — the one prefix its output is
  * under, kept fresh by `mount` until the attachment is given back.
  *
- * @throws {FossilError} `storage/ambiguous-prefix` for a job vended more than one prefix; what `mount`
- *   throws. {@link ClientError} `graph/unreadable` for a graph whose files do not read as GraphAr — one
+ * @throws {ClientError} `storage/ambiguous-prefix` for a job vended more than one prefix, `graph/unreadable` for a graph whose files do not read as GraphAr — one
  *   built before keasy wrote it, above all.
  */
-export async function attachJob(job: string, { engine, host, signal }: { engine: Engine; host: Host; signal?: AbortSignal }): Promise<Attachment> {
+export async function attachJob(job: string, { engine, host, signal }: { engine: Engine; host: Host; signal?: AbortSignal }): Promise<Graph> {
   const mounted = await mount(engine, host, { job }, "read", { signal });
   if (mounted.prefixes.length !== 1) {
     // eslint-disable-next-line no-restricted-syntax -- the ambiguity is the failure thrown below; a close that also failed adds nothing the person can act on
     await mounted.close().catch(() => undefined);
-    throw FossilError.of("storage/ambiguous-prefix", { scope: `job ${job}`, count: mounted.prefixes.length });
+    throw new ClientError("storage/ambiguous-prefix", "This graph's storage is ambiguous.", `job ${job} was vended ${mounted.prefixes.length} prefixes, not one`);
   }
   const prefix = mounted.prefixes[0]!;
   const resolve = (paths: readonly string[]) => mounted.files(paths.map((path) => `${prefix}${path}`));
@@ -86,11 +73,6 @@ export async function attachJob(job: string, { engine, host, signal }: { engine:
     job,
     {
       resolve,
-      text: async (path, signal) => {
-        const [file] = await resolve([path]);
-        const answer = await engine.query(`SELECT content FROM read_text('${file!.replace(/'/g, "''")}')`, { signal });
-        return String(answer.getChild("content")?.get(0));
-      },
       release: () => mounted.close(),
     },
     signal,
@@ -101,16 +83,15 @@ export async function attachJob(job: string, { engine, host, signal }: { engine:
 let fromMemory = 0;
 
 /**
- * The files a run into memory answered, registered with the engine under a prefix of this attachment's
+ * The files a preview wrote into memory (`lib/fossil/run.ts`), by their path in the graph, registered with the engine under a prefix of this attachment's
  * own, so a second attach under the same name does not take the files of the one it replaces; giving
  * the attachment back drops them. The engine copies the bytes.
  */
 export async function attachFiles(
   name: string,
-  { engine, files, signal }: { engine: Engine; files: readonly GraphFile[]; signal?: AbortSignal },
-): Promise<Attachment> {
+  { engine, files, signal }: { engine: Engine; files: ReadonlyMap<string, Uint8Array>; signal?: AbortSignal },
+): Promise<Graph> {
   const base = `fossil-memory/${++fromMemory}/`;
-  const held = new Map(files.map((f) => [f.path, f.bytes]));
   const registered: string[] = [];
   return attached(
     engine,
@@ -119,8 +100,8 @@ export async function attachFiles(
       resolve: async (paths) => {
         const names: string[] = [];
         for (const path of paths) {
-          const bytes = held.get(path);
-          if (bytes === undefined) throw new Error(`The run wrote no ${path}`);
+          const bytes = files.get(path);
+          if (bytes === undefined) throw new Error(`The preview wrote no ${path}`);
           const file = `${base}${path}`;
           if (!registered.includes(file)) {
             await engine.registerFileBuffer(file, bytes);
@@ -129,11 +110,6 @@ export async function attachFiles(
           names.push(file);
         }
         return names;
-      },
-      text: async (path) => {
-        const bytes = held.get(path);
-        if (bytes === undefined) throw new Error(`The run wrote no ${path}`);
-        return new TextDecoder().decode(bytes);
       },
       release: () => engine.dropFiles(registered.splice(0)),
     },

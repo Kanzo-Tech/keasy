@@ -48,7 +48,7 @@ Laureates : Laureate from LaureateRow
 Awards : LaureateAward from AwardRow
     @subject   = "https://nobel.example/award/{AwardRow.id}"
     date       = parse.year(AwardRow.year)
-    share      = parse.integer(AwardRow.share)
+    share      = parse.int(AwardRow.share)
     motivation = AwardRow.motivation
     laureate   = Laureate(AwardRow.laureate)
     category   = Category(AwardRow.category)
@@ -60,7 +60,7 @@ Awards : LaureateAward from AwardRow
 Affiliated : LaureateAward from AwardRow.join(AffiliationRow, on = AwardRow.id == AffiliationRow.award)
     @subject   = "https://nobel.example/award/{AwardRow.id}"
     date       = parse.year(AwardRow.year)
-    share      = parse.integer(AwardRow.share)
+    share      = parse.int(AwardRow.share)
     laureate   = Laureate(AwardRow.laureate)
     category   = Category(AwardRow.category)
     university = University(AffiliationRow.institution)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { UIMessage } from "ai";
 import { MessageCircleQuestion, Sparkles } from "lucide-react";
 import { askEdit, type AskTurn } from "@kanzo-tech/ai/data";
@@ -95,16 +95,28 @@ function Answers({ graph, questions, onAnswered }: { graph: AttachedGraph; quest
  * no model, and a decision as a question.
  */
 function Asked({ questions, onAnswered }: { questions: readonly Question[]; onAnswered: Answered }) {
-  const { chat, graph } = useGraphAsk();
+  const { chat, over } = useGraphAsk();
   const ready = useModelLoad().state === "ready";
-  const { messages, status, sendMessage } = chat;
+  const { messages, status, sendMessage, regenerate } = chat;
   const sent = messages.filter((m) => m.role === "user").length;
+  // A question whose request was stopped before it was answered: `useChat` stops its chat when its
+  // effects are cleaned up, which Strict Mode does to a mount's effects, and the first question is
+  // sent on this one's mount. It is still the chat's last message, and is asked again before the next.
+  const unanswered = status === "ready" && messages.at(-1)?.role === "user";
+  useEffect(() => {
+    if (unanswered) void regenerate();
+  }, [unanswered, regenerate]);
   // The next question, once the last one is answered: a chat answers one at a time. One taken from a
   // chip is asked as its spec, which needs no model; one the person typed waits for it.
-  const waiting = (status === "ready" || status === "error") && sent < questions.length ? questions[sent] : null;
+  const waiting = (status === "error" || (status === "ready" && !unanswered)) && sent < questions.length ? questions[sent] : null;
   const next = waiting && (waiting.spec || ready) ? waiting : null;
+  // Sending is no effect to run twice: React mounts a component twice in development (Strict Mode),
+  // and a second send of the same question would be answered as the one after it. The question last
+  // sent, by its id, is sent once.
+  const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (next === null) return;
+    if (next === null || asked.current === next.id) return;
+    asked.current = next.id;
     // The chip's own words, beside the spec Ask reads (`askEdit`).
     void sendMessage(next.spec ? { parts: [{ type: "text", text: next.text }, ...askEdit(next.spec).parts.slice(1)] } : { text: next.text });
   }, [next, sendMessage]);
@@ -120,7 +132,7 @@ function Asked({ questions, onAnswered }: { questions: readonly Question[]; onAn
       if (reply?.role === "assistant" && question) onAnswered(question.id, outcomeOf(reply));
     });
   }, [messages, streaming, questions, onAnswered]);
-  const parts = askParts({ graph, send: (message) => void sendMessage(message) });
+  const parts = askParts({ over, send: (message) => void sendMessage(message) });
   // A question and its answer are one cell: each answer under the question that asked it.
   return (
     <div className="flex flex-col gap-3" data-preview-answers="">

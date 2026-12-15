@@ -3,7 +3,7 @@
  * `ComponentHarness`, each handing back the library's harnesses for the library's parts inside it.
  * A spec drives the page through these and the library's harnesses, and names no selector.
  */
-export { saveDashboard, saveRules } from "./api";
+export { picked, saveDashboard, saveRules } from "./api";
 export { AskPanel } from "./ask";
 export { ConnectionsPage, type Offered, RowMenu } from "./connections";
 export { DiscoverPage, type Panel, type View } from "./discover";

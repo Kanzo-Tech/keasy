@@ -11,11 +11,12 @@ import {
   useGraphContext,
   useGraphPrefs,
   useGraphState,
+  verticesOf,
 } from "@kanzo-tech/graph";
-import { clauseSemiJoin, numbers, Selection } from "@kanzo-tech/mosaic";
-import { onRelation } from "@kanzo-tech/relations";
+import type { EdgeType, Graph, VertexType } from "@kanzo-tech/graphar";
+import { clauseSemiJoin, crossfilterOver, numbers, onRelation, type Selection } from "@kanzo-tech/mosaic";
 import { column, isIn, literal, Query } from "@uwdata/mosaic-sql";
-import { useAttachedGraph, useGraphKey, useJoinGraph, useMappingModel, useVertices } from "@/lib/fossil/graph";
+import { GRAPH_KEY, useAttachedGraph, useVertices } from "@/lib/fossil/graph";
 import { toastError } from "@/lib/errors";
 
 /**
@@ -113,15 +114,17 @@ type Publisher = { reset: () => void };
 function QueryGraph({
   ids,
   selection,
-  graphKey,
+  structure,
   source,
 }: {
   ids: readonly number[];
   selection: Selection;
-  graphKey: string;
+  structure: Graph;
   source: Publisher;
 }) {
   const graph = useGraphContext();
+  // The relation the canvas reads, every vertex as one: the clause is published on it, as `usePick` does.
+  const vertices = verticesOf(structure);
   const loaded = useGraphState((s) => s.status === "idle");
   const matching = useGraphState((s) => s.matching);
 
@@ -129,15 +132,15 @@ function QueryGraph({
 
   useEffect(() => {
     const label = `Query: ${ids.length} ${ids.length === 1 ? "node" : "nodes"}`;
-    selection.update(onRelation(clauseSemiJoin(graphKey, ids.length > 0 ? ids : null, { source, label }), "vertices"));
-  }, [selection, graphKey, ids, source]);
+    selection.update(onRelation(clauseSemiJoin(GRAPH_KEY, ids.length > 0 ? ids : null, { source, label }), vertices));
+  }, [selection, vertices, ids, source]);
 
   // Leaving the graph takes the answer's clause back, so nothing of it stays in the crossfilter unseen.
   useEffect(
     () => () => {
-      selection.update(onRelation(clauseSemiJoin(graphKey, null, { source }), "vertices"));
+      selection.update(onRelation(clauseSemiJoin(GRAPH_KEY, null, { source }), vertices));
     },
-    [selection, graphKey, source],
+    [selection, vertices, source],
   );
 
   useEffect(() => {
@@ -156,10 +159,9 @@ function QueryGraph({
 }
 
 export default function QueryView({ active }: { active: boolean }) {
-  const { name, engine } = useAttachedGraph();
+  const { graph, engine } = useAttachedGraph();
   // EXPERIMENT: Query's own crossfilter and its own graph, set up as the page sets up Graph's.
-  const [selection] = useState(() => Selection.crossfilter());
-  const mapping = useMappingModel();
+  const [selection] = useState(() => crossfilterOver(graph));
   const { look, sim, placement } = useGraphPrefs();
   const [sql, setSql] = useState("");
   const [result, setResult] = useState<Result | undefined>(undefined);
@@ -175,7 +177,7 @@ export default function QueryView({ active }: { active: boolean }) {
   if (mode === "graph" && !graphOpened) setGraphOpened(true);
   const [ids, setIds] = useState<readonly number[]>([]);
   const vertices = useVertices();
-  const key = useGraphKey();
+  const key = GRAPH_KEY;
   // One publisher for the view's life: it outlives the graph, which mounts again on each visit.
   const [source] = useState<Publisher>(() => ({
     reset: () => {
@@ -199,51 +201,40 @@ export default function QueryView({ active }: { active: boolean }) {
     window.addEventListener("pointerup", up);
   }
 
-  // The graph's schema as the page already holds it: its vertex types and its edges.
-  const joins = useJoinGraph();
-  const nodes = useMemo(() => joins.types.filter((t) => t.of === undefined), [joins]);
-  const relations = joins.edges;
-  const tableOf = (table: string) => `${quote(name)}.${quote(table)}`;
+  // The graph's schema as the page already holds it: its vertex types and its edge types.
+  const nodes = graph.vertexTypes;
+  const relations = graph.edgeTypes;
   // How many nodes and edges the graph holds: each type's rows, summed — the counts the Graph view shows.
   const count = new Intl.NumberFormat("en");
-  const nodeTotal = nodes.reduce((n, t) => n + (t.rows ?? 0), 0);
-  const edgeTotal = relations.reduce((n, e) => n + (e.rows ?? 0), 0);
+  const nodeTotal = useMemo(() => nodes.reduce((n, t) => n + t.count, 0), [nodes]);
+  const edgeTotal = useMemo(() => relations.reduce((n, e) => n + e.count, 0), [relations]);
 
   /**
    * Writes the query that follows a relation: its source type, the relation's table and its
-   * destination type, joined. GraphAr numbers each vertex within its type (`_graphArVertexIndex`) and
-   * an edge table points at its two ends by those numbers, so the edge's columns are read first to
-   * find which of them hold the source and the destination.
+   * destination type, joined. GraphAr numbers each vertex within its type, and an edge table points
+   * at its two ends by those numbers, in the columns the graph names (`src` and `dst`).
    */
-  async function queryRelation(e: (typeof relations)[number]) {
-    try {
-      const described = await engine.query(`DESCRIBE ${tableOf(e.name)}`, { signal: new AbortController().signal });
-      const names = Array.from({ length: described.numRows }, (_, i) => String(cell(described, "column_name", i)));
-      const src = names.find((n) => /src/i.test(n));
-      const dst = names.find((n) => /dst/i.test(n));
-      if (!src || !dst) {
-        setSql(`SELECT * FROM ${tableOf(e.name)} LIMIT 100`);
-        return;
-      }
-      // A readable column of each end: its name when the type has one, its IRI otherwise.
-      const shown = (type: string) =>
-        nodes.find((n) => n.name === type)?.columns.some((c) => c.name === "name") ? "name" : "subject";
-      const to = e.destination === e.source ? `${e.destination} (to)` : e.destination;
-      setSql(
-        [
-          `SELECT o.${quote(shown(e.source))} AS ${quote(e.source)}, d.${quote(shown(e.destination))} AS ${quote(to)},`,
-          // The two ends' IRIs, so the answer can be seen as a graph.
-          `  o."subject" AS ${quote(`${e.source} IRI`)}, d."subject" AS ${quote(`${to} IRI`)}`,
-          `FROM ${tableOf(e.source)} o`,
-          `JOIN ${tableOf(e.name)} r ON r.${quote(src)} = o."_graphArVertexIndex"`,
-          `JOIN ${tableOf(e.destination)} d ON d."_graphArVertexIndex" = r.${quote(dst)}`,
-          "LIMIT 100",
-        ].join("\n"),
-      );
-    } catch (err: unknown) {
-      setResult(undefined);
-      setError(err instanceof Error ? err.message : String(err));
+  function queryRelation(e: EdgeType) {
+    const from = nodes.find((n) => n.type === e.srcType);
+    const to = nodes.find((n) => n.type === e.dstType);
+    if (!from || !to) {
+      setSql(`SELECT * FROM ${e.table} LIMIT 100`);
+      return;
     }
+    // A readable column of each end: its name when the type has one, its IRI otherwise.
+    const shown = (type: VertexType) => (type.properties.some((p) => p.name === "name") ? "name" : "subject");
+    const toName = e.dstType === e.srcType ? `${e.dstType} (to)` : e.dstType;
+    setSql(
+      [
+        `SELECT o.${quote(shown(from))} AS ${quote(e.srcType)}, d.${quote(shown(to))} AS ${quote(toName)},`,
+        // The two ends' IRIs, so the answer can be seen as a graph.
+        `  o."subject" AS ${quote(`${e.srcType} IRI`)}, d."subject" AS ${quote(`${toName} IRI`)}`,
+        `FROM ${from.table} o`,
+        `JOIN ${e.table} r ON r.${quote(e.src)} = o.${quote(from.index)}`,
+        `JOIN ${to.table} d ON d.${quote(to.index)} = r.${quote(e.dst)}`,
+        "LIMIT 100",
+      ].join("\n"),
+    );
   }
 
   /** The graph's vertices an answer names: every IRI in it that is some vertex's `subject`. */
@@ -342,27 +333,25 @@ export default function QueryView({ active }: { active: boolean }) {
         <details open>
           <summary className="mb-1 cursor-pointer font-medium text-sm">Node types ({nodes.length}) · {count.format(nodeTotal)} nodes</summary>
           {nodes.map((t) => (
-            <details className="mb-1 ms-2" key={t.name}>
-              <summary className="cursor-pointer break-all" title={t.name}>
+            <details className="mb-1 ms-2" key={t.type}>
+              <summary className="cursor-pointer break-all" title={t.type}>
                 <TableIcon className="me-1 inline size-3" />
-                {t.name}
-                {t.rows !== undefined && <span className="ms-1 text-muted-foreground">{t.rows}</span>}
+                {t.type}
+                <span className="ms-1 text-muted-foreground">{t.count}</span>
               </summary>
               <button
                 className="ms-4 text-muted-foreground underline"
-                onClick={() => setSql(`SELECT * FROM ${tableOf(t.name)} LIMIT 100`)}
+                onClick={() => setSql(`SELECT * FROM ${t.table} LIMIT 100`)}
                 type="button"
               >
                 Query this table
               </button>
               <ul className="ms-4 mt-1">
-                {t.columns
-                  .filter((c) => c.role !== "address")
-                  .map((c) => (
-                    <li className="break-all" key={c.name} title={`${c.name} · ${c.type}`}>
-                      {c.name} <span className="text-muted-foreground">{c.type}</span>
-                    </li>
-                  ))}
+                {t.properties.map((c) => (
+                  <li className="break-all" key={c.name} title={`${c.name} · ${c.type}`}>
+                    {c.name} <span className="text-muted-foreground">{c.type}</span>
+                  </li>
+                ))}
               </ul>
             </details>
           ))}
@@ -373,22 +362,22 @@ export default function QueryView({ active }: { active: boolean }) {
             <div className="mb-1 ms-2" key={e.name}>
               <p className="break-all" title={e.name}>
                 <ArrowRightLeftIcon className="me-1 inline size-3" />
-                <span className="font-medium">{e.label ?? e.name}</span>
-                {e.rows !== undefined && <span className="ms-1 text-muted-foreground">{e.rows}</span>}
+                <span className="font-medium">{e.edgeType}</span>
+                <span className="ms-1 text-muted-foreground">{e.count}</span>
               </p>
-              <p className="ms-4 break-all text-muted-foreground" title={`${e.source} → ${e.destination}`}>
-                {e.source} → {e.destination}
+              <p className="ms-4 break-all text-muted-foreground" title={`${e.srcType} → ${e.dstType}`}>
+                {e.srcType} → {e.dstType}
               </p>
               <button
                 className="ms-4 text-muted-foreground underline"
-                onClick={() => void queryRelation(e)}
+                onClick={() => queryRelation(e)}
                 type="button"
               >
                 Query this relation
               </button>
               <button
                 className="ms-2 text-muted-foreground underline"
-                onClick={() => setSql(`SELECT * FROM ${tableOf(e.name)} LIMIT 100`)}
+                onClick={() => setSql(`SELECT * FROM ${e.table} LIMIT 100`)}
                 type="button"
               >
                 Table
@@ -425,7 +414,7 @@ export default function QueryView({ active }: { active: boolean }) {
                 void run();
               }
             }}
-            placeholder={nodes[0] ? `SELECT * FROM ${tableOf(nodes[0].name)} LIMIT 20` : "SELECT …"}
+            placeholder={nodes[0] ? `SELECT * FROM ${nodes[0].table} LIMIT 20` : "SELECT …"}
             spellCheck={false}
             value={sql}
           />
@@ -490,16 +479,15 @@ export default function QueryView({ active }: { active: boolean }) {
           <GraphRoot
             engine={engine}
             filterBy={selection}
-            from={name}
+            graph={graph}
             look={look}
-            mapping={mapping}
             sim={sim}
             onFailure={(failure) => toastError(failure, "Query's graph could not do that")}
             {...placement}
           >
             {active && mode === "graph" && ids.length > 0 && result && !error && (
               <div className="relative min-h-0 flex-1">
-                <QueryGraph graphKey={key} ids={ids} selection={selection} source={source} />
+                <QueryGraph ids={ids} selection={selection} source={source} structure={graph} />
               </div>
             )}
           </GraphRoot>

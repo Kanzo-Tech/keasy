@@ -4,6 +4,8 @@ keycloak:
   url: https://auth.example.com
 authProxy:
   enabled: false
+server:
+  storageUrl: http://storage:8090
 organizations:
   acme:
     secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=

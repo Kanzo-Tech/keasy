@@ -28,6 +28,9 @@ otherwise only show up as a server that will not start or a sign-in loop.
   {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $alias) -}}
     {{- fail (printf "keasy: organization %q: the alias must be a DNS label (lowercase letters, digits and '-'), it is a subdomain and part of a Service name" $alias) -}}
   {{- end -}}
+  {{- if not (mustMergeOverwrite (deepCopy ($v.server | default dict)) (deepCopy $org)).storageUrl -}}
+    {{- fail (printf "keasy: organization %q: `server.storageUrl` is required: the platform's storage service, which vends every connection's credentials" $alias) -}}
+  {{- end -}}
   {{- $name := include "keasy.serverName" (dict "rootContext" $ "alias" $alias) -}}
   {{- if gt (len (printf "%s-data" $name)) 63 -}}
     {{- fail (printf "keasy: organization %q: %q is longer than 63 characters; shorten the release name or set fullnameOverride" $alias $name) -}}

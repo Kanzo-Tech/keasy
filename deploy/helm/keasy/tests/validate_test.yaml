@@ -39,6 +39,24 @@ tests:
       - failedTemplate:
           errorPattern: "`keycloak.url` is required"
 
+  - it: requires the storage service
+    set:
+      server.storageUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`server.storageUrl` is required"
+
+  - it: sets no AI host unless one is listed
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: server-acme
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_AI_HOSTS
+          any: true
+
   - it: refuses a secret key that is not 32 bytes
     set:
       organizations.acme.secretKey: c2hvcnQ=

@@ -15,12 +15,14 @@
 # `authProxy.redisUrl` is set, the Redis/Valkey the edge keeps sessions in.
 #
 # A plain `helm install` with no values does not render, on purpose: the domain,
-# Keycloak's URL and each organization's secret key have no sensible default,
+# Keycloak's URL, the storage service and each organization's secret key have
+# no sensible default,
 # and templates/_validate.tpl refuses to render without them.
 #
 # Minimum to install (ci/orgs-values.yaml is a complete example):
 #   --set domain=keasy.example.com
 #   --set keycloak.url=https://auth.example.com
+#   --set server.storageUrl=http://storage.storage.svc:8090
 #   --set authProxy.clientSecret=... --set authProxy.cookieSecret=...
 #   --set organizations.acme.secretKey=$(openssl rand -base64 32)
 
@@ -91,14 +93,14 @@ server:
   logLevel: info
   # -- Name the organization's workspace takes the first time it starts.
   workspaceName: Workspace
-  # -- S3 and STS endpoints of a non-AWS object store (SeaweedFS, MinIO...).
-  # Empty: AWS. The credentials are not here: they are connections stored by
-  # the server (through the API or `bootstrap`).
-  s3:
-    # -- (string) `AWS_ENDPOINT_URL_S3`.
-    endpointUrl: ""
-    # -- (string) `AWS_ENDPOINT_URL_STS`.
-    stsEndpointUrl: ""
+  # -- (string) The platform's storage service (kanzo-ui `services/storage`),
+  # `KEASY_STORAGE_URL`: every credential the server hands out for a
+  # connection is one it vends. Required.
+  storageUrl: ""
+  # -- Hosts an organization's external AI model may live on, `host` or
+  # `host:port` (`KEASY_AI_HOSTS`). Empty: no external model can be set, and
+  # Ask runs in the browser.
+  aiHosts: []
   # -- The server's SQLite database. SQLite allows one writer, so every server
   # runs one replica and an update stops the old pod before the new one starts.
   persistence:

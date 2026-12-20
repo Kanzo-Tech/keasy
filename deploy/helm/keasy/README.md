@@ -2,7 +2,7 @@
 
 keasy on Kubernetes: the one web that serves every organization, the edge in front of it (oauth2-proxy), and one server per organization. Keycloak, the realm declarations and the session store are the platform's and are not deployed here.
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![AppVersion: 0.0.4](https://img.shields.io/badge/AppVersion-0.0.4-informational?style=flat-square)
+![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 Built on [orleap-common](https://gitlab.orleap.com/orleap/helm-charts): every Kubernetes object is
 rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds one server per entry of
@@ -83,13 +83,12 @@ Kubernetes: `>=1.30.0-0`
 | authProxy.scope | string | `"openid email profile organization:* keasy-api"` | Scopes requested: keasy's API in `aud` and every organization the person belongs to. |
 | authProxy.whitelistDomains | string | `""` | Domains the edge may redirect back to after sign-in. Empty: `.<domain>`, every organization. |
 | authProxy.extraEnv | object | `{}` | Extra oauth2-proxy variables (`OAUTH2_PROXY_*`), merged over the chart's. |
-| server | object | `{"env":{},"image":{"registry":"ghcr.io","repository":"kanzo-tech/keasy-server","tag":""},"logLevel":"info","persistence":{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""},"pod":{},"resources":{},"resourcesPreset":"small","s3":{"endpointUrl":"","stsEndpointUrl":""},"workspaceName":"Workspace"}` | Defaults of every organization's server. Each entry of `organizations` can override any of these keys. |
+| server | object | `{"aiHosts":[],"env":{},"image":{"registry":"ghcr.io","repository":"kanzo-tech/keasy-server","tag":""},"logLevel":"info","persistence":{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""},"pod":{},"resources":{},"resourcesPreset":"small","storageUrl":"","workspaceName":"Workspace"}` | Defaults of every organization's server. Each entry of `organizations` can override any of these keys. |
 | server.image.tag | string | `""` | Empty: the chart's appVersion. |
 | server.logLevel | string | `"info"` | `RUST_LOG` filter. The server logs JSON to stdout. |
 | server.workspaceName | string | `"Workspace"` | Name the organization's workspace takes the first time it starts. |
-| server.s3 | object | `{"endpointUrl":"","stsEndpointUrl":""}` | S3 and STS endpoints of a non-AWS object store (SeaweedFS, MinIO...). Empty: AWS. The credentials are not here: they are connections stored by the server (through the API or `bootstrap`). |
-| server.s3.endpointUrl | string | `""` | `AWS_ENDPOINT_URL_S3`. |
-| server.s3.stsEndpointUrl | string | `""` | `AWS_ENDPOINT_URL_STS`. |
+| server.storageUrl | string | `""` | The platform's storage service (kanzo-ui `services/storage`), `KEASY_STORAGE_URL`: every credential the server hands out for a connection is one it vends. Required. |
+| server.aiHosts | list | `[]` | Hosts an organization's external AI model may live on, `host` or `host:port` (`KEASY_AI_HOSTS`). Empty: no external model can be set, and Ask runs in the browser. |
 | server.persistence | object | `{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""}` | The server's SQLite database. SQLite allows one writer, so every server runs one replica and an update stops the old pod before the new one starts. |
 | server.persistence.storageClass | string | `""` | Empty: the cluster's default (or `global.storageClass`). |
 | server.persistence.retain | bool | `true` | Keep the volume when the release is uninstalled: it holds the organization's dashboards, members and sealed credentials. |

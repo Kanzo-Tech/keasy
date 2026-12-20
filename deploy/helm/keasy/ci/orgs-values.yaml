@@ -11,9 +11,8 @@ authProxy:
 global:
   imagePullSecrets: [ghcr-pull]
 server:
-  s3:
-    endpointUrl: http://seaweedfs.storage.svc:8333
-    stsEndpointUrl: http://seaweedfs.storage.svc:8333
+  storageUrl: http://storage.storage.svc:8090
+  aiHosts: [api.openai.com, api.mistral.ai]
 organizations:
   acme:
     secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=

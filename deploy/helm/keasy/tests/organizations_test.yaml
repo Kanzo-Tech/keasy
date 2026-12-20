@@ -56,6 +56,22 @@ tests:
             name: KEASY_API_URL
             value: http://t-keasy-server-{tenant}:8080
 
+  - it: tells each server its storage service and the hosts its AI model may live on
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: server-acme
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_STORAGE_URL
+            value: http://storage.storage.svc:8090
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_AI_HOSTS
+            value: api.openai.com,api.mistral.ai
+
   - it: keeps every database volume on uninstall
     documentSelector:
       path: kind

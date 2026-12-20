@@ -112,9 +112,8 @@ Must run after orleap-common.loader.init and before loader.generate.
   {{- if or $org.bootstrap (and $org.existingSecret $org.bootstrapInSecret) -}}
     {{- $_ := set $env "KEASY_BOOTSTRAP_FILE" "/run/keasy/bootstrap.json" -}}
   {{- end -}}
-  {{- $s3 := $org.s3 | default dict -}}
-  {{- with $s3.endpointUrl -}}{{- $_ := set $env "AWS_ENDPOINT_URL_S3" . -}}{{- end -}}
-  {{- with $s3.stsEndpointUrl -}}{{- $_ := set $env "AWS_ENDPOINT_URL_STS" . -}}{{- end -}}
+  {{- $_ := set $env "KEASY_STORAGE_URL" $org.storageUrl -}}
+  {{- with $org.aiHosts -}}{{- $_ := set $env "KEASY_AI_HOSTS" (join "," .) -}}{{- end -}}
 
   {{- /* Branding. */ -}}
   {{- if $org.branding -}}

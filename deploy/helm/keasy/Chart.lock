@@ -1,0 +1,6 @@
+dependencies:
+- name: orleap-common
+  repository: oci://registry.orleap.com/orleap/helm-charts/charts
+  version: 0.1.0
+digest: sha256:f61ab48e2b1419c5f46d9231ba1a4c29dc4172ea7589c7cb3b971f90ead0c4de
+generated: "2026-10-31T09:25:21.050987+01:00"

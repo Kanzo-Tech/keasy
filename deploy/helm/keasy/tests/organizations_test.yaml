@@ -1,0 +1,94 @@
+suite: one server per organization
+release:
+  name: t
+templates:
+  - templates/common.yaml
+values:
+  - ../ci/orgs-values.yaml
+tests:
+  - it: gives every organization a Deployment that never runs two writers on its database
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: server-acme
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_ORG_ALIAS
+            value: acme
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: server-acme-data
+            mountPath: /var/lib/keasy
+
+  - it: names each server's Service as the web's KEASY_API_URL expects
+    asserts:
+      - containsDocument:
+          kind: Service
+          apiVersion: v1
+          name: t-keasy-server-acme
+          any: true
+      - containsDocument:
+          kind: Service
+          apiVersion: v1
+          name: t-keasy-server-globex
+          any: true
+
+  - it: points the web at the server of the organization in the host
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: web
+    asserts:
+      - isKind:
+          of: Deployment
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_API_URL
+            value: http://t-keasy-server-{tenant}:8080
+
+  - it: keeps every database volume on uninstall
+    documentSelector:
+      path: kind
+      value: PersistentVolumeClaim
+      matchMany: true
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+
+  - it: mounts an existing Secret without creating one
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: server-globex
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: server-globex-secret
+            secret:
+              secretName: globex-keasy
+
+  - it: routes every organization's host to the edge
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: acme.keasy.example.com
+      - equal:
+          path: spec.rules[1].host
+          value: globex.keasy.example.com
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: t-keasy-auth-proxy

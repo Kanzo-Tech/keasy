@@ -97,17 +97,17 @@ importers:
         specifier: ^3.4.0
         version: 3.4.2
       '@fossil-lang/codemirror-fossil':
-        specifier: ^0.3.0-alpha.42
-        version: 0.3.0-alpha.42(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.42)
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.43)
       '@fossil-lang/storage':
-        specifier: ^0.3.0-alpha.42
-        version: 0.3.0-alpha.42
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@fossil-lang/types':
-        specifier: ^0.3.0-alpha.42
-        version: 0.3.0-alpha.42
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@fossil-lang/wasm':
-        specifier: ^0.3.0-alpha.42
-        version: 0.3.0-alpha.42
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@kanzo-tech/ai':
         specifier: ^0.54.0
         version: 0.54.0(0f6e4475d081d00f7a880aa3da87d348)
@@ -559,24 +559,24 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.42':
-    resolution: {integrity: sha512-zf8i7fOA7H0rMGTu4Lm++LPOyI5U+1i0uAR3N3qZY/KC3eqXSVsoz3HmDXgWvb4b+Qu7YBqXSo3bXPt8wC0amw==}
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.43':
+    resolution: {integrity: sha512-nJQP3c+ySRrBuhxUNHZK3j8ndMtstBjcxG2tIdHKX5Y5lIzF2BS+sd6L7z0amV8/VKQc+jcv27LonaI4yAtLXQ==}
     peerDependencies:
       '@codemirror/autocomplete': '>=6'
       '@codemirror/language': '>=6'
       '@codemirror/lint': '>=6'
       '@codemirror/state': '>=6'
       '@codemirror/view': '>=6'
-      '@fossil-lang/wasm': 0.3.0-alpha.42
+      '@fossil-lang/wasm': 0.3.0-alpha.43
 
-  '@fossil-lang/storage@0.3.0-alpha.42':
-    resolution: {integrity: sha512-9MIICQEuEMU1u6B01A6PnTw7MVV82k7KBi+4fbFlU24lzmVZGyG+RPxNW4qm7GubPFQlp70ctaYHo2e+CsIIAg==}
+  '@fossil-lang/storage@0.3.0-alpha.43':
+    resolution: {integrity: sha512-p7cCzRoqgPaSR7k0Qf8jiDapuhBaTXMvo/8+4we+AMXMLkCdJ4fF1hWwmvEpK2lt52Yc5DF8ncR0oHfIcDJktQ==}
 
-  '@fossil-lang/types@0.3.0-alpha.42':
-    resolution: {integrity: sha512-DOX88yx/Go7C4F0S4QsZ8ay9gZW49/Yk1uteazforuUJixxO2Gmaumec+TAlGR4r1sGOtKqwjAz+IcRuUp++pA==}
+  '@fossil-lang/types@0.3.0-alpha.43':
+    resolution: {integrity: sha512-ZxeYT/T5Kb2c/k5xG9qy3vsC0Au0LnqQrtiBMBdC0q1nQCvLOYU5w7wzNSNQ83wvdHLf+PIehIwC7VcsLrRzOg==}
 
-  '@fossil-lang/wasm@0.3.0-alpha.42':
-    resolution: {integrity: sha512-xImJpc4LoVMFMF5uynXQbfeEUhy52QajYY0HJnyu1h7i/CqeeSU8RYG4fEqp0HCvWGe7z8VcznQnPB+2rXLYvw==}
+  '@fossil-lang/wasm@0.3.0-alpha.43':
+    resolution: {integrity: sha512-G5NkatgWIwTZsubZ9j61Q2EJQd+IXSKJABsOlQzj/aDQi20xQbkihyUOxdP3vUOlDESZJWR1yys20GjC5YDkAA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4803,27 +4803,27 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.42(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.42)':
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.43(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.43)':
     dependencies:
       '@codemirror/autocomplete': 6.20.1
       '@codemirror/language': 6.12.3
       '@codemirror/lint': 6.9.5
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.40.0
-      '@fossil-lang/types': 0.3.0-alpha.42
-      '@fossil-lang/wasm': 0.3.0-alpha.42
+      '@fossil-lang/types': 0.3.0-alpha.43
+      '@fossil-lang/wasm': 0.3.0-alpha.43
       '@lezer/highlight': 1.2.3
 
-  '@fossil-lang/storage@0.3.0-alpha.42':
+  '@fossil-lang/storage@0.3.0-alpha.43':
     dependencies:
-      '@fossil-lang/types': 0.3.0-alpha.42
+      '@fossil-lang/types': 0.3.0-alpha.43
 
-  '@fossil-lang/types@0.3.0-alpha.42': {}
+  '@fossil-lang/types@0.3.0-alpha.43': {}
 
-  '@fossil-lang/wasm@0.3.0-alpha.42':
+  '@fossil-lang/wasm@0.3.0-alpha.43':
     dependencies:
-      '@fossil-lang/storage': 0.3.0-alpha.42
-      '@fossil-lang/types': 0.3.0-alpha.42
+      '@fossil-lang/storage': 0.3.0-alpha.43
+      '@fossil-lang/types': 0.3.0-alpha.43
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -7039,8 +7039,8 @@ snapshots:
       '@next/eslint-plugin-next': 16.3.7(eslint@9.39.5(jiti@2.7.0))
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.9
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.0.1(eslint@9.39.5(jiti@2.7.0))
@@ -7062,7 +7062,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3(supports-color@10.2.2)
@@ -7073,21 +7073,21 @@ snapshots:
       tinyglobby: 0.2.15
       unrs-resolver: 1.11.1
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.12.1(eslint-import-resolver-node@0.3.9)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-module-utils@2.12.1(eslint-import-resolver-node@0.3.9)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.9
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.1.9
@@ -7098,7 +7098,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.9
-      eslint-module-utils: 2.12.1(eslint-import-resolver-node@0.3.9)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-module-utils: 2.12.1(eslint-import-resolver-node@0.3.9)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       hasown: 2.0.2
       is-core-module: 2.16.1
       is-glob: 4.0.3

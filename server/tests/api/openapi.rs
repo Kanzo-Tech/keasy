@@ -56,7 +56,9 @@ fn the_spellings_are_published_with_their_rule() {
 fn the_published_roles_are_the_registered_ones() {
     let compose =
         std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../compose.yaml"))
-            .unwrap();
+            .unwrap()
+            // A Windows checkout may hold CRLF line endings; the block is found by its newlines.
+            .replace("\r\n", "\n");
     let block = compose
         .split("\n        roles:\n")
         .nth(1)

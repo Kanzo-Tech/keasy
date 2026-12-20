@@ -99,6 +99,19 @@ pub struct Graph {
     /// The program every run of the graph runs; unset for an import.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<String>,
+    /// The shape documents the program reads that keasy keeps beside it, by
+    /// the reference the program writes: `types.shexj` for
+    /// `io.shex("types.shexj")`, the types the assistant had fossil write.
+    /// Opaque, as the script is; fossil's `open` takes them as `documents`.
+    /// Empty for an import, and for a program that reads its documents from
+    /// a connection.
+    ///
+    /// Kept here because a source connection is read, never written: the
+    /// types written for a graph have no store a credential reaches. What
+    /// would reverse it is a writable home every program's documents could
+    /// live in — then they are files, and this field a second way to say so.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub documents: std::collections::BTreeMap<String, String>,
     /// The RDF files every run of the graph imports, and the person's say over
     /// how; unset for a program. A graph has one or the other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -182,6 +195,7 @@ impl Graph {
                 Recipe::Program(script) => Some(script.clone()),
                 Recipe::Import(_) => None,
             },
+            documents: Default::default(),
             import: match recipe {
                 Recipe::Program(_) => None,
                 Recipe::Import(import) => Some(import),

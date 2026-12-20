@@ -6,7 +6,7 @@
 // laureate and its category, with its year, so a timeline over `date` greys the
 // prizes of other years and the edges into them. The files are JSON, where a
 // year and a date are the text the API wrote, and the mapping says what each is:
-// `parse.year` and `parse.date`.
+// `parse.int` (a year is an Int, written as the shape's `xsd:gYear`) and `parse.date`.
 //
 // A position on the awards and the institutions: `long` and `lat` are WGS 84
 // decimal degrees, numeric, for Discover's Map placement (x = long, y = lat). An
@@ -15,6 +15,12 @@
 
 type { Laureate, LaureateAward, Category, University, Country } := io.shex("@Nobel laureates/shapes/shapes.shex")
 
+Country(id: Text)       := "https://nobel.example/country/{id}"
+Category(id: Text)      := "https://nobel.example/category/{id}"
+University(id: Text)    := "https://nobel.example/institution/{id}"
+Laureate(id: Text)      := "https://nobel.example/laureate/{id}"
+LaureateAward(id: Text) := "https://nobel.example/award/{id}"
+
 LaureateRow    := io.json("@Nobel laureates/data/laureates.json")
 AwardRow       := io.json("@Nobel laureates/data/awards.json")
 CategoryRow    := io.json("@Nobel laureates/data/categories.json")
@@ -22,32 +28,27 @@ InstitutionRow := io.json("@Nobel laureates/data/institutions.json")
 AffiliationRow := io.json("@Nobel laureates/data/affiliations.json")
 CountryRow     := io.json("@Nobel laureates/data/countries.json")
 
-Countries : Country from CountryRow
-    @subject = "https://nobel.example/country/{CountryRow.id}"
+Countries : Country(CountryRow.id) from CountryRow
     name     = CountryRow.name
 
-Categories : Category from CategoryRow
-    @subject = "https://nobel.example/category/{CategoryRow.id}"
+Categories : Category(CategoryRow.id) from CategoryRow
     name     = CategoryRow.name
 
-Universities : University from InstitutionRow
-    @subject        = "https://nobel.example/institution/{InstitutionRow.id}"
+Universities : University(InstitutionRow.id) from InstitutionRow
     name            = InstitutionRow.name
     addressLocality = InstitutionRow.city
     addressCountry  = Country(InstitutionRow.country)
     lat             = InstitutionRow.lat
     long            = InstitutionRow.lon
 
-Laureates : Laureate from LaureateRow
-    @subject   = "https://nobel.example/laureate/{LaureateRow.id}"
+Laureates : Laureate(LaureateRow.id) from LaureateRow
     name       = LaureateRow.name
     gender     = LaureateRow.gender
     birthday   = parse.date(LaureateRow.birthDate, "%Y-%m-%d")
     birthPlace = Country(LaureateRow.country)
 
-Awards : LaureateAward from AwardRow
-    @subject   = "https://nobel.example/award/{AwardRow.id}"
-    date       = parse.year(AwardRow.year)
+Awards : LaureateAward(AwardRow.id) from AwardRow
+    date       = parse.int(AwardRow.year)
     share      = parse.int(AwardRow.share)
     motivation = AwardRow.motivation
     laureate   = Laureate(AwardRow.laureate)
@@ -57,9 +58,8 @@ Awards : LaureateAward from AwardRow
 
 // An affiliation is one more mapping of the award it belongs to, joined to
 // affiliations.json, so it writes what the type requires again.
-Affiliated : LaureateAward from AwardRow.join(AffiliationRow, on = AwardRow.id == AffiliationRow.award)
-    @subject   = "https://nobel.example/award/{AwardRow.id}"
-    date       = parse.year(AwardRow.year)
+Affiliated : LaureateAward(AwardRow.id) from AwardRow.join(AffiliationRow, on = AwardRow.id == AffiliationRow.award)
+    date       = parse.int(AwardRow.year)
     share      = parse.int(AwardRow.share)
     laureate   = Laureate(AwardRow.laureate)
     category   = Category(AwardRow.category)

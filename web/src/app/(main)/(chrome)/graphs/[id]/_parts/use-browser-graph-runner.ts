@@ -147,7 +147,7 @@ const STOPPED = "Stopped";
  */
 export function startRun(graph: Schemas["Graph"]): Promise<RunOutcome> {
   const graphId = graph.id;
-  const { script: program, import: spec } = graph;
+  const { script: program, documents = {}, import: spec } = graph;
   const running = live.get(graphId);
   if (running) return running.ended;
   if (!program && !spec) return Promise.resolve({ status: "failed", problem: new Error("The graph has no program to run") });
@@ -171,7 +171,7 @@ export function startRun(graph: Schemas["Graph"]): Promise<RunOutcome> {
       const page = await engine({ signal: run.signal });
       const into = { job: graphId };
       if (spec) await importInto(spec, { host, engine: page, into, signal: run.signal });
-      else await runInto(program!, { host, engine: page, into, signal: run.signal });
+      else await runInto({ script: program!, documents }, { host, engine: page, into, signal: run.signal });
       ran = true;
       await held.report(() => reportStatus(graphId, { status: "completed" }));
       return { status: "completed" };

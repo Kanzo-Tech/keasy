@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { programKey, type Program } from "./program";
+
 /**
  * The whole graph built from a program, once the person asks for it — *Build the graph* in the
  * assistant: made the way the studio makes one, then run under its job in this tab's worker. Before
@@ -21,7 +23,7 @@ export type BuildProgress =
 /** What a build does at each step; `graph` is whatever `create` answered. */
 export interface BuildSteps<G extends { id: string }> {
   /** The graph, made and made this tab's to run. */
-  create(program: string): Promise<G>;
+  create(program: Program): Promise<G>;
   /** The whole graph, run. Resolves once it is written; rejects with why it was not. */
   full(graph: G): Promise<void>;
 }
@@ -31,7 +33,7 @@ export interface BuildSteps<G extends { id: string }> {
  * stopped it, at either step. Every change is told to `onChange`; the last is the answer.
  */
 export async function build<G extends { id: string }>(
-  program: string,
+  program: Program,
   steps: BuildSteps<G>,
   onChange: (progress: BuildProgress) => void,
 ): Promise<BuildProgress> {
@@ -52,7 +54,7 @@ export async function build<G extends { id: string }>(
 
 // ── The builds this tab runs ────────────────────────────────────────────────
 
-// By the program a build was asked for, so a page mounted twice (StrictMode, or opened again)
+// By the program a build was asked for (`programKey`), so a page mounted twice (StrictMode, or opened again)
 // starts one build.
 const byProgram = new Map<string, BuildProgress>();
 const listeners = new Set<() => void>();
@@ -66,20 +68,22 @@ function subscribe(listener: () => void) {
  * Start building `program` here, unless this tab builds it already, or has built it: a second ask is
  * the first build. One that failed may be asked again.
  */
-export function startBuild<G extends { id: string }>(program: string, steps: BuildSteps<G>): void {
-  const now = byProgram.get(program);
+export function startBuild<G extends { id: string }>(program: Program, steps: BuildSteps<G>): void {
+  const key = programKey(program);
+  const now = byProgram.get(key);
   if (now && now.state !== "failed") return;
   void build(program, steps, (next) => {
-    byProgram.set(program, next);
+    byProgram.set(key, next);
     for (const listener of listeners) listener();
   });
 }
 
 /** The build of `program` in this tab, or `null` before one is asked for. */
-export function useProgramBuild(program: string | null): BuildProgress | null {
+export function useProgramBuild(program: Program | null): BuildProgress | null {
+  const key = program === null ? null : programKey(program);
   return useSyncExternalStore(
     subscribe,
-    () => (program === null ? null : (byProgram.get(program) ?? null)),
+    () => (key === null ? null : (byProgram.get(key) ?? null)),
     () => null,
   );
 }

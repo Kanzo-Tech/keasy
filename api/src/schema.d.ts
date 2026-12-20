@@ -552,6 +552,13 @@ export interface components {
              *     From then on it is the graph's record, and is not saved over.
              */
             conversation?: string | null;
+            /**
+             * @description The shape documents the program reads that keasy keeps, by the
+             *     reference the program writes. A program's only.
+             */
+            documents?: {
+                [key: string]: string;
+            };
             folder?: null | components["schemas"]["GraphFolder"];
             import?: null | components["schemas"]["GraphImport"];
             name?: null | components["schemas"]["ResourceName"];
@@ -577,6 +584,13 @@ export interface components {
         Direction: "source" | "sink";
         /** @description Edits to a draft: as it is written (PATCH), and as it is submitted. */
         DraftEdits: {
+            /**
+             * @description A program's draft: the shape documents it reads that keasy keeps,
+             *     replaced whole. An import's draft takes none.
+             */
+            documents?: {
+                [key: string]: string;
+            } | null;
             folder?: null | components["schemas"]["GraphFolder"];
             import?: null | components["schemas"]["GraphImport"];
             name?: null | components["schemas"]["ResourceName"];
@@ -620,6 +634,22 @@ export interface components {
              *     created and never after: what was decided, and how.
              */
             conversation?: string | null;
+            /**
+             * @description The shape documents the program reads that keasy keeps beside it, by
+             *     the reference the program writes: `types.shexj` for
+             *     `io.shex("types.shexj")`, the types the assistant had fossil write.
+             *     Opaque, as the script is; fossil's `open` takes them as `documents`.
+             *     Empty for an import, and for a program that reads its documents from
+             *     a connection.
+             *
+             *     Kept here because a source connection is read, never written: the
+             *     types written for a graph have no store a credential reaches. What
+             *     would reverse it is a writable home every program's documents could
+             *     live in — then they are files, and this field a second way to say so.
+             */
+            documents?: {
+                [key: string]: string;
+            };
             folder?: null | components["schemas"]["GraphFolder"];
             /**
              * @description The run's lease: taken by `run`, renewed by every `running` its runner

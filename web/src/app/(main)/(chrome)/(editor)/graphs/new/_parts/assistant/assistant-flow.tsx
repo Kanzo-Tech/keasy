@@ -17,6 +17,7 @@ import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { toastError } from "@/lib/errors";
 import * as checker from "@/lib/fossil/checker";
 import { usePreview } from "@/lib/fossil/preview";
+import type { Program } from "@/lib/fossil/program";
 import { useGraphEditorStore } from "../graph-editor-store";
 import { useBuild } from "../use-build";
 import { AssistantChat } from "./assistant-chat";
@@ -130,7 +131,7 @@ function Resumed({
 
   // The whole graph, once asked for, from the conversation saved first: the build waits for the id the save answered.
   const { progress, build } = useBuild(assistant.mapped, { conversation: kept.id, name: graphName(assistant.files) });
-  const [asked, setAsked] = useState<{ conversation: string; program: string } | null>(null);
+  const [asked, setAsked] = useState<{ conversation: string; program: Program } | null>(null);
   useEffect(() => {
     if (asked !== null && asked.conversation === kept.id && asked.program === assistant.mapped) build();
   }, [asked, kept.id, assistant.mapped, build]);
@@ -160,7 +161,7 @@ function Resumed({
 
   const advanced = () => {
     const store = useGraphEditorStore.getState();
-    store.setScript(assistant.program);
+    store.setProgram(assistant.program);
     store.setCreationMode("studio");
     router.push("/graphs/new");
   };

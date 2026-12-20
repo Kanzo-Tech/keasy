@@ -80,19 +80,20 @@ export const CONNECTIONS = [
 /** The program over the fixtures. */
 export const SHOP = `type { Person, Order } := io.shex("@${SHAPES}/shop.shex")
 
+Person(id: Text) := "https://example.org/person/{id}"
+Order(id: Text)  := "https://example.org/order/{id}"
+
 People := io.csv("@${SOURCE}/people.csv")
 Orders := io.csv("@${SOURCE}/orders.csv")
 
-Buyers : Person from People
-    @subject = "https://example.org/person/{People.person_id}"
+Buyers : Person(People.person_id) from People
     type     = "https://example.org/Person"
     name     = People.name
     email    = People.email
     city     = People.city
     country  = People.country
 
-Purchases : Order from Orders
-    @subject = "https://example.org/order/{Orders.order_id}"
+Purchases : Order(Orders.order_id) from Orders
     type     = "https://example.org/Order"
     product  = Orders.product
     quantity = Orders.quantity

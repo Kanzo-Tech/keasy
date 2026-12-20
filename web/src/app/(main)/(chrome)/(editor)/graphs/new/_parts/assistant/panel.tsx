@@ -18,6 +18,7 @@ import {
 import type { Question, Relation, Thing } from "./model";
 import { type Answered, type Preview, PreviewTab } from "./preview-tab";
 import { listed } from "./tasks/model";
+import type { Program } from "@/lib/fossil/program";
 
 /** The panel's tabs: what the files hold, and the answers over the first rows. */
 export type PanelTab = "data" | "preview";
@@ -32,7 +33,7 @@ export interface AssistantPanelProps {
   /** What the preview's Ask answered to a question. */
   onAnswered: Answered;
   /** There is a program: **Open in the editor** opens it, and the graph can be built from it. */
-  program: string | null;
+  program: Program | null;
   /** Decisions with no safe answer still to take: the build waits on them. */
   open: number;
   /** The conversation was built from, or is building: nothing more to build here. */

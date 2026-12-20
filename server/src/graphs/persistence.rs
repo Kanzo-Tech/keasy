@@ -12,11 +12,13 @@ const COLUMNS: &str = "id, name, status, created_at, started_at, completed_at, h
                        runner, runner_name, cancel_requested, problem, owner, owner_name, \
                        created_by, created_by_name, sink_connection, folder, script, conversation";
 
-/// What a read selects: the row, and the graph's import beside it (`graph_imports`).
+/// What a read selects: the row, and the graph's import and documents beside it
+/// (`graph_imports`, `graph_documents`).
 const SELECTED: &str = "id, name, status, created_at, started_at, completed_at, heartbeat_at, \
                         runner, runner_name, cancel_requested, problem, owner, owner_name, \
                         created_by, created_by_name, sink_connection, folder, script, conversation, \
-                        (SELECT spec FROM graph_imports WHERE graph_id = graphs.id) AS import";
+                        (SELECT spec FROM graph_imports WHERE graph_id = graphs.id) AS import, \
+                        (SELECT spec FROM graph_documents WHERE graph_id = graphs.id) AS documents";
 
 /// Store `graph`'s import beside its row, or none.
 fn put_import(conn: &Connection, graph: &Graph) -> DbResult<()> {
@@ -28,6 +30,23 @@ fn put_import(conn: &Connection, graph: &Graph) -> DbResult<()> {
         )?,
         None => conn.execute("DELETE FROM graph_imports WHERE graph_id = ?1", [&graph.id])?,
     };
+    Ok(())
+}
+
+/// Store `graph`'s documents beside its row, or none.
+fn put_documents(conn: &Connection, graph: &Graph) -> DbResult<()> {
+    if graph.documents.is_empty() {
+        conn.execute(
+            "DELETE FROM graph_documents WHERE graph_id = ?1",
+            [&graph.id],
+        )?;
+    } else {
+        conn.execute(
+            "INSERT INTO graph_documents (graph_id, spec) VALUES (?1, ?2)
+             ON CONFLICT (graph_id) DO UPDATE SET spec = excluded.spec",
+            params![graph.id, serde_json::to_string(&graph.documents)?],
+        )?;
+    }
     Ok(())
 }
 
@@ -80,7 +99,8 @@ pub fn insert(conn: &Connection, graph: &Graph) -> DbResult<()> {
         ],
     )
     .map_err(|e| refused(graph, e))?;
-    put_import(conn, graph)
+    put_import(conn, graph)?;
+    put_documents(conn, graph)
 }
 
 pub fn get(conn: &Connection, id: &str) -> DbResult<Option<Graph>> {
@@ -130,6 +150,7 @@ pub fn write(conn: &Connection, graph: &Graph, was: &Graph) -> DbResult<bool> {
         .map_err(|e| refused(graph, e))?;
     if written == 1 {
         put_import(conn, graph)?;
+        put_documents(conn, graph)?;
     }
     Ok(written == 1)
 }
@@ -230,6 +251,7 @@ fn row_to_graph(row: &rusqlite::Row<'_>) -> rusqlite::Result<Graph> {
         output: None,
         script: row.get("script")?,
         import: json_column_opt(row, "import")?,
+        documents: json_column_opt(row, "documents")?.unwrap_or_default(),
         conversation: row.get("conversation")?,
         can: Default::default(),
         can_stop: false,
@@ -319,6 +341,37 @@ mod tests {
             write(&conn, &promoted, &draft),
             Err(DbError::Invalid(_))
         ));
+    }
+
+    /// A program's documents are read back as written, replaced whole by a
+    /// write, and gone once the write holds none.
+    #[test]
+    fn a_programs_documents_are_kept_beside_it() {
+        let conn = conn();
+        let mut draft = graph("u-1");
+        draft.documents = [("types.shexj".to_string(), "{}".to_string())].into();
+        insert(&conn, &draft).unwrap();
+        assert_eq!(
+            get(&conn, &draft.id).unwrap().unwrap().documents,
+            draft.documents
+        );
+
+        let mut edited = draft.clone();
+        edited.documents = [("other.shexj".to_string(), "[]".to_string())].into();
+        assert!(write(&conn, &edited, &draft).unwrap());
+        assert_eq!(
+            get(&conn, &draft.id).unwrap().unwrap().documents,
+            edited.documents
+        );
+
+        let mut emptied = edited.clone();
+        emptied.documents.clear();
+        assert!(write(&conn, &emptied, &edited).unwrap());
+        assert!(get(&conn, &draft.id).unwrap().unwrap().documents.is_empty());
+        let rows: i64 = conn
+            .query_row("SELECT count(*) FROM graph_documents", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
     }
 
     /// A row that does not decode is an error, not a graph with defaults filled in.

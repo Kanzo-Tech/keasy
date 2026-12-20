@@ -33,6 +33,7 @@ import { listChildren } from "../use-sources";
 import { type AssistantData, type DecisionItem, type QuestionOffer, type TaskFailure, type Thing } from "./model";
 import type { AttachedGraph } from "@/lib/fossil/graph";
 import { fossilCheck, writeProgram } from "./tasks/mapping";
+import { scriptOnly, type Program } from "@/lib/fossil/program";
 import { assumedOf, decisionOf, relationsOf } from "./tasks/model";
 import { type Profiled, profiledOf, thingName } from "./tasks/profile";
 import { offersOf } from "./tasks/requirements";
@@ -106,7 +107,7 @@ export interface Seed {
   /** The person's choices, by decision. */
   chosen: Readonly<Record<string, string>>;
   /** The program last written, run until the mapping writes it again. */
-  program: string | null;
+  program: Program | null;
 }
 
 /** What `useAssistant` answers: everything the conversation reads but the question chips, which are the preview's (`useOffers`). */
@@ -118,14 +119,14 @@ export interface Assistant extends Omit<AssistantData, "offers"> {
   /** The person's pick of a decision's option. */
   choose: (decision: string, option: string) => void;
   /** The picked files as the program's binding lines: what Open in the editor opens the editor with. */
-  program: string;
+  program: Program;
   /** The picked files as locations: what the conversation keeps of them. */
   files: FileReference[];
   /**
    * The program the mapping wrote — the last one while it writes the next — or `null` until there
    * is one: what the preview runs and the build builds.
    */
-  mapped: string | null;
+  mapped: Program | null;
   /** The mapping is writing the program again: a decision changed. */
   writing: boolean;
 }
@@ -276,7 +277,7 @@ export function useAssistant({
     drop,
     choose: (decision, option) => setChosen((prev) => ({ ...prev, [decision]: option })),
     // The mapping's program once it holds; until then the picked files' bindings.
-    program: mapped.data ?? every.map((f) => f.line).join("\n"),
+    program: mapped.data ?? scriptOnly(every.map((f) => f.line).join("\n")),
     files: [...chosenFiles.keys()].map(locationOf),
     mapped: model === null ? null : (mapped.data ?? keptProgram),
     writing: inferred.isFetching || mapped.isFetching,

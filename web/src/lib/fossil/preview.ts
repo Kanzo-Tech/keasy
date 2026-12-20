@@ -7,6 +7,7 @@ import { attachFiles } from "./attach";
 import { graphOf, type AttachedGraph } from "./graph";
 import { runInto } from "./run";
 import { host } from "./host";
+import { programKey, type Program } from "./program";
 
 /**
  * The assistant's preview: the program run on the page's engine and written into memory
@@ -17,6 +18,9 @@ import { host } from "./host";
  * preview is in the chat*).
  */
 
+/** What the disabled query is keyed on while there is no program. */
+const NOTHING: Program = { script: "", documents: {} };
+
 /** Where the preview is: `running` keeps the graph it replaces on screen until the new one lands. */
 export type PreviewState =
   | { state: "idle" }
@@ -25,10 +29,11 @@ export type PreviewState =
   | { state: "failed"; problem: unknown; graph: AttachedGraph | null };
 
 /** What SQL calls the preview of `program`: one name per program, so a program changed is a graph of its own. */
-export function previewName(program: string): string {
+export function previewName(program: Program): string {
+  const key = programKey(program);
   // FNV-1a, 32 bits: a name, not a digest anyone relies on.
   let hash = 0x811c9dc5;
-  for (let i = 0; i < program.length; i++) hash = Math.imul(hash ^ program.charCodeAt(i), 0x01000193);
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);
   return `preview-${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
@@ -37,7 +42,7 @@ export function previewName(program: string): string {
  * programs no longer shown are given back `GRAPH_GC_MS` after the last reader went, and one
  * run again replaces its attachment, which is then detached.
  */
-export function previewQuery(program: string) {
+export function previewQuery(program: Program) {
   const name = previewName(program);
   return graphOf(name, async (engine, signal) => {
     const files = await runInto(program, { host, engine, into: "memory", signal });
@@ -49,9 +54,9 @@ export function previewQuery(program: string) {
  * The preview of `program`, run as soon as there is one and again whenever it changes: `idle` while
  * `program` is `null`. `rerun` runs the same program again — after a failure, or a source changed.
  */
-export function usePreview(program: string | null): PreviewState & { rerun: () => void } {
+export function usePreview(program: Program | null): PreviewState & { rerun: () => void } {
   const query = useQuery({
-    ...previewQuery(program ?? ""),
+    ...previewQuery(program ?? NOTHING),
     enabled: program !== null,
     placeholderData: keepPreviousData,
   });

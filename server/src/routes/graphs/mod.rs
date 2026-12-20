@@ -12,6 +12,8 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::authentication::permission::Action;
+use std::collections::BTreeMap;
+
 use crate::authentication::role::{Editor, Reader};
 use crate::domain::{Graph, GraphFolder, GraphImport, GraphStatus, Recipe, ResourceName};
 use crate::error::{Problem, Refusal, ServerCode};
@@ -23,6 +25,10 @@ pub struct CreateGraphRequest {
     /// The program it runs. A graph has this or `import`, never both.
     #[serde(default)]
     pub script: Option<String>,
+    /// The shape documents the program reads that keasy keeps, by the
+    /// reference the program writes. A program's only.
+    #[serde(default)]
+    pub documents: BTreeMap<String, String>,
     /// The RDF it imports, in place of a program.
     #[serde(default)]
     pub import: Option<GraphImport>,
@@ -45,6 +51,9 @@ pub struct CreateGraphRequest {
 pub struct DraftEdits {
     /// A program's draft: its text. An import's draft takes none.
     pub script: Option<String>,
+    /// A program's draft: the shape documents it reads that keasy keeps,
+    /// replaced whole. An import's draft takes none.
+    pub documents: Option<BTreeMap<String, String>>,
     /// An import's draft: what it imports. A program's draft takes none.
     pub import: Option<GraphImport>,
     #[schema(value_type = Option<ResourceName>)]
@@ -68,6 +77,15 @@ impl DraftEdits {
                 ));
             }
             graph.script = Some(script);
+        }
+        if let Some(documents) = self.documents {
+            if graph.import.is_some() {
+                return Err(Refusal::invalid_field(
+                    "documents",
+                    "this graph imports RDF: it has no program to read documents",
+                ));
+            }
+            graph.documents = documents;
         }
         if let Some(import) = self.import {
             if graph.script.is_some() {
@@ -175,6 +193,12 @@ pub async fn create_graph(
         ));
     }
 
+    if payload.import.is_some() && !payload.documents.is_empty() {
+        return Err(Refusal::invalid_field(
+            "documents",
+            "an import has no program to read documents",
+        ));
+    }
     let recipe = match (payload.script, payload.import) {
         (Some(script), None) => Recipe::Program(script),
         (None, Some(import)) => {
@@ -199,6 +223,7 @@ pub async fn create_graph(
 
     let graph = Graph {
         conversation: payload.conversation,
+        documents: payload.documents,
         ..Graph::new(
             name(payload.name)?,
             payload.sink_connection,

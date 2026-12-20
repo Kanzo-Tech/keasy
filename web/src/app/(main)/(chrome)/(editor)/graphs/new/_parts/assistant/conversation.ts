@@ -9,6 +9,7 @@
  */
 
 import type { AssistantMessage, FileReference, StoredParts } from "@/lib/assistant-conversation";
+import type { Program } from "@/lib/fossil/program";
 import { type AssistantData, type BuildProgress, type DecisionItem, optionOf, type Question } from "./model";
 
 /** What the person has replied, beyond the picks and choices the hook keeps. */
@@ -167,7 +168,7 @@ function messageId(turn: Turn): string {
 }
 
 /** What a turn keeps beside its kind: what the person picked, chose or typed, and the program. */
-function partsOf(turn: Turn, { files, program }: { files: readonly FileReference[]; program: string | null }): Part[] {
+function partsOf(turn: Turn, { files, program }: { files: readonly FileReference[]; program: Program | null }): Part[] {
   switch (turn.kind) {
     case "sent":
       // One message: the files and what they are about, together.
@@ -183,7 +184,7 @@ function partsOf(turn: Turn, { files, program }: { files: readonly FileReference
       return [data("question", { id, text, ...(spec ? { spec } : {}) })];
     }
     case "ask":
-      return program === null ? [] : [data("program", { program })];
+      return program === null ? [] : [data("program", { program: program.script, documents: { ...program.documents } })];
     default:
       return [];
   }
@@ -196,7 +197,7 @@ function partsOf(turn: Turn, { files, program }: { files: readonly FileReference
  */
 export function messagesOf(
   turns: readonly Turn[],
-  kept: { files: readonly FileReference[]; program: string | null },
+  kept: { files: readonly FileReference[]; program: Program | null },
 ): AssistantMessage[] {
   return turns.map((turn) => ({
     id: messageId(turn),
@@ -213,7 +214,7 @@ export interface Restored {
   chosen: Record<string, string>;
   questions: Question[];
   /** The program last written, which the preview runs until the mapping writes it again. */
-  program: string | null;
+  program: Program | null;
 }
 
 /**
@@ -224,7 +225,7 @@ export function restore(messages: readonly AssistantMessage[]): Restored {
   const kinds = new Set<string>();
   let files: FileReference[] = [];
   let about: string | undefined;
-  let program: string | null = null;
+  let program: Program | null = null;
   const chosen: Record<string, string> = {};
   const questions = new Map<string, Question>();
   for (const message of messages)
@@ -250,7 +251,7 @@ export function restore(messages: readonly AssistantMessage[]): Restored {
           questions.set(part.data.id, { ...part.data, answerable: null });
           break;
         case "data-program":
-          program = part.data.program;
+          program = { script: part.data.program, documents: part.data.documents };
           break;
       }
   const sent = files.length > 0 && kinds.has("sent");

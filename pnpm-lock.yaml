@@ -97,17 +97,17 @@ importers:
         specifier: ^3.4.0
         version: 3.4.2
       '@fossil-lang/codemirror-fossil':
-        specifier: ^0.3.0-alpha.40
-        version: 0.3.0-alpha.40(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.40)
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.43)
       '@fossil-lang/storage':
-        specifier: ^0.3.0-alpha.40
-        version: 0.3.0-alpha.40
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@fossil-lang/types':
-        specifier: ^0.3.0-alpha.40
-        version: 0.3.0-alpha.40
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@fossil-lang/wasm':
-        specifier: ^0.3.0-alpha.40
-        version: 0.3.0-alpha.40
+        specifier: ^0.3.0-alpha.43
+        version: 0.3.0-alpha.43
       '@kanzo-tech/ai':
         specifier: ^0.55.0
         version: 0.55.0(6c2c2b3f67af20676008ca75a18006b5)
@@ -559,24 +559,24 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.40':
-    resolution: {integrity: sha512-+1FKf9ifcGojN/fgWtehds8tOwKp/d2/d//UGXeWIvXjMGBwYJ9FMAi83g2/wCqOXMJIHgTcGctE1lac36D8YQ==}
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.43':
+    resolution: {integrity: sha512-nJQP3c+ySRrBuhxUNHZK3j8ndMtstBjcxG2tIdHKX5Y5lIzF2BS+sd6L7z0amV8/VKQc+jcv27LonaI4yAtLXQ==}
     peerDependencies:
       '@codemirror/autocomplete': '>=6'
       '@codemirror/language': '>=6'
       '@codemirror/lint': '>=6'
       '@codemirror/state': '>=6'
       '@codemirror/view': '>=6'
-      '@fossil-lang/wasm': 0.3.0-alpha.40
+      '@fossil-lang/wasm': 0.3.0-alpha.43
 
-  '@fossil-lang/storage@0.3.0-alpha.40':
-    resolution: {integrity: sha512-P50bs813N0Wpk+l2WKPhAnPUiVF3FcpCXw7+s7zUluBULDR6viXr5x74o5ryRnBO53Huj5VAQA6Dx0f7kWSXtw==}
+  '@fossil-lang/storage@0.3.0-alpha.43':
+    resolution: {integrity: sha512-p7cCzRoqgPaSR7k0Qf8jiDapuhBaTXMvo/8+4we+AMXMLkCdJ4fF1hWwmvEpK2lt52Yc5DF8ncR0oHfIcDJktQ==}
 
-  '@fossil-lang/types@0.3.0-alpha.40':
-    resolution: {integrity: sha512-svYHk6qx8PUs37jRkcfVLGaJo8RsVWfbcWGCPHkCtCBbRsa8QgzEKMHdJ9bP0lk9gPrejxaRfp0Pl96gQMSeXA==}
+  '@fossil-lang/types@0.3.0-alpha.43':
+    resolution: {integrity: sha512-ZxeYT/T5Kb2c/k5xG9qy3vsC0Au0LnqQrtiBMBdC0q1nQCvLOYU5w7wzNSNQ83wvdHLf+PIehIwC7VcsLrRzOg==}
 
-  '@fossil-lang/wasm@0.3.0-alpha.40':
-    resolution: {integrity: sha512-sIpXjcSFDSyyB8zMIAeWb7ijX46LlQZ4+rzfEApnGOzrkB3I1Je9CtfdFPoZdWzEBGKttZiEByss7ujenrrlvA==}
+  '@fossil-lang/wasm@0.3.0-alpha.43':
+    resolution: {integrity: sha512-G5NkatgWIwTZsubZ9j61Q2EJQd+IXSKJABsOlQzj/aDQi20xQbkihyUOxdP3vUOlDESZJWR1yys20GjC5YDkAA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4807,27 +4807,27 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.40(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.40)':
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.43(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.43)':
     dependencies:
       '@codemirror/autocomplete': 6.20.1
       '@codemirror/language': 6.12.3
       '@codemirror/lint': 6.9.5
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.40.0
-      '@fossil-lang/types': 0.3.0-alpha.40
-      '@fossil-lang/wasm': 0.3.0-alpha.40
+      '@fossil-lang/types': 0.3.0-alpha.43
+      '@fossil-lang/wasm': 0.3.0-alpha.43
       '@lezer/highlight': 1.2.3
 
-  '@fossil-lang/storage@0.3.0-alpha.40':
+  '@fossil-lang/storage@0.3.0-alpha.43':
     dependencies:
-      '@fossil-lang/types': 0.3.0-alpha.40
+      '@fossil-lang/types': 0.3.0-alpha.43
 
-  '@fossil-lang/types@0.3.0-alpha.40': {}
+  '@fossil-lang/types@0.3.0-alpha.43': {}
 
-  '@fossil-lang/wasm@0.3.0-alpha.40':
+  '@fossil-lang/wasm@0.3.0-alpha.43':
     dependencies:
-      '@fossil-lang/storage': 0.3.0-alpha.40
-      '@fossil-lang/types': 0.3.0-alpha.40
+      '@fossil-lang/storage': 0.3.0-alpha.43
+      '@fossil-lang/types': 0.3.0-alpha.43
 
   '@humanfs/core@0.19.2':
     dependencies:

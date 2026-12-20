@@ -428,8 +428,10 @@ the rest in the background, the way fossil's profile already splits.
 ### `mapping` — fossil writes the program of the model
 
 - **Written** (`write` of `@fossil-lang/wasm`): the one program the model implies, every IRI under
-  the workspace's origin — the types declared, the sources bound, one mapping per type and one more
-  per edge read across a link file. keasy writes no Fossil.
+  the workspace's origin — the types imported from `types.shexj`, the ShExJ `write` makes beside it,
+  the sources bound, one mapping per type and one more per edge read across a link file. keasy
+  writes no Fossil. The ShExJ is kept with the program (`Program.documents`, the graph's
+  `documents`), because a source connection is never written, and fossil's `open` takes it as is.
 - **Checked**: fossil opens the program, types the sources with `describe` at `depth: "types"`, and an
   error of `diagnostics()` is a model the files do not hold, thrown and said where the conversation
   stopped (`writeProgram`).

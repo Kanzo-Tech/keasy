@@ -19,6 +19,7 @@ import { EditorView } from "@codemirror/view";
 import { X } from "lucide-react";
 import type { Diagnostic } from "@fossil-lang/types";
 import type { FossilProgram } from "@fossil-lang/wasm";
+import type { Program } from "@/lib/fossil/program";
 import * as checker from "@/lib/fossil/checker";
 import { useSourceDescriptors } from "./use-source-descriptors";
 
@@ -36,12 +37,15 @@ export interface EditorApi {
 /** The program, with one panel beside it; the language layer is `fossil()` over the graph's program. */
 export function StudioEditor({
   program,
+  documents,
   onProgramChange,
   onDiagnostics,
   onEditor,
   rail,
 }: {
   program: string;
+  /** The documents kept beside it (`Program.documents`): the program is opened again when they change. */
+  documents: Program["documents"];
   onProgramChange: (program: string) => void;
   /** Every row of the last check — the ones the editor draws — or the one row of a check that never answered. */
   onDiagnostics: (rows: readonly Diagnostic[]) => void;
@@ -57,7 +61,7 @@ export function StudioEditor({
   useEffect(() => {
     let alive = true;
     void checker
-      .graphProgram()
+      .graphProgram(documents)
       .then((p) => {
         if (alive) setOpened(p);
       })
@@ -67,7 +71,7 @@ export function StudioEditor({
     return () => {
       alive = false;
     };
-  }, [onDiagnostics]);
+  }, [onDiagnostics, documents]);
 
   // `CodeEditor` reconfigures its language on the identity of `extensions`.
   const extensions = useMemo(

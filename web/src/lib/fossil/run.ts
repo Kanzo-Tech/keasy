@@ -8,6 +8,7 @@ import type { Engine } from "@kanzo-tech/mosaic/engine";
 import { ClientError } from "@/lib/errors";
 
 import { GRAPH_NAME } from "./attach";
+import type { Program } from "./program";
 
 /**
  * keasy's one door to running a program — a graph's, written under its job, and the assistant's
@@ -34,26 +35,25 @@ export interface RunInto {
 const RUN_URI = "run.fossil";
 
 /**
- * The shape document the graph is written against: the one the program names, else the ShEx written
- * for the types it declares. graphar reads ShEx in ShExC and SHACL in Turtle.
+ * The shape document the graph is written against: the first the program names, in the syntax the
+ * plan says it is written in — ShExC, ShExJ or SHACL, each one graphar reads.
  */
 export function shapesOf(plan: Pick<Plan, "shapes">): Shapes {
-  const named = plan.shapes.find((s) => !s.generated) ?? plan.shapes.find((s) => s.language === "shex");
-  if (!named) throw new ClientError("graph/unreadable", "This program has no shapes.", "compile() answered no shape document");
-  const syntax = named.language === "shacl" || named.location.endsWith(".ttl") ? "shacl" : "shexc";
-  return { syntax, text: named.text };
+  const named = plan.shapes.find((s) => s.syntax !== undefined);
+  if (!named?.syntax) throw new ClientError("graph/unreadable", "This program has no shapes.", "compile() answered no shape document in a syntax it names");
+  return { syntax: named.syntax, text: named.text };
 }
 
 /**
- * Run `program` into `into` (see {@link Into}): its sources described, its plan's tables written as GraphAr by `engine`, over
+ * Run `program` — its text, with the documents keasy keeps beside it — into `into` (see {@link Into}): its sources described, its plan's tables written as GraphAr by `engine`, over
  * the sources it names, each connection mounted `read` for the run and given back after. Into memory, it
  * answers the files by their path in the graph.
  *
  * Rejects with fossil's `FossilError` — `run/does-not-compile`, a storage code — the writer's refusal
  * of a graph that breaks its shapes, or `signal`'s reason.
  */
-export async function runInto(program: string, { host, engine, into, signal }: RunInto): Promise<Map<string, Uint8Array>> {
-  const opened = await open(RUN_URI, { host, text: program, ...(signal ? { signal } : {}) });
+export async function runInto(program: Program, { host, engine, into, signal }: RunInto): Promise<Map<string, Uint8Array>> {
+  const opened = await open(RUN_URI, { host, text: program.script, documents: program.documents, ...(signal ? { signal } : {}) });
   let plan: Plan;
   const mounts: Mount[] = [];
   try {

@@ -16,6 +16,8 @@ use tower_governor::key_extractor::KeyExtractor;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::info;
+
+use crate::configuration::AiHosts;
 use utoipa::Modify;
 use utoipa::OpenApi;
 use utoipa::openapi::extensions::ExtensionsBuilder;
@@ -44,6 +46,8 @@ pub struct AppState {
     pub auth: SharedValidator,
     /// Where every credential comes from: the platform's storage service (`KEASY_STORAGE_URL`).
     pub storage: StorageService,
+    /// The hosts an external AI model may live on (`KEASY_AI_HOSTS`).
+    pub ai_hosts: Arc<AiHosts>,
 }
 
 /// The server, bound and ready to serve.
@@ -90,6 +94,7 @@ impl Application {
             branding: Arc::new(application.branding),
             auth,
             storage: StorageService::new(application.storage_url),
+            ai_hosts: Arc::new(application.ai_hosts),
         };
 
         let listener = TcpListener::bind(application.bind_addr)

@@ -10,6 +10,7 @@ use utoipa_axum::routes;
 
 use crate::ai_model::{self, AiModelView};
 use crate::authentication::role::{Admin, Reader};
+use crate::configuration::AiHosts;
 use crate::error::{Problem, Refusal};
 use crate::startup::AppState;
 
@@ -40,8 +41,9 @@ pub struct SetAiModelRequest {
 const MODEL_MAX: usize = 200;
 
 /// `raw` as the root every call is sent under: an `http` or `https` URL with no
-/// query, fragment or credentials of its own, without its trailing `/`.
-pub(crate) fn base_url(raw: &str) -> Result<String, Refusal> {
+/// query, fragment or credentials of its own, on a host the deployment allows,
+/// without its trailing `/`.
+pub(crate) fn base_url(raw: &str, hosts: &AiHosts) -> Result<String, Refusal> {
     let trimmed = raw.trim();
     let url = url::Url::parse(trimmed)
         .map_err(|e| Refusal::invalid_field("base_url", format!("not a URL: {e}")))?;
@@ -58,6 +60,12 @@ pub(crate) fn base_url(raw: &str) -> Result<String, Refusal> {
         return Err(Refusal::invalid_field(
             "base_url",
             "the key goes in api_key, not the URL",
+        ));
+    }
+    if !hosts.allows(&url) {
+        return Err(Refusal::invalid_field(
+            "base_url",
+            "this deployment does not allow that host: KEASY_AI_HOSTS names the ones it may call",
         ));
     }
     Ok(trimmed.trim_end_matches('/').to_string())
@@ -105,7 +113,7 @@ pub async fn set_ai_model(
     State(state): State<AppState>,
     Json(request): Json<SetAiModelRequest>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let base_url = base_url(&request.base_url)?;
+    let base_url = base_url(&request.base_url, &state.ai_hosts)?;
     let model = model(&request.model)?;
     let db = &state.db;
     let conn = db.write().await;

@@ -41,6 +41,46 @@ pub struct ApplicationSettings {
     pub storage_url: String,
     /// Each caller's allowance. Not read from the environment: [`Rate::BUILT`].
     pub rate: Rate,
+    /// The hosts an external AI model may live on: `KEASY_AI_HOSTS`.
+    pub ai_hosts: AiHosts,
+}
+
+/// The hosts the server may send an AI call to, as the deployment names them:
+/// `KEASY_AI_HOSTS`, comma-separated, each `host` (any port) or `host:port`.
+/// Unset or empty, no external model can be set: the browser's model answers.
+///
+/// An admin names the model's URL, and the server calls it — and, through the
+/// connection test, reads its answer back. Without this list an organization's
+/// admin could point the server at an address only the server reaches. The
+/// operator names the providers instead, the way it names the storage service.
+///
+/// *What would reverse it:* the model's address set by the deployment itself
+/// (the vault design after 0.1.0), where no admin names a URL at all.
+#[derive(Clone, Debug, Default)]
+pub struct AiHosts(Vec<String>);
+
+impl AiHosts {
+    pub fn parse(raw: &str) -> Self {
+        Self(
+            raw.split(',')
+                .map(|h| h.trim().to_ascii_lowercase())
+                .filter(|h| !h.is_empty())
+                .collect(),
+        )
+    }
+
+    /// Whether `url`'s host, with its port when the entry names one, is listed.
+    pub fn allows(&self, url: &url::Url) -> bool {
+        let Some(host) = url.host_str().map(str::to_ascii_lowercase) else {
+            return false;
+        };
+        let with_port = url
+            .port_or_known_default()
+            .map(|port| format!("{host}:{port}"));
+        self.0
+            .iter()
+            .any(|h| *h == host || Some(h) == with_port.as_ref())
+    }
 }
 
 /// A caller's allowance: one request back every `period_ms`, up to `burst` held.
@@ -238,6 +278,7 @@ pub fn get_configuration() -> Result<Settings, String> {
             storage_url: nonblank("KEASY_STORAGE_URL")
                 .unwrap_or_else(|| "http://storage:8090".to_string()),
             rate: Rate::BUILT,
+            ai_hosts: AiHosts::parse(&std::env::var("KEASY_AI_HOSTS").unwrap_or_default()),
         },
         database: DatabaseSettings::from_env()?,
         oidc: OidcSettings {
@@ -288,7 +329,7 @@ fn from_file_or_env(name: &str) -> Result<Option<String>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::BrandingSettings;
+    use super::{AiHosts, BrandingSettings};
 
     const GENERATED: &str = r#"
 branding:
@@ -366,5 +407,16 @@ branding:
             BrandingSettings::from_yaml("theme_css: x\n").is_err(),
             "the branding: key is required"
         );
+    }
+
+    #[test]
+    fn an_ai_host_is_allowed_by_its_name_or_its_name_and_port() {
+        let hosts = AiHosts::parse(" API.openai.com , ollama:11434,,");
+        let url = |s: &str| url::Url::parse(s).unwrap();
+        assert!(hosts.allows(&url("https://api.openai.com/v1")));
+        assert!(hosts.allows(&url("http://ollama:11434/v1")));
+        assert!(!hosts.allows(&url("http://ollama:8080/v1")));
+        assert!(!hosts.allows(&url("http://169.254.169.254/latest")));
+        assert!(!AiHosts::default().allows(&url("https://api.openai.com/v1")));
     }
 }

@@ -126,6 +126,13 @@ pub async fn chat_completions(
             "No external model is set: Ask runs in the browser",
         )
     })?;
+    // Stored before the deployment's list changed: called only while it is still allowed.
+    if url::Url::parse(&stored.base_url).map_or(true, |u| !state.ai_hosts.allows(&u)) {
+        return Err(Refusal::new(
+            ServerCode::AiNotConfigured,
+            "The stored model's host is not one this deployment allows (KEASY_AI_HOSTS)",
+        ));
+    }
     let upstream = Upstream::from(stored);
     let body = request.body(&upstream.model)?;
     info!(user = %caller.user_id, model = %upstream.model, "AI call relayed");
@@ -156,7 +163,7 @@ pub async fn test_ai_model(
     State(state): State<AppState>,
     Json(request): Json<SetAiModelRequest>,
 ) -> Result<Json<AiModelTested>, Refusal> {
-    let base_url = base_url(&request.base_url)?;
+    let base_url = base_url(&request.base_url, &state.ai_hosts)?;
     let model = model(&request.model)?;
     let key = match request.api_key {
         None => {

@@ -9,7 +9,7 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::json;
 
 use keasy_server::configuration::{
-    ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
+    AiHosts, ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
 use keasy_server::database::Database;
 use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
@@ -89,6 +89,7 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
             branding,
             storage_url: storage,
             rate,
+            ai_hosts: AiHosts::parse("127.0.0.1, api.openai.com, a.example, ollama"),
         },
         database,
         oidc: OidcSettings {

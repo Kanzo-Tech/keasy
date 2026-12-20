@@ -34,7 +34,8 @@ test("the tile editor is the Dashboard view's: Graph view hides it, and its draf
   await discover.dashboard();
   const format = page.getByRole("complementary", { name: "Format" });
   await page.getByRole("button", { name: "Add tile" }).click();
-  const title = format.getByRole("textbox", { name: "Title" });
+  // Each axis has a Title of its own (kanzo-ui 0.55); the tile's is the last field of the editor.
+  const title = format.getByRole("textbox", { name: "Title" }).last();
   await title.fill("Kept across views");
 
   await discover.view("Graph");

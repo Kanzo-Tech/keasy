@@ -36,6 +36,7 @@ const ROUTES: Record<string, RouteDef> = {
   "/graphs":                        { name: WORDS.graphs, icon: Workflow, sidebar: true },
   "/graphs/new":                    { name: `New ${lower(WORDS.graph)}` },
   "/graphs/new/assistant":          { name: `New ${lower(WORDS.graph)}` },
+  "/graphs/new/import":             { name: `Import RDF` },
   "/connections":                 { name: "Connections", icon: Database, sidebar: true },
   "/connections/new":             { name: "New connection" },
   // Settings (not in main sidebar — reached via the user menu)

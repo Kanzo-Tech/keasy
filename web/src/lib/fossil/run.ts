@@ -72,28 +72,33 @@ export async function runInto(program: string, { host, engine, into, signal }: R
   } finally {
     opened.close();
   }
-  const files = new Map<string, Uint8Array>();
   try {
-    let put: Put;
-    if (into === "memory") {
-      put = async (path, bytes) => void files.set(path, bytes);
-    } else {
-      const job = await writer(host, into, { signal });
-      if (job.prefixes.length !== 1) {
-        throw new ClientError("storage/ambiguous-prefix", "This graph's storage is ambiguous.", `job ${into.job} was vended ${job.prefixes.length} prefixes, not one`);
-      }
-      const prefix = job.prefixes[0]!;
-      put = (path, bytes, options) => job.put(`${prefix}${path}`, bytes, options);
-    }
+    const { put, files } = await putInto(host, into, signal);
     await write(engine, put, { shapes: shapesOf(plan), tables: plan }, { name: GRAPH_NAME, ...(signal ? { signal } : {}) });
+    return files;
   } finally {
     await closeAll(mounts);
   }
-  return files;
+}
+
+/**
+ * Where a run puts its graph's files: under the job, through `@fossil-lang/storage`'s `writer` (the
+ * host never signs a URL), or into `files`, a map in memory a preview attaches from. A program's run
+ * and an import's are written alike.
+ */
+export async function putInto(host: Host, into: Into, signal?: AbortSignal): Promise<{ put: Put; files: Map<string, Uint8Array> }> {
+  const files = new Map<string, Uint8Array>();
+  if (into === "memory") return { put: async (path, bytes) => void files.set(path, bytes), files };
+  const job = await writer(host, into, { signal });
+  if (job.prefixes.length !== 1) {
+    throw new ClientError("storage/ambiguous-prefix", "This graph's storage is ambiguous.", `job ${into.job} was vended ${job.prefixes.length} prefixes, not one`);
+  }
+  const prefix = job.prefixes[0]!;
+  return { put: (path, bytes, options) => job.put(`${prefix}${path}`, bytes, options), files };
 }
 
 /** Give every mount back. The run's own outcome is what is reported: a mount that also failed to close adds nothing the person can act on. */
-async function closeAll(mounts: readonly Mount[]): Promise<void> {
+export async function closeAll(mounts: readonly Mount[]): Promise<void> {
   // eslint-disable-next-line no-restricted-syntax -- see above
   await Promise.all(mounts.map((m) => m.close().catch(() => undefined)));
 }

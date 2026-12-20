@@ -96,13 +96,62 @@ pub struct Graph {
     /// it: worked out for each response; unset for a draft with no folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
-    /// The program every run of the graph runs.
+    /// The program every run of the graph runs; unset for an import.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<String>,
+    /// The RDF files every run of the graph imports, and the person's say over
+    /// how; unset for a program. A graph has one or the other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<GraphImport>,
     /// The assistant's conversation the graph was built from, set when it is
     /// created and never after: what was decided, and how.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversation: Option<String>,
+}
+
+/// An import of RDF into the graph, as *Import RDF* sets it up: no program, the
+/// files read as they are (`web/src/lib/rdf/import.ts`). Opaque to the server
+/// past the shape checked here, as a program's text is.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, utoipa::ToSchema)]
+pub struct GraphImport {
+    /// The files, each as a program names one: `@connection/path`, in Turtle,
+    /// N-Triples, N-Quads or TriG.
+    pub files: Vec<String>,
+    /// A vertex type's name in the graph, by the name the import gives it.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub names: std::collections::BTreeMap<String, String>,
+}
+
+/// The extensions an import reads.
+const RDF_EXTENSIONS: [&str; 4] = [".ttl", ".nt", ".nq", ".trig"];
+
+impl GraphImport {
+    /// At least one file, each `@connection/path` with an extension the import reads.
+    pub fn check(&self) -> Result<(), String> {
+        if self.files.is_empty() {
+            return Err("an import reads at least one file".into());
+        }
+        for file in &self.files {
+            let lower = file.to_ascii_lowercase();
+            let named = file.strip_prefix('@').and_then(|r| r.split_once('/'));
+            if !matches!(named, Some((c, p)) if !c.is_empty() && !p.is_empty()) {
+                return Err(format!("{file:?} is not @connection/path"));
+            }
+            if !RDF_EXTENSIONS.iter().any(|e| lower.ends_with(e)) {
+                return Err(format!(
+                    "{file:?} is not Turtle, N-Triples, N-Quads or TriG"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What a graph's runs run: a program, or an import.
+#[derive(Debug, Clone)]
+pub enum Recipe {
+    Program(String),
+    Import(GraphImport),
 }
 
 impl Graph {
@@ -111,7 +160,7 @@ impl Graph {
         name: Option<String>,
         sink_connection: String,
         folder: Option<GraphFolder>,
-        script: String,
+        recipe: Recipe,
         created_by: Actor,
     ) -> Self {
         let id = uuid::Uuid::new_v4().to_string();
@@ -129,7 +178,14 @@ impl Graph {
             sink_connection,
             folder: folder.map(GraphFolder::into_inner),
             output: None,
-            script: Some(script),
+            script: match &recipe {
+                Recipe::Program(script) => Some(script.clone()),
+                Recipe::Import(_) => None,
+            },
+            import: match recipe {
+                Recipe::Program(_) => None,
+                Recipe::Import(import) => Some(import),
+            },
             conversation: None,
             can: Can::default(),
             can_stop: false,
@@ -373,7 +429,7 @@ mod tests {
             None,
             "sink".into(),
             folder.map(|f| GraphFolder::parse(f).unwrap()),
-            "x".into(),
+            crate::domain::Recipe::Program("x".into()),
             actor("u-owner"),
         )
     }

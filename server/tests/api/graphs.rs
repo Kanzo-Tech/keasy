@@ -912,3 +912,117 @@ async fn a_graph_says_where_its_output_lands() {
         .await;
     assert_eq!(listed[0]["output"], graph["output"]);
 }
+
+/// A graph runs a program or imports RDF, one of the two: an import names its
+/// files as a program would, in a syntax the import reads, and is read back
+/// with its names, through a run and in the list.
+#[tokio::test]
+async fn a_graph_imports_rdf_in_place_of_a_program() {
+    let app = spawn_app().await;
+    let member = app.token(EDITOR);
+    app.connection("sink", Direction::Sink, "u-1").await;
+    let import =
+        json!({ "files": ["@cpi/data/graph.ttl", "@cpi/more.nt"], "names": { "Phase": "Stage" } });
+
+    for (body, field) in [
+        (json!({ "sink_connection": "sink" }), "script"),
+        (
+            json!({ "script": "x", "import": import, "sink_connection": "sink" }),
+            "script",
+        ),
+        (
+            json!({ "import": { "files": [] }, "sink_connection": "sink" }),
+            "import",
+        ),
+        (
+            json!({ "import": { "files": ["cpi/graph.ttl"] }, "sink_connection": "sink" }),
+            "import",
+        ),
+        (
+            json!({ "import": { "files": ["@cpi/graph.csv"] }, "sink_connection": "sink" }),
+            "import",
+        ),
+    ] {
+        let (status, refused) = app
+            .send(Method::POST, "/v1/graphs", &member, body.clone())
+            .await;
+        assert_eq!(
+            (status, refused["data"]["field"].as_str()),
+            (StatusCode::BAD_REQUEST, Some(field)),
+            "{body}: {refused}"
+        );
+    }
+
+    let (status, draft) = app
+        .send(
+            Method::POST,
+            "/v1/graphs",
+            &member,
+            json!({ "import": import, "sink_connection": "sink", "folder": "cpi" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    assert_eq!(draft["import"], import);
+    assert!(draft.get("script").is_none(), "{draft}");
+    let id = draft["id"].as_str().unwrap().to_string();
+
+    let (status, refused) = app
+        .send(
+            Method::PATCH,
+            &format!("/v1/graphs/{id}"),
+            &member,
+            json!({ "script": "x" }),
+        )
+        .await;
+    assert_eq!(
+        (status, refused["data"]["field"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("script"))
+    );
+
+    let renamed = json!({ "files": ["@cpi/data/graph.ttl"] });
+    let (status, edited) = app
+        .send(
+            Method::PATCH,
+            &format!("/v1/graphs/{id}"),
+            &member,
+            json!({ "import": renamed }),
+        )
+        .await;
+    assert_eq!(
+        (status, &edited["import"]),
+        (StatusCode::OK, &renamed),
+        "{edited}"
+    );
+
+    let (status, submitted) = app
+        .send(
+            Method::POST,
+            &format!("/v1/graphs/{id}/submit"),
+            &member,
+            json!({}),
+        )
+        .await;
+    assert_eq!(
+        (status, submitted["status"].as_str()),
+        (StatusCode::OK, Some("idle")),
+        "{submitted}"
+    );
+    let (status, running) = app
+        .send(
+            Method::POST,
+            &format!("/v1/graphs/{id}/run"),
+            &member,
+            json!(null),
+        )
+        .await;
+    assert_eq!(
+        (status, &running["import"]),
+        (StatusCode::OK, &renamed),
+        "{running}"
+    );
+
+    let (_, listed) = app
+        .send(Method::GET, "/v1/graphs", &member, json!(null))
+        .await;
+    assert_eq!(listed[0]["import"], renamed);
+}

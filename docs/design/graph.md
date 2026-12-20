@@ -114,3 +114,22 @@ keasy shows yet (nothing here asks the model for free text).
 *What would reverse it:* a cut-off answer that a retry with less would have fixed without the person
 — then the Task retries with a smaller graph in its prompt, and this message is what is left when the
 retry fails too.
+
+## An import writes the same graph with no program
+
+*Import RDF* (`/graphs/new/import`) makes a graph from RDF files as they are — Turtle, N-Triples,
+N-Quads, TriG — without a program: the graph keeps `import` (its files, `@connection/path`, and the
+names the person gave its types) where a program's graph keeps `script`, one or the other
+(`GraphImport`; the server stores it in `graph_imports`, beside the row, so the table was added
+without remaking a database). A run imports again. `lib/rdf/import.ts` is the producer: the files
+parsed with N3.js and loaded into the page's DuckDB as one table of triples, the structure read back
+by SQL, and a query per type that pivots the triples into the typed columns graphar's `write` takes
+— the call `runInto` makes, with the ShEx those columns conform to in place of a program's shapes.
+What GraphAr cannot hold as RDF has it is decided there and shown before the import, and the module's
+comment lists it: one type per group of classes, with every class kept in `kind`; `Resource` and
+`External` for what has no class or is only linked to; a predicate that reaches two types from one
+written under a second IRI for the type it reaches less.
+
+*What would reverse it:* graphar-rdf placing a predicate whose value is one of several shapes
+(`@A OR @B`), which takes the second IRI away; a graph too large for one table of triples in the
+page, which moves the parse and load to a worker that streams batches in.

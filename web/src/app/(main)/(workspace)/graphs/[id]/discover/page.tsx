@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { createContext, use, useState } from "react";
 import {
   BarChart3Icon,
+  DatabaseIcon,
   InfoIcon,
   MessageCircleIcon,
   NetworkIcon,
@@ -83,6 +84,11 @@ const DashboardView = dynamic(() => import("./_parts/dashboard-view"), {
   loading: () => <Skeleton className="h-full w-full" />,
 });
 
+const QueryView = dynamic(() => import("./_parts/query-view"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-full w-full" />,
+});
+
 const PANELS = [
   { id: "info", label: "Info", icon: InfoIcon },
   { id: "ask", label: "Ask", icon: MessageCircleIcon },
@@ -98,6 +104,7 @@ const PANEL_BODY: Record<PanelId, React.ComponentType> = {
 const VIEWS = [
   { id: "graph", label: "Graph", icon: NetworkIcon },
   { id: "dashboard", label: "Dashboard", icon: BarChart3Icon },
+  { id: "query", label: "Query", icon: DatabaseIcon },
 ] as const satisfies readonly { id: ViewId; label: string; icon: React.ComponentType }[];
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {
@@ -195,6 +202,9 @@ function Workspace() {
     return [{ as: type.charAt(0).toLowerCase() + type.slice(1), type }];
   });
   const [{ view, panel }, setDiscover] = useDiscoverState();
+  // Query se crea la primera vez que se abre y después solo se oculta, para no perder la consulta
+  const [queryOpened, setQueryOpened] = useState(view === "query");
+  if (view === "query" && !queryOpened) setQueryOpened(true);
   const panelOpen = panel !== "none";
   // The dock's width while it is open; closed, it collapses to nothing and the main region stays
   // mounted where it is, so the dashboard keeps what the reader filtered.
@@ -239,7 +249,7 @@ function Workspace() {
           onValueChange={(d) => {
             const next = d.value[0] as ViewId | undefined;
             if (!next) return;
-            setDiscover(next === "dashboard" ? { view: next, panel: "none" } : { view: next });
+            setDiscover(next === "graph" ? { view: next } : { view: next, panel: "none" });
           }}
           size="sm"
           spacing={2}
@@ -257,16 +267,20 @@ function Workspace() {
       {/* The dashboard's filters stay in the bar to change in either view: the dashboard filters the
           graph while it is hidden. Its readout is the page's one count, of what the view shows: the
           vertices in the Graph view, the dashboard's relation in the Dashboard view. */}
-      <FilterBar
-        className="shrink-0 border-b px-3 py-0.5"
-        relation={view === "graph" ? verticesOf(graph) : relation}
-        rowNoun={view === "graph" ? "nodes" : "rows"}
-      >
-        {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
-        <Boundary fallback={<Skeleton className="h-5 w-24" />}>
-          <RulesBadge />
-        </Boundary>
-      </FilterBar>
+      {/* Hidden, not unmounted, in Query view: Query neither reads nor writes the page's filters, and
+          the bar and the rules' badge come back as they were in Graph and Dashboard. */}
+      <div className="shrink-0" hidden={view === "query"}>
+        <FilterBar
+          className="shrink-0 border-b px-3 py-0.5"
+          relation={view === "graph" ? verticesOf(graph) : relation}
+          rowNoun={view === "graph" ? "nodes" : "rows"}
+        >
+          {/* The rules' tally, after the filters: read in either view, its findings in its popover. */}
+          <Boundary fallback={<Skeleton className="h-5 w-24" />}>
+            <RulesBadge />
+          </Boundary>
+        </FilterBar>
+      </div>
 
       <ShellBody className="min-w-0">
         <Resizable
@@ -284,6 +298,11 @@ function Workspace() {
             <ShellMain className="flex size-full min-h-0 flex-col bg-background">
               <div className="relative min-h-0 flex-1">
                 {view === "graph" && <GraphRegion />}
+                {queryOpened && (
+                  <div className="size-full min-h-0" hidden={view !== "query"}>
+                    <QueryView active={view === "query"} />
+                  </div>
+                )}
                 {/* Hidden, not unmounted, in Graph view: its filters keep filtering the page and stay
                     in the bar as they are drawn in Dashboard, and its charts ask nothing until it is
                     shown again. */}

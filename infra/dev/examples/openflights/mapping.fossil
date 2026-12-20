@@ -8,11 +8,12 @@
 
 type { Airport } := io.shex("@OpenFlights/shapes/shapes.shex")
 
+Airport(id: Int) := "https://openflights.example/airport/{id}"
+
 AirportRow := io.csv("@OpenFlights/data/airports.csv")
 RouteRow   := io.csv("@OpenFlights/data/routes.csv")
 
-Airports : Airport from AirportRow
-    @subject = "https://openflights.example/airport/{AirportRow.id}"
+Airports : Airport(AirportRow.id) from AirportRow
     type     = "https://schema.org/Airport"
     name     = AirportRow.name
     iataCode = AirportRow.iata
@@ -27,8 +28,7 @@ Airports : Airport from AirportRow
 // A route is one more mapping of the airport it leaves from, joined to
 // routes.csv, so it writes what the type requires again; an airport with no
 // route out is in the graph because `Airports` is.
-Routes : Airport from AirportRow.join(RouteRow, on = AirportRow.id == RouteRow.src)
-    @subject = "https://openflights.example/airport/{AirportRow.id}"
+Routes : Airport(AirportRow.id) from AirportRow.join(RouteRow, on = AirportRow.id == RouteRow.src)
     type     = "https://schema.org/Airport"
     name     = AirportRow.name
     iataCode = AirportRow.iata

@@ -15,6 +15,16 @@
 
 type { Place, Organisation, TagClass, Tag, Person, Forum, Post, Comment, Knowing } := io.shex("@LDBC SNB/shapes/shapes.shex")
 
+Place(id: Int)                   := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{id}"
+Organisation(id: Int)            := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/organisation/{id}"
+TagClass(id: Int)                := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tagclass/{id}"
+Tag(id: Int)                     := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tag/{id}"
+Person(id: Int)                  := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/person/{id}"
+Forum(id: Int)                   := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/forum/{id}"
+Post(id: Int)                    := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/post/{id}"
+Comment(id: Int)                 := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/comment/{id}"
+Knowing(knower: Int, known: Int) := "https://ldbc-snb.example/knowing/{knower}/{known}"
+
 PlaceRow        := io.csv("@LDBC SNB/data/static/place_0_0.csv", delimiter = "|")
 OrganisationRow := io.csv("@LDBC SNB/data/static/organisation_0_0.csv", delimiter = "|")
 TagClassRow     := io.csv("@LDBC SNB/data/static/tagclass_0_0.csv", delimiter = "|")
@@ -28,45 +38,38 @@ KnowsRow        := io.csv("@LDBC SNB/data/dynamic/person_knows_person_0_0.csv", 
 // The roots of the two hierarchies (continents, `Thing`) have no parent, and a
 // mapping writes an edge for every row it reads: the roots are their own
 // population, as the comments below are.
-Continents : Place from PlaceRow.where(PlaceRow.isPartOf == none)
-    @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{PlaceRow.id}"
+Continents : Place(PlaceRow.id) from PlaceRow.where(PlaceRow.isPartOf == none)
     name     = PlaceRow.name
     url      = PlaceRow.url
     type     = PlaceRow.type
 
-Places : Place from PlaceRow.where(PlaceRow.isPartOf != none)
-    @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{PlaceRow.id}"
+Places : Place(PlaceRow.id) from PlaceRow.where(PlaceRow.isPartOf != none)
     name     = PlaceRow.name
     url      = PlaceRow.url
     type     = PlaceRow.type
     isPartOf = Place(PlaceRow.isPartOf)
 
-Organisations : Organisation from OrganisationRow
-    @subject    = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/organisation/{OrganisationRow.id}"
+Organisations : Organisation(OrganisationRow.id) from OrganisationRow
     name        = OrganisationRow.name
     url         = OrganisationRow.url
     type        = OrganisationRow.type
     isLocatedIn = Place(OrganisationRow.place)
 
-RootTagClass : TagClass from TagClassRow.where(TagClassRow.isSubclassOf == none)
-    @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tagclass/{TagClassRow.id}"
+RootTagClass : TagClass(TagClassRow.id) from TagClassRow.where(TagClassRow.isSubclassOf == none)
     name     = TagClassRow.name
     url      = TagClassRow.url
 
-TagClasses : TagClass from TagClassRow.where(TagClassRow.isSubclassOf != none)
-    @subject     = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tagclass/{TagClassRow.id}"
+TagClasses : TagClass(TagClassRow.id) from TagClassRow.where(TagClassRow.isSubclassOf != none)
     name         = TagClassRow.name
     url          = TagClassRow.url
     isSubclassOf = TagClass(TagClassRow.isSubclassOf)
 
-Tags : Tag from TagRow
-    @subject = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/tag/{TagRow.id}"
+Tags : Tag(TagRow.id) from TagRow
     name     = TagRow.name
     url      = TagRow.url
     hasType  = TagClass(TagRow.hasType)
 
-People : Person from PersonRow
-    @subject     = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/person/{PersonRow.id}"
+People : Person(PersonRow.id) from PersonRow
     firstName    = PersonRow.firstName
     lastName     = PersonRow.lastName
     gender       = PersonRow.gender
@@ -78,14 +81,12 @@ People : Person from PersonRow
     email        = PersonRow.email
     isLocatedIn  = Place(PersonRow.place)
 
-Forums : Forum from ForumRow
-    @subject     = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/forum/{ForumRow.id}"
+Forums : Forum(ForumRow.id) from ForumRow
     title        = ForumRow.title
     creationDate = ForumRow.creationDate
     hasModerator = Person(ForumRow.moderator)
 
-Posts : Post from PostRow
-    @subject     = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/post/{PostRow.id}"
+Posts : Post(PostRow.id) from PostRow
     creationDate = PostRow.creationDate
     locationIP   = PostRow.locationIP
     browserUsed  = PostRow.browserUsed
@@ -96,8 +97,7 @@ Posts : Post from PostRow
     hasCreator   = Person(PostRow.creator)
     isLocatedIn  = Place(PostRow.place)
 
-Comments : Comment from CommentRow
-    @subject       = "http://www.ldbc.eu/ldbc_socialnet/1.0/data/comment/{CommentRow.id}"
+Comments : Comment(CommentRow.id) from CommentRow
     creationDate   = CommentRow.creationDate
     locationIP     = CommentRow.locationIP
     browserUsed    = CommentRow.browserUsed
@@ -108,8 +108,7 @@ Comments : Comment from CommentRow
     replyOfPost    = Post(CommentRow.replyOfPost)
     replyOfComment = Comment(CommentRow.replyOfComment)
 
-Knowings : Knowing from KnowsRow
-    @subject     = "https://ldbc-snb.example/knowing/{KnowsRow."Person.id"}-{KnowsRow."Person.id_1"}"
+Knowings : Knowing(KnowsRow."Person.id", KnowsRow."Person.id_1") from KnowsRow
     creationDate = KnowsRow.creationDate
     knower       = Person(KnowsRow."Person.id")
     known        = Person(KnowsRow."Person.id_1")

@@ -9,11 +9,11 @@ import {
   RadioGroupIndicator,
   RadioGroupText,
 } from "@kanzo-tech/ui";
-import { ArrowLeft, Code, Wand2 } from "lucide-react";
+import { ArrowLeft, Code, Import, Wand2 } from "lucide-react";
 import { lower, WORDS } from "@/lib/vocabulary";
 import type { CreationMode } from "./graph-editor-store";
 
-/** How the program gets written, asked once before the studio opens. */
+/** How the graph is made, asked once before the studio opens. */
 export function ModePicker({ onSelect, onBack }: { onSelect: (mode: CreationMode) => void; onBack: () => void }) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-6 p-6">
@@ -23,12 +23,12 @@ export function ModePicker({ onSelect, onBack }: { onSelect: (mode: CreationMode
       </Button>
       <div className="flex flex-col items-center gap-1.5 text-center">
         <h1 className="font-heading font-semibold text-xl">New {lower(WORDS.graph)}</h1>
-        <p className="text-muted-foreground text-sm">How do you want to write its {lower(WORDS.recipe)}?</p>
+        <p className="text-muted-foreground text-sm">Write its {lower(WORDS.recipe)}, or import RDF you already have.</p>
       </div>
 
       <RadioGroup
-        className="w-full max-w-[30rem]"
-        columns={2}
+        className="w-full max-w-[45rem]"
+        columns={3}
         onValueChange={(d) => d.value && onSelect(d.value as CreationMode)}
       >
         <RadioGroupCard className="items-start" value="studio">
@@ -59,6 +59,17 @@ export function ModePicker({ onSelect, onBack }: { onSelect: (mode: CreationMode
             </Badge>
           </Float>
         </div>
+
+        <RadioGroupCard className="items-start" value="import">
+          <Import className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <RadioGroupText>Import RDF</RadioGroupText>
+            <span className="text-muted-foreground text-xs leading-snug">
+              Bring a graph you already have, in Turtle or N-Triples, as it is.
+            </span>
+          </div>
+          <RadioGroupIndicator className="order-last mt-0.5 ms-auto" />
+        </RadioGroupCard>
       </RadioGroup>
     </div>
   );

@@ -115,7 +115,13 @@ mod tests {
 
         let graph = Graph {
             conversation: Some(id.into()),
-            ..Graph::new(None, "sink".into(), None, "x".into(), ana())
+            ..Graph::new(
+                None,
+                "sink".into(),
+                None,
+                crate::domain::Recipe::Program("x".into()),
+                ana(),
+            )
         };
         crate::graphs::persistence::insert(&conn, &graph).unwrap();
         assert!(get(&conn, id).unwrap().unwrap().built);

@@ -76,6 +76,8 @@ services:
       KEASY_WORKSPACE_NAME: Acme Corporation
       # A source per example (its data and its shapes) and the sink, in the API's own request format.
       KEASY_BOOTSTRAP_FILE: /etc/keasy/bootstrap.json
+      # The providers a developer tries: the public APIs, and a model served on the host.
+      KEASY_AI_HOSTS: ${KEASY_AI_HOSTS:-api.openai.com,api.mistral.ai,openrouter.ai,host.docker.internal,model-runner.docker.internal,ollama}
     # The key that seals the AI model's key (src/sealing.rs).
     secrets:
       - source: acme-secret-key

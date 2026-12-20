@@ -38,6 +38,12 @@ their hashes, as `web/public/models/app-config.json` lists them. Nothing to down
 for it here, but the browser needs egress to those hosts. In a browser without WebGPU, Ask and
 the assistant say so (`llm/unavailable`); everything else works.
 
+An admin can instead point the workspace at an external OpenAI-compatible model (Settings → AI
+model); then the question and the graph's context leave the browser for that provider, through the
+server, which holds the key. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated,
+`host` or `host:port`); in development that is the public APIs and a model on your machine
+(`host.docker.internal`, `ollama`), and a deployment that sets none allows no external model.
+
 ## Dev accounts
 
 The platform's seed users (kanzo-ui `services/auth/seed`), all with password `kanzo-dev-password`.

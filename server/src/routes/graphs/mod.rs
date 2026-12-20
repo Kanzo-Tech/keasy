@@ -13,14 +13,19 @@ use utoipa_axum::routes;
 
 use crate::authentication::permission::Action;
 use crate::authentication::role::{Editor, Reader};
-use crate::domain::{Graph, GraphFolder, GraphStatus, ResourceName};
+use crate::domain::{Graph, GraphFolder, GraphImport, GraphStatus, Recipe, ResourceName};
 use crate::error::{Problem, Refusal, ServerCode};
 use crate::graphs::{any, persistence, present, transition};
 use crate::startup::AppState;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateGraphRequest {
-    pub script: String,
+    /// The program it runs. A graph has this or `import`, never both.
+    #[serde(default)]
+    pub script: Option<String>,
+    /// The RDF it imports, in place of a program.
+    #[serde(default)]
+    pub import: Option<GraphImport>,
     #[schema(value_type = Option<ResourceName>)]
     pub name: Option<String>,
     /// Where the output lands: the sink connection's name.
@@ -38,7 +43,10 @@ pub struct CreateGraphRequest {
 /// Edits to a draft: as it is written (PATCH), and as it is submitted.
 #[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 pub struct DraftEdits {
+    /// A program's draft: its text. An import's draft takes none.
     pub script: Option<String>,
+    /// An import's draft: what it imports. A program's draft takes none.
+    pub import: Option<GraphImport>,
     #[schema(value_type = Option<ResourceName>)]
     pub name: Option<String>,
     /// The draft's folder under the sink, spelled as on create. Submitting
@@ -53,7 +61,25 @@ impl DraftEdits {
         let name = name(self.name)?;
         let folder = folder(self.folder.as_deref())?;
         if let Some(script) = self.script {
+            if graph.import.is_some() {
+                return Err(Refusal::invalid_field(
+                    "script",
+                    "this graph imports RDF: it has no program",
+                ));
+            }
             graph.script = Some(script);
+        }
+        if let Some(import) = self.import {
+            if graph.script.is_some() {
+                return Err(Refusal::invalid_field(
+                    "import",
+                    "this graph runs a program: it imports nothing",
+                ));
+            }
+            import
+                .check()
+                .map_err(|e| Refusal::invalid_field("import", e))?;
+            graph.import = Some(import);
         }
         if let Some(name) = name {
             graph.name = Some(name);
@@ -149,6 +175,22 @@ pub async fn create_graph(
         ));
     }
 
+    let recipe = match (payload.script, payload.import) {
+        (Some(script), None) => Recipe::Program(script),
+        (None, Some(import)) => {
+            import
+                .check()
+                .map_err(|e| Refusal::invalid_field("import", e))?;
+            Recipe::Import(import)
+        }
+        _ => {
+            return Err(Refusal::invalid_field(
+                "script",
+                "a graph runs a program (script) or imports RDF (import): one of the two",
+            ));
+        }
+    };
+
     if let Some(id) = &payload.conversation {
         let conversation = crate::conversations::get(&*state.db.read().await, id)?
             .ok_or_else(|| Refusal::invalid_field("conversation", "No such conversation"))?;
@@ -161,7 +203,7 @@ pub async fn create_graph(
             name(payload.name)?,
             payload.sink_connection,
             folder(payload.folder.as_deref())?,
-            payload.script,
+            recipe,
             caller.actor(),
         )
     };

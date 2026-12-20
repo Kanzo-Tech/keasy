@@ -2208,7 +2208,6 @@
       "CreateGraphRequest": {
         "type": "object",
         "required": [
-          "script",
           "sink_connection"
         ],
         "properties": {
@@ -2230,6 +2229,17 @@
               }
             ]
           },
+          "import": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GraphImport",
+                "description": "The RDF it imports, in place of a program."
+              }
+            ]
+          },
           "name": {
             "oneOf": [
               {
@@ -2241,7 +2251,11 @@
             ]
           },
           "script": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The program it runs. A graph has this or `import`, never both."
           },
           "sink_connection": {
             "type": "string",
@@ -2296,6 +2310,17 @@
               }
             ]
           },
+          "import": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GraphImport",
+                "description": "An import's draft: what it imports. A program's draft takes none."
+              }
+            ]
+          },
           "name": {
             "oneOf": [
               {
@@ -2310,7 +2335,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A program's draft: its text. An import's draft takes none."
           }
         }
       },
@@ -2415,6 +2441,17 @@
               "id": {
                 "type": "string"
               },
+              "import": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GraphImport",
+                    "description": "The RDF files every run of the graph imports, and the person's say over\nhow; unset for a program. A graph has one or the other."
+                  }
+                ]
+              },
               "name": {
                 "oneOf": [
                   {
@@ -2455,7 +2492,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The program every run of the graph runs."
+                "description": "The program every run of the graph runs; unset for an import."
               },
               "sink_connection": {
                 "type": "string",
@@ -2481,6 +2518,32 @@
         "maxLength": 63,
         "minLength": 1,
         "pattern": "^[a-z0-9][a-z0-9-]*$"
+      },
+      "GraphImport": {
+        "type": "object",
+        "description": "An import of RDF into the graph, as *Import RDF* sets it up: no program, the\nfiles read as they are (`web/src/lib/rdf/import.ts`). Opaque to the server\npast the shape checked here, as a program's text is.",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The files, each as a program names one: `@connection/path`, in Turtle,\nN-Triples, N-Quads or TriG."
+          },
+          "names": {
+            "type": "object",
+            "description": "A vertex type's name in the graph, by the name the import gives it.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
       },
       "GraphStatus": {
         "type": "string",

@@ -328,6 +328,14 @@ CREATE TABLE rules (
     updated_at      TEXT
 );
 
+-- What an imported graph imports (`GraphImport`, JSON): its RDF files and the
+-- names given its types. A graph has this or a script. Beside the graph and
+-- not a column of it, so the table is added to a database without remaking it.
+CREATE TABLE graph_imports (
+    graph_id        TEXT PRIMARY KEY REFERENCES graphs (id) ON DELETE CASCADE,
+    spec            TEXT NOT NULL CHECK (json_valid(spec))
+);
+
 -- The external model the workspace's Ask and assistant call, set by an admin:
 -- one row or none. The key is sealed (AES-256-GCM, AAD = 'ai-model'); NULL for
 -- an endpoint that takes none, such as a local Ollama.

@@ -305,7 +305,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
     return (
       <ModePicker
         onBack={() => router.push("/graphs")}
-        onSelect={(mode) => (mode === "assistant" ? router.push("/graphs/new/assistant") : store.setCreationMode(mode))}
+        onSelect={(mode) => (mode === "studio" ? store.setCreationMode(mode) : router.push(`/graphs/new/${mode}`))}
       />
     );
   }
@@ -421,7 +421,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
                 content: (
                   <StudioSources
                     connections={sources}
-                    onInsert={(text) => editor?.insert(text)}
+                    action={{ kind: "insert", onInsert: (text) => editor?.insert(text) }}
                     problem={inputsProblem}
                     formats={formats}
                   />

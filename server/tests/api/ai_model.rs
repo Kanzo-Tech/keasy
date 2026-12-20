@@ -132,3 +132,31 @@ async fn only_an_http_root_and_a_named_model_are_taken() {
         .await;
     assert_eq!(none, json!({ "external": null }));
 }
+
+/// The deployment names the hosts a model may live on (`KEASY_AI_HOSTS`): an
+/// admin cannot point the server, or its connection test, anywhere else.
+#[tokio::test]
+async fn a_host_the_deployment_does_not_list_is_refused() {
+    let app = spawn_app().await;
+    let admin = app.token(ADMIN);
+    for path in ["/v1/ai/model", "/v1/ai/model/test"] {
+        let method = if path.ends_with("test") {
+            Method::POST
+        } else {
+            Method::PUT
+        };
+        let (status, body) = app
+            .send(
+                method,
+                path,
+                &admin,
+                json!({ "base_url": "http://169.254.169.254/latest", "model": "m" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {body}");
+        assert!(
+            body.to_string().contains("KEASY_AI_HOSTS"),
+            "{path}: {body}"
+        );
+    }
+}

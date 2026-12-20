@@ -6,8 +6,11 @@
 
 import { create } from "zustand";
 
-/** How the program gets written: in the studio, or by the assistant's guided chat, which is a page of its own. */
-export type CreationMode = "studio" | "assistant";
+/**
+ * How the graph is made: its program written in the studio, or by the assistant's guided chat, or no
+ * program at all — RDF imported as it is. The assistant and the import are pages of their own.
+ */
+export type CreationMode = "studio" | "assistant" | "import";
 
 interface GraphEditorState {
   /** `null` until the editor has chosen how to write the program. */

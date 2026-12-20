@@ -12,6 +12,25 @@ const COLUMNS: &str = "id, name, status, created_at, started_at, completed_at, h
                        runner, runner_name, cancel_requested, problem, owner, owner_name, \
                        created_by, created_by_name, sink_connection, folder, script, conversation";
 
+/// What a read selects: the row, and the graph's import beside it (`graph_imports`).
+const SELECTED: &str = "id, name, status, created_at, started_at, completed_at, heartbeat_at, \
+                        runner, runner_name, cancel_requested, problem, owner, owner_name, \
+                        created_by, created_by_name, sink_connection, folder, script, conversation, \
+                        (SELECT spec FROM graph_imports WHERE graph_id = graphs.id) AS import";
+
+/// Store `graph`'s import beside its row, or none.
+fn put_import(conn: &Connection, graph: &Graph) -> DbResult<()> {
+    match &graph.import {
+        Some(import) => conn.execute(
+            "INSERT INTO graph_imports (graph_id, spec) VALUES (?1, ?2)
+             ON CONFLICT (graph_id) DO UPDATE SET spec = excluded.spec",
+            params![graph.id, serde_json::to_string(import)?],
+        )?,
+        None => conn.execute("DELETE FROM graph_imports WHERE graph_id = ?1", [&graph.id])?,
+    };
+    Ok(())
+}
+
 /// What the schema refused about `graph`, said in its terms.
 fn refused(graph: &Graph, e: rusqlite::Error) -> DbError {
     use rusqlite::ffi;
@@ -61,13 +80,13 @@ pub fn insert(conn: &Connection, graph: &Graph) -> DbResult<()> {
         ],
     )
     .map_err(|e| refused(graph, e))?;
-    Ok(())
+    put_import(conn, graph)
 }
 
 pub fn get(conn: &Connection, id: &str) -> DbResult<Option<Graph>> {
     Ok(conn
         .query_row(
-            &format!("SELECT {COLUMNS} FROM graphs WHERE id = ?1"),
+            &format!("SELECT {SELECTED} FROM graphs WHERE id = ?1"),
             [id],
             row_to_graph,
         )
@@ -109,6 +128,9 @@ pub fn write(conn: &Connection, graph: &Graph, was: &Graph) -> DbResult<bool> {
             ],
         )
         .map_err(|e| refused(graph, e))?;
+    if written == 1 {
+        put_import(conn, graph)?;
+    }
     Ok(written == 1)
 }
 
@@ -175,7 +197,7 @@ pub fn renew(
 pub fn list(conn: &Connection) -> DbResult<Vec<Graph>> {
     let graphs = conn
         .prepare(&format!(
-            "SELECT {COLUMNS} FROM graphs ORDER BY created_at DESC"
+            "SELECT {SELECTED} FROM graphs ORDER BY created_at DESC"
         ))?
         .query_map([], row_to_graph)?
         .collect::<rusqlite::Result<_>>()?;
@@ -207,6 +229,7 @@ fn row_to_graph(row: &rusqlite::Row<'_>) -> rusqlite::Result<Graph> {
         folder: row.get("folder")?,
         output: None,
         script: row.get("script")?,
+        import: json_column_opt(row, "import")?,
         conversation: row.get("conversation")?,
         can: Default::default(),
         can_stop: false,
@@ -234,7 +257,13 @@ mod tests {
     }
 
     fn graph(owner: &str) -> Graph {
-        Graph::new(None, "sink".into(), None, "x".into(), actor(owner))
+        Graph::new(
+            None,
+            "sink".into(),
+            None,
+            crate::domain::Recipe::Program("x".into()),
+            actor(owner),
+        )
     }
 
     fn filed(status: GraphStatus, folder: &str) -> Graph {
@@ -245,7 +274,7 @@ mod tests {
                 None,
                 "sink".into(),
                 Some(GraphFolder::parse(folder).unwrap()),
-                "x".into(),
+                crate::domain::Recipe::Program("x".into()),
                 actor("u-1"),
             )
         }

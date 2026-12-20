@@ -553,8 +553,10 @@ export interface components {
              */
             conversation?: string | null;
             folder?: null | components["schemas"]["GraphFolder"];
+            import?: null | components["schemas"]["GraphImport"];
             name?: null | components["schemas"]["ResourceName"];
-            script: string;
+            /** @description The program it runs. A graph has this or `import`, never both. */
+            script?: string | null;
             /** @description Where the output lands: the sink connection's name. */
             sink_connection: string;
         };
@@ -576,7 +578,9 @@ export interface components {
         /** @description Edits to a draft: as it is written (PATCH), and as it is submitted. */
         DraftEdits: {
             folder?: null | components["schemas"]["GraphFolder"];
+            import?: null | components["schemas"]["GraphImport"];
             name?: null | components["schemas"]["ResourceName"];
+            /** @description A program's draft: its text. An import's draft takes none. */
             script?: string | null;
         };
         /** @description One object under a connection's prefix. */
@@ -623,6 +627,7 @@ export interface components {
              */
             heartbeat_at?: string | null;
             id: string;
+            import?: null | components["schemas"]["GraphImport"];
             name?: null | components["schemas"]["ResourceName"];
             /**
              * @description Where the output lands, `{sink}/{folder}/`, as the sink's URL spells
@@ -641,7 +646,7 @@ export interface components {
              */
             problem?: unknown;
             runner?: null | components["schemas"]["Actor"];
-            /** @description The program every run of the graph runs. */
+            /** @description The program every run of the graph runs; unset for an import. */
             script?: string | null;
             /**
              * @description The sink connection the output lands in, under `{sink.url}/{folder}`,
@@ -654,6 +659,22 @@ export interface components {
         };
         /** @description The folder a graph's output lands in under the sink: lowercase letters, digits and `-`, starting with a letter or digit. */
         GraphFolder: string;
+        /**
+         * @description An import of RDF into the graph, as *Import RDF* sets it up: no program, the
+         *     files read as they are (`web/src/lib/rdf/import.ts`). Opaque to the server
+         *     past the shape checked here, as a program's text is.
+         */
+        GraphImport: {
+            /**
+             * @description The files, each as a program names one: `@connection/path`, in Turtle,
+             *     N-Triples, N-Quads or TriG.
+             */
+            files: string[];
+            /** @description A vertex type's name in the graph, by the name the import gives it. */
+            names?: {
+                [key: string]: string;
+            };
+        };
         /** @enum {string} */
         GraphStatus: "draft" | "idle" | "running" | "completed" | "failed" | "cancelled";
         /**

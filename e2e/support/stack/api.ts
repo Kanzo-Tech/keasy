@@ -68,10 +68,13 @@ export const SINK = "Workspace output";
 /** The suite's own connections, over its fixtures (e2e/fixtures/, mirrored by `s3-init`). */
 export const SOURCE = "E2E source";
 export const SHAPES = "E2E shapes";
+/** The shop as RDF, for Import RDF. */
+export const RDF = "E2E RDF";
 
 export const CONNECTIONS = [
   { name: SOURCE, target: { url: "s3://keasy-dev/e2e/data/", direction: "source" } },
   { name: SHAPES, target: { url: "s3://keasy-dev/e2e/vocab/", direction: "source" } },
+  { name: RDF, target: { url: "s3://keasy-dev/e2e/rdf/", direction: "source" } },
 ] as const;
 
 /** The program over the fixtures. */

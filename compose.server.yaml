@@ -16,6 +16,9 @@ services:
       KEASY_OIDC_CLIENT_ID: keasy
       KEASY_STORAGE_URL: http://storage:8090
       KEASY_SECRET_KEY_FILE: /run/secrets/secret-key
+      # The hosts an external AI model may live on, comma-separated (`host` or `host:port`).
+      # Empty: no external model can be set, and Ask runs in the browser.
+      KEASY_AI_HOSTS: ${KEASY_AI_HOSTS:-}
     networks: [default, storage]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/healthz/ready"]

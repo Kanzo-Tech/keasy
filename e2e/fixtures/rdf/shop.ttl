@@ -1,0 +1,48 @@
+# The suite's shop as RDF, for Import RDF (tests/import.spec.ts): the same people and orders as
+# data/, derived once from them. Each order points at its customer.
+@prefix shop: <https://e2e.keasy.example/shop#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix schema: <https://schema.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+shop:p-001 a foaf:Person ; foaf:name "Ada Lovelace" ; foaf:mbox <mailto:ada@example.org> ;
+  schema:addressLocality "London" ; schema:addressCountry "GB" ; schema:startDate "2024-01-14"^^xsd:date .
+shop:p-002 a foaf:Person ; foaf:name "Alan Turing" ; foaf:mbox <mailto:alan@example.org> ;
+  schema:addressLocality "Manchester" ; schema:addressCountry "GB" ; schema:startDate "2024-02-03"^^xsd:date .
+shop:p-003 a foaf:Person ; foaf:name "Grace Hopper" ; foaf:mbox <mailto:grace@example.org> ;
+  schema:addressLocality "New York" ; schema:addressCountry "US" ; schema:startDate "2024-02-27"^^xsd:date .
+shop:p-004 a foaf:Person ; foaf:name "Katherine Johnson" ; foaf:mbox <mailto:katherine@example.org> ;
+  schema:addressLocality "Hampton" ; schema:addressCountry "US" ; schema:startDate "2024-03-11"^^xsd:date .
+shop:p-005 a foaf:Person ; foaf:name "Margaret Hamilton" ; foaf:mbox <mailto:margaret@example.org> ;
+  schema:addressLocality "Boston" ; schema:addressCountry "US" ; schema:startDate "2024-04-02"^^xsd:date .
+shop:p-006 a foaf:Person ; foaf:name "Barbara Liskov" ; foaf:mbox <mailto:barbara@example.org> ;
+  schema:addressLocality "Cambridge" ; schema:addressCountry "US" ; schema:startDate "2024-04-19"^^xsd:date .
+shop:p-007 a foaf:Person ; foaf:name "Edsger Dijkstra" ; foaf:mbox <mailto:edsger@example.org> ;
+  schema:addressLocality "Rotterdam" ; schema:addressCountry "NL" ; schema:startDate "2024-05-08"^^xsd:date .
+shop:p-008 a foaf:Person ; foaf:name "Tim Berners-Lee" ; foaf:mbox <mailto:tim@example.org> ;
+  schema:addressLocality "Geneva" ; schema:addressCountry "CH" ; schema:startDate "2024-06-21"^^xsd:date .
+
+shop:o-1001 a schema:Order ; schema:customer shop:p-001 ; schema:name "Analytical Engine manual" ;
+  schema:orderQuantity 1 ; schema:price "42.50"^^xsd:decimal ; schema:orderDate "2024-03-02"^^xsd:date .
+shop:o-1002 a schema:Order ; schema:customer shop:p-001 ; schema:name "Punched card set" ;
+  schema:orderQuantity 3 ; schema:price "18.00"^^xsd:decimal ; schema:orderDate "2024-03-09"^^xsd:date .
+shop:o-1003 a schema:Order ; schema:customer shop:p-002 ; schema:name "Enigma replica kit" ;
+  schema:orderQuantity 1 ; schema:price "310.00"^^xsd:decimal ; schema:orderDate "2024-03-15"^^xsd:date .
+shop:o-1004 a schema:Order ; schema:customer shop:p-003 ; schema:name "COBOL handbook" ;
+  schema:orderQuantity 2 ; schema:price "64.90"^^xsd:decimal ; schema:orderDate "2024-04-01"^^xsd:date .
+shop:o-1005 a schema:Order ; schema:customer shop:p-003 ; schema:name "Nanosecond wire" ;
+  schema:orderQuantity 10 ; schema:price "9.90"^^xsd:decimal ; schema:orderDate "2024-04-07"^^xsd:date .
+shop:o-1006 a schema:Order ; schema:customer shop:p-004 ; schema:name "Orbital mechanics workbook" ;
+  schema:orderQuantity 1 ; schema:price "55.00"^^xsd:decimal ; schema:orderDate "2024-04-22"^^xsd:date .
+shop:o-1007 a schema:Order ; schema:customer shop:p-005 ; schema:name "Apollo guidance notebook" ;
+  schema:orderQuantity 2 ; schema:price "78.40"^^xsd:decimal ; schema:orderDate "2024-05-03"^^xsd:date .
+shop:o-1008 a schema:Order ; schema:customer shop:p-005 ; schema:name "Rope memory sampler" ;
+  schema:orderQuantity 1 ; schema:price "120.00"^^xsd:decimal ; schema:orderDate "2024-05-19"^^xsd:date .
+shop:o-1009 a schema:Order ; schema:customer shop:p-006 ; schema:name "Abstraction primer" ;
+  schema:orderQuantity 1 ; schema:price "33.25"^^xsd:decimal ; schema:orderDate "2024-06-01"^^xsd:date .
+shop:o-1010 a schema:Order ; schema:customer shop:p-007 ; schema:name "Shortest path poster" ;
+  schema:orderQuantity 4 ; schema:price "26.00"^^xsd:decimal ; schema:orderDate "2024-06-14"^^xsd:date .
+shop:o-1011 a schema:Order ; schema:customer shop:p-007 ; schema:name "Semaphore set" ;
+  schema:orderQuantity 2 ; schema:price "44.00"^^xsd:decimal ; schema:orderDate "2024-07-02"^^xsd:date .
+shop:o-1012 a schema:Order ; schema:customer shop:p-008 ; schema:name "Hypertext field guide" ;
+  schema:orderQuantity 1 ; schema:price "29.95"^^xsd:decimal ; schema:orderDate "2024-07-18"^^xsd:date .

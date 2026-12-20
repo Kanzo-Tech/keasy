@@ -208,10 +208,13 @@ export function GraphHeader({ id }: { id: string }) {
                 </Button>
               </MenuTrigger>
               <MenuContent>
-                <MenuItem disabled={duplicate.isPending} onSelect={copy} value="duplicate">
-                  <Copy />
-                  Duplicate
-                </MenuItem>
+                {/* An import has no recipe to edit in the studio: it is imported again, not copied. */}
+                {graph.script !== undefined && (
+                  <MenuItem disabled={duplicate.isPending} onSelect={copy} value="duplicate">
+                    <Copy />
+                    Duplicate
+                  </MenuItem>
+                )}
                 <BlockedMenuItem
                   disabled={graph.status === "running"}
                   onSelect={() => setDeleting(true)}

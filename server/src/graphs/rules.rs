@@ -55,7 +55,13 @@ mod tests {
         conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
         crate::database::apply_schema(&conn).unwrap();
         crate::connections::persistence::tests::seed_sink(&conn, "sink");
-        let graph = Graph::new(None, "sink".into(), None, "x".into(), ana());
+        let graph = Graph::new(
+            None,
+            "sink".into(),
+            None,
+            crate::domain::Recipe::Program("x".into()),
+            ana(),
+        );
         crate::graphs::persistence::insert(&conn, &graph).unwrap();
         (conn, graph.id)
     }

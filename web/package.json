@@ -54,6 +54,7 @@
     "client-only": "^0.0.1",
     "jose": "^6.2.12",
     "lucide-react": "^1.47.0",
+    "n3": "2.13.12",
     "next": "16.5.1",
     "openapi-react-query": "^0.5.4",
     "react": "19.2.3",
@@ -65,6 +66,7 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@duckdb/node-api": "1.5.5-r.5",
     "@kanzo-tech/testing": "^0.54.0",
     "@tailwindcss/postcss": "^4",
     "@types/n3": "^1.26.6",

@@ -1,11 +1,15 @@
 //! Everything the server is told, read from the environment: `KEASY_*`. The
-//! image carries no config files, and the server holds no secret: it verifies
-//! tokens against the realm's public keys, and the storage service vends.
+//! image carries no config files. The server verifies tokens against the
+//! realm's public keys, and the storage service vends; the one secret it holds
+//! is the key that seals the workspace's AI model key (`KEASY_SECRET_KEY`).
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
+
+use crate::sealing::SecretKey;
 
 pub struct Settings {
     pub application: ApplicationSettings,
@@ -174,6 +178,8 @@ impl BrandingSettings {
 pub struct DatabaseSettings {
     /// Read from `KEASY_DATA_DIR`, default `./data`.
     pub data_dir: PathBuf,
+    /// Seals the AI model's key. Read from `KEASY_SECRET_KEY` (or `_FILE`). Required.
+    pub secret_key: SecretKey,
 }
 
 impl DatabaseSettings {
@@ -182,6 +188,7 @@ impl DatabaseSettings {
             data_dir: PathBuf::from(
                 std::env::var("KEASY_DATA_DIR").unwrap_or_else(|_| "./data".to_string()),
             ),
+            secret_key: secret_key("KEASY_SECRET_KEY")?,
         })
     }
 
@@ -241,12 +248,42 @@ pub fn get_configuration() -> Result<Settings, String> {
     })
 }
 
+/// The sealing key in `name` (or the file `name_FILE` points to).
+pub fn secret_key(name: &str) -> Result<SecretKey, String> {
+    match resolve_secret(name)? {
+        Some(encoded) => SecretKey::from_base64(encoded.expose_secret()).map_err(|e| {
+            format!("{name} must be 32 random bytes in base64 (openssl rand -base64 32): it {e}")
+        }),
+        None => Err(format!(
+            "{name} is required to seal the AI model's key \
+             (generate one with: openssl rand -base64 32)"
+        )),
+    }
+}
+
 /// An environment variable, or `None` when it is absent or blank.
 fn nonblank(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+/// `NAME_FILE` (a mounted secret) if set, else `NAME`.
+fn resolve_secret(name: &str) -> Result<Option<SecretString>, String> {
+    Ok(from_file_or_env(name)?.map(SecretString::from))
+}
+
+/// The contents of the file `NAME_FILE` names if it is set, else `NAME`;
+/// `None` when blank.
+fn from_file_or_env(name: &str) -> Result<Option<String>, String> {
+    let file_var = format!("{name}_FILE");
+    if let Ok(path) = std::env::var(&file_var) {
+        let contents = std::fs::read_to_string(&path)
+            .map_err(|e| format!("{file_var} points to {path} but could not read it: {e}"))?;
+        return Ok(Some(contents.trim().to_string()).filter(|s| !s.is_empty()));
+    }
+    Ok(nonblank(name))
 }
 
 #[cfg(test)]

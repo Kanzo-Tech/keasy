@@ -5,6 +5,7 @@ import { FossilError, isFossilError } from "@fossil-lang/types";
 import { describe, expect, it, vi } from "vitest";
 
 import { build, startBuild, useProgramBuild, type BuildProgress, type BuildSteps } from "./build";
+import { scriptOnly } from "./program";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -36,7 +37,7 @@ describe("a build", () => {
   it("makes the graph, then runs the whole of it", async () => {
     const { steps: s, full } = steps();
     const seen: BuildProgress[] = [];
-    const done = build("program", s, (b) => seen.push(b));
+    const done = build(scriptOnly("program"), s, (b) => seen.push(b));
     await vi.waitFor(() => expect(s.full).toHaveBeenCalled());
     full.resolve();
     expect(await done).toEqual({ state: "done", graphId: "g1" });
@@ -50,7 +51,7 @@ describe("a build", () => {
   it("fails with the run's problem", async () => {
     const problem = FossilError.of("document/not-registered", { document: "@lake/people.shex" });
     const { steps: s, full } = steps();
-    const ended = build("program", s, () => {});
+    const ended = build(scriptOnly("program"), s, () => {});
     await vi.waitFor(() => expect(s.full).toHaveBeenCalled());
     full.reject(problem);
     const progress = await ended;
@@ -60,7 +61,7 @@ describe("a build", () => {
 
   it("fails when the graph cannot be made, and runs nothing", async () => {
     const { steps: s } = steps({ create: vi.fn(async () => Promise.reject(new Error("no sink"))) });
-    expect(await build("program", s, () => {})).toEqual({ state: "failed", problem: new Error("no sink") });
+    expect(await build(scriptOnly("program"), s, () => {})).toEqual({ state: "failed", problem: new Error("no sink") });
     expect(s.full).not.toHaveBeenCalled();
   });
 });
@@ -70,7 +71,7 @@ describe("the builds of this tab", () => {
     const { steps: s, full } = steps();
     const seen: (BuildProgress | null)[] = [];
     function Probe() {
-      seen.push(useProgramBuild("one program"));
+      seen.push(useProgramBuild(scriptOnly("one program")));
       return null;
     }
     const root = createRoot(document.createElement("div"));
@@ -78,14 +79,14 @@ describe("the builds of this tab", () => {
     expect(seen.at(-1)).toBeNull();
 
     await act(async () => {
-      startBuild("one program", s);
-      startBuild("one program", s);
+      startBuild(scriptOnly("one program"), s);
+      startBuild(scriptOnly("one program"), s);
       await vi.waitFor(() => expect(s.full).toHaveBeenCalled());
     });
     expect(seen.at(-1)).toEqual({ state: "building", graphId: "g1" });
     await act(async () => full.resolve());
     expect(seen.at(-1)).toEqual({ state: "done", graphId: "g1" });
-    startBuild("one program", s);
+    startBuild(scriptOnly("one program"), s);
     expect(s.create).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
   });
@@ -93,10 +94,10 @@ describe("the builds of this tab", () => {
   it("start again after one failed", async () => {
     const create = vi.fn(async () => Promise.reject(new Error("no sink")));
     const { steps: s } = steps({ create });
-    startBuild("a failing program", s);
+    startBuild(scriptOnly("a failing program"), s);
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => {
-      startBuild("a failing program", s);
+      startBuild(scriptOnly("a failing program"), s);
       expect(create).toHaveBeenCalledTimes(2);
     });
   });

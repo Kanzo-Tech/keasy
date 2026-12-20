@@ -5,6 +5,7 @@ import { connectionsQuery, http, invalidate, type Schemas } from "@/lib/api/clie
 import { queryClient } from "@/lib/api/query-client";
 import { startBuild, useProgramBuild, type BuildProgress, type BuildSteps } from "@/lib/fossil/build";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
+import type { Program } from "@/lib/fossil/program";
 import { freshFolder } from "./folder";
 
 /** Where the graph lands and what it is called, when the caller knows; otherwise chosen here. */
@@ -38,12 +39,13 @@ async function sinkOf(named: string | undefined): Promise<string> {
  */
 export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"]> {
   return {
-    async create(script) {
+    async create({ script, documents }) {
       const name = output.name?.trim() || UNNAMED;
       const sink_connection = await sinkOf(output.sink);
       const { data: draft } = await http.POST("/v1/graphs", {
         body: {
           script,
+          documents,
           name,
           folder: freshFolder(name),
           sink_connection,
@@ -71,7 +73,7 @@ export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"
  * built from it, it is that graph's record.
  */
 export function useBuild(
-  program: string | null,
+  program: Program | null,
   { sink, name, conversation }: BuildOutput = {},
 ): { progress: BuildProgress | null; build: () => void } {
   const build = useCallback(() => {

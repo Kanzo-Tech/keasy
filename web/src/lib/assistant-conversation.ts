@@ -64,8 +64,11 @@ export type StoredParts = {
   about: { text: string };
   decision: DecisionPart;
   question: QuestionPart;
-  /** The program the mapping wrote — prelude and mappings. */
-  program: { program: string };
+  /**
+   * The program the mapping wrote — prelude and mappings — and the documents kept beside it, by the
+   * reference it writes: the types, as ShExJ. Structure, as the program is: IRIs and datatypes.
+   */
+  program: { program: string; documents: Record<string, string> };
 };
 
 /** A message of the assistant's conversation, as it is kept. */
@@ -108,7 +111,10 @@ const KEPT: { [K in keyof StoredParts]: (data: Json) => StoredParts[K] | null } 
   // A spec is paths and the conditions the person asked under, as Ask's own `askKeep` keeps it.
   question: ({ id, text, spec }) =>
     str(id) && str(text) ? { id, text, ...(isObject(spec) && Array.isArray(spec.match) && isObject(spec.show) ? { spec: spec as unknown as AskSpec } : {}) } : null,
-  program: ({ program }) => (str(program) ? { program } : null),
+  program: ({ program, documents }) =>
+    str(program)
+      ? { program, documents: isObject(documents) ? Object.fromEntries(Object.entries(documents).filter((e): e is [string, string] => str(e[1]))) : {} }
+      : null,
 };
 
 /** A part as it is kept, or `null` when it is not. */

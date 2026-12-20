@@ -5,6 +5,7 @@
  */
 
 import type { BuildProgress, DecisionItem, ReadingProgress, TaskFailure, Thing } from "./model";
+import type { Program } from "@/lib/fossil/program";
 
 /** The preview run, as far as the line needs to tell it. */
 export type RunState = "idle" | "running" | "ready" | "failed";
@@ -18,7 +19,7 @@ export interface WorkingFacts {
   decisions: readonly DecisionItem[] | null;
   failures: readonly TaskFailure[];
   /** The program the mapping wrote, `null` until it has. */
-  program: string | null;
+  program: Program | null;
   /** The mapping is writing it again. */
   writing: boolean;
   preview: RunState;

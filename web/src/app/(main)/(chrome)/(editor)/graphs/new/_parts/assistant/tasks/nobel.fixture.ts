@@ -15,7 +15,7 @@ function source(file: string, columns: Col[], keys: string[], sample: (string | 
   return {
     binding: file.replace(/\.csv$/, ""),
     format: "csv",
-    descriptor: { key: `${BASE}${file}`, etag: "", columns: columns.map(([name, primitive]) => ({ name, primitive })) },
+    descriptor: { key: `${BASE}${file}`, etag: "", columns: columns.map(([name, primitive, nulls = 0]) => ({ name, primitive, optional: nulls > 0 })) },
     columns: columns.map(([name, , nulls = 0]) => ({ name, null_count: nulls, distinct_count: sample.length })),
     candidate_keys: keys,
     rows: sample.length,
@@ -102,7 +102,7 @@ const ARROW: Record<Exclude<Primitive, "lang_text">, Record<string, unknown>> = 
   date_time: { typeId: 10, unit: 2 },
   instant: { typeId: 10, unit: 2, timezone: "UTC" },
   time: { typeId: 9, unit: 2, bitWidth: 64 },
-  year: { typeId: 2, bitWidth: 32, isSigned: true },
+  lang: { typeId: 5 },
   iri: { typeId: 5 },
 };
 
@@ -114,6 +114,18 @@ const ARROW: Record<Exclude<Primitive, "lang_text">, Record<string, unknown>> = 
 export const DESCRIBING: Engine = {
   async query(sql: string) {
     const described = PROFILE.sources.find((s) => sql.includes(s.descriptor.key));
+    if (described && sql.includes("count(*) > count(")) {
+      // Whether each column has an empty cell, in the order asked: what makes a field `Option`.
+      const row = described.columns.map((c, i) => [`c${i}`, String(c.null_count > 0)] as const);
+      return {
+        numRows: 1,
+        schema: { fields: row.map(([name]) => ({ name, nullable: true, type: ARROW.text })) },
+        getChild: (name: string) => {
+          const cell = row.find(([n]) => n === name)?.[1];
+          return cell === undefined ? null : { length: 1, get: () => cell, toArray: () => [cell] };
+        },
+      } as unknown as Awaited<ReturnType<Engine["query"]>>;
+    }
     if (!/LIMIT 0$/.test(sql) || !described) throw new Error(`The fixture engine answers no ${sql}`);
     const fields = described.descriptor.columns.map((c) => ({ name: c.name, nullable: true, type: ARROW[c.primitive as Exclude<Primitive, "lang_text">] }));
     return { numRows: 0, schema: { fields }, getChild: () => null } as unknown as Awaited<ReturnType<Engine["query"]>>;

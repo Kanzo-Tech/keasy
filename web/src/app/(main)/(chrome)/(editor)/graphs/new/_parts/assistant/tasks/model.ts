@@ -85,19 +85,19 @@ export function relationsOf(model: Model, profiled: Profiled): Relation[] {
   const find = (type: ModelType, value: string | null) => {
     const source = sourceNamed(profiled, type.source);
     if (!source || value === null) return undefined;
-    return rowsOf(source).find((r) => r[type.identity[0]!] === value);
+    return rowsOf(source).find((r) => r[type.identity[0]!.column] === value);
   };
   /** What a row of `type` is called: its first text field, else its identity. */
   const display = (type: ModelType, row: Record<string, string | null>) => {
     const named = type.fields.find((f) => f.primitive === "text" && row[f.column] != null);
-    return named ? row[named.column]! : type.identity.map((c) => row[c]).join("–");
+    return named ? row[named.column]! : type.identity.map((c) => row[c.column]).join("–");
   };
 
   return model.types.flatMap((type): Relation[] => {
     const source = sourceNamed(profiled, type.source);
     if (!source) return [];
     const out = model.edges.filter((e) => e.from === type.name);
-    const fields = type.fields.filter((f) => !type.identity.includes(f.column) && !out.some((e) => e.column === f.column));
+    const fields = type.fields.filter((f) => !type.identity.some((i) => i.column === f.column) && !out.some((e) => e.column === f.column));
     const parts = [...out.map((e) => ({ edge: e })), ...fields.map((f) => ({ field: f }))].slice(0, 4);
     if (parts.length === 0) return [];
     const said = parts.map((p) => splitWords("edge" in p ? p.edge.name : p.field.name));
@@ -111,7 +111,7 @@ export function relationsOf(model: Model, profiled: Profiled): Relation[] {
       if (edge.join !== undefined) {
         // Across a link file: the first link of this row, and its other end.
         const link = sourceNamed(profiled, edge.on);
-        const ofThis = (link ? rowsOf(link) : []).find((r) => r[edge.join!] === row[type.identity[0]!]);
+        const ofThis = (link ? rowsOf(link) : []).find((r) => r[edge.join!] === row[type.identity[0]!.column]);
         value = ofThis?.[edge.column];
       }
       const end = find(to, value ?? null);

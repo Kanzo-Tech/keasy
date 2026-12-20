@@ -336,6 +336,15 @@ CREATE TABLE graph_imports (
     spec            TEXT NOT NULL CHECK (json_valid(spec))
 );
 
+-- The shape documents a program's graph keeps beside it (`Graph::documents`,
+-- a JSON object: the reference the program writes → the document's text),
+-- opaque to keasy. Beside the graph, as `graph_imports` is, and for the same
+-- reason.
+CREATE TABLE graph_documents (
+    graph_id        TEXT PRIMARY KEY REFERENCES graphs (id) ON DELETE CASCADE,
+    spec            TEXT NOT NULL CHECK (json_type(spec) = 'object')
+);
+
 -- The external model the workspace's Ask and assistant call, set by an admin:
 -- one row or none. The key is sealed (AES-256-GCM, AAD = 'ai-model'); NULL for
 -- an endpoint that takes none, such as a local Ollama.

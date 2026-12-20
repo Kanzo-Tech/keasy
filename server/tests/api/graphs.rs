@@ -1026,3 +1026,65 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
         .await;
     assert_eq!(listed[0]["import"], renamed);
 }
+
+/// A program's graph keeps the shape documents it reads beside its script, by
+/// the reference the script writes: read back as created, replaced whole by an
+/// edit, and refused on an import, which has no program to read them.
+#[tokio::test]
+async fn a_program_keeps_its_documents_beside_it() {
+    let app = spawn_app().await;
+    let member = app.token(EDITOR);
+    app.connection("sink", Direction::Sink, "u-1").await;
+    let documents = json!({ "types.shexj": "{\"type\":\"Schema\"}" });
+
+    let (status, refused) = app
+        .send(
+            Method::POST,
+            "/v1/graphs",
+            &member,
+            json!({ "import": { "files": ["@cpi/graph.ttl"] }, "documents": documents, "sink_connection": "sink" }),
+        )
+        .await;
+    assert_eq!(
+        (status, refused["data"]["field"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("documents")),
+        "{refused}"
+    );
+
+    let (status, draft) = app
+        .send(
+            Method::POST,
+            "/v1/graphs",
+            &member,
+            json!({ "script": "x", "documents": documents, "sink_connection": "sink" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    assert_eq!(draft["documents"], documents);
+    let id = draft["id"].as_str().unwrap().to_string();
+
+    let replaced = json!({ "other.shexj": "{}" });
+    let (status, edited) = app
+        .send(
+            Method::PATCH,
+            &format!("/v1/graphs/{id}"),
+            &member,
+            json!({ "documents": replaced }),
+        )
+        .await;
+    assert_eq!(
+        (status, &edited["documents"]),
+        (StatusCode::OK, &replaced),
+        "{edited}"
+    );
+
+    let (_, read) = app
+        .send(
+            Method::GET,
+            &format!("/v1/graphs/{id}"),
+            &member,
+            json!(null),
+        )
+        .await;
+    assert_eq!(read["documents"], replaced);
+}

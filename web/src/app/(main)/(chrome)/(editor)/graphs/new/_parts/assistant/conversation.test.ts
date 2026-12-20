@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { toStored } from "@/lib/assistant-conversation";
 import { converse, graphName, messagesOf, NO_REPLIES, placeholderOf, type Replies, restore } from "./conversation";
 import { blocks, type DecisionItem } from "./model";
+import { scriptOnly } from "@/lib/fossil/program";
 
 /** No safe default: whether a shared Nobel is one award or two has two right answers. */
 const open: DecisionItem = {
@@ -115,7 +116,7 @@ describe("what is kept of the conversation", () => {
     converse({ selected: picked, reading: null, decisions, questions, previewed: true }, replies).turns;
 
   it("is a message per turn, its kind and what the person sent, chose or typed — nothing the gate strips", () => {
-    const messages = messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: "program" });
+    const messages = messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: scriptOnly("program") });
     expect(toStored(messages)).toEqual(messages);
     expect(messages.map((m) => `${m.role}:${m.id}`)).toEqual([
       "user:sent",
@@ -139,18 +140,18 @@ describe("what is kept of the conversation", () => {
     expect(parts("asked:q1")).toEqual([{ type: "data-question", data: { id: "q1", text: "Who won twice?", spec } }]);
     // The program written is kept on the turn that asks what the person would like to know.
     expect(parts("checkpoint")).toEqual([]);
-    expect(parts("ask")).toEqual([{ type: "data-program", data: { program: "program" } }]);
+    expect(parts("ask")).toEqual([{ type: "data-program", data: { program: "program", documents: {} } }]);
   });
 
   it("keeps the person's message asking for the graph", () => {
-    const messages = messagesOf(turnsOf([], { ...done, built: true }), { files, program: "program" });
+    const messages = messagesOf(turnsOf([], { ...done, built: true }), { files, program: scriptOnly("program") });
     expect(messages.slice(-2).map((m) => `${m.role}:${m.id}`)).toEqual(["user:build-reply", "assistant:build"]);
   });
 
   it("is opened again where it stood: the files, what it is about, the person's choices, the questions, the program", () => {
-    const messages = toStored(messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: "program" }));
+    const messages = toStored(messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: scriptOnly("program") }));
     const restored = restore(messages);
-    expect(restored).toEqual({ replies: done, files, chosen: { "award-key": "one" }, questions: [{ ...questions[0], answerable: null }], program: "program" });
+    expect(restored).toEqual({ replies: done, files, chosen: { "award-key": "one" }, questions: [{ ...questions[0], answerable: null }], program: scriptOnly("program") });
     // Started from it, once the preview answers again, the conversation says the same turns again.
     const again = converse(
       { selected: picked, reading: null, decisions: [{ ...open, chosen: "one" }, assumed], questions: restored.questions, previewed: true },
@@ -160,7 +161,7 @@ describe("what is kept of the conversation", () => {
   });
 
   it("is not reopened mid-build: asking for the graph is not restored", () => {
-    const messages = toStored(messagesOf(turnsOf([], { ...done, built: true }), { files, program: "program" }));
+    const messages = toStored(messagesOf(turnsOf([], { ...done, built: true }), { files, program: scriptOnly("program") }));
     expect(restore(messages).replies).toEqual(done);
   });
 

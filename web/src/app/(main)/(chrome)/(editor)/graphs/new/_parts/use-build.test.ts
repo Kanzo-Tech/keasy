@@ -17,15 +17,15 @@ const { keasySteps } = await import("./use-build");
 
 describe("keasy's build steps", () => {
   it("make the graph as the studio does — a draft, submitted, run here — in the workspace's sink", async () => {
-    const graph = await keasySteps({ name: "Nobel" }).create("program");
+    const graph = await keasySteps({ name: "Nobel" }).create({ script: "program", documents: { "types.shexj": "{}" } });
     expect(calls).toEqual(["/v1/graphs", "/v1/graphs/{id}/submit", "/v1/graphs/{id}/run"]);
-    expect(POST.mock.calls[0]![1].body).toMatchObject({ script: "program", name: "Nobel", sink_connection: "out" });
+    expect(POST.mock.calls[0]![1].body).toMatchObject({ script: "program", documents: { "types.shexj": "{}" }, name: "Nobel", sink_connection: "out" });
     expect(graph.id).toBe("g1");
   });
 
   it("make it with the conversation it was built from", async () => {
     POST.mockClear();
-    await keasySteps({ conversation: "c1" }).create("program");
+    await keasySteps({ conversation: "c1" }).create({ script: "program", documents: {} });
     expect(POST.mock.calls[0]![1].body).toMatchObject({ script: "program", conversation: "c1" });
   });
 

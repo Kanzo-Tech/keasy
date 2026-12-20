@@ -2,6 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { scriptOnly, type Program } from "./program";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -10,7 +11,7 @@ vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ENGINE }));
 vi.mock("@/lib/fossil/host", () => ({ host: { name: "keasy" } }));
 vi.mock("@/lib/errors", () => ({ toastError: vi.fn() }));
 const FILES = new Map([["graph.graph.yml", new Uint8Array([110])]]);
-const runInto = vi.fn<(program: string, options: unknown) => Promise<typeof FILES>>(async () => FILES);
+const runInto = vi.fn<(program: Program, options: unknown) => Promise<typeof FILES>>(async () => FILES);
 vi.mock("./run", () => ({ runInto }));
 type Attached = { name: string; detach: () => Promise<void> };
 const attachFiles = vi.fn<(name: string, options: unknown) => Promise<Attached>>(async (name) => ({ name, detach: vi.fn(async () => {}) }));
@@ -23,17 +24,20 @@ const { previewName, previewQuery, usePreview } = await import("./preview");
 describe("the assistant's preview", () => {
   it("runs the program into memory, and attaches the files it answered", async () => {
     const client = new QueryClient();
-    const graph = await client.fetchQuery(previewQuery("program"));
-    expect(runInto).toHaveBeenCalledWith("program", expect.objectContaining({ host: { name: "keasy" }, engine: ENGINE, into: "memory" }));
-    expect(attachFiles).toHaveBeenCalledWith(previewName("program"), expect.objectContaining({ engine: ENGINE, files: FILES }));
-    expect(graph).toMatchObject({ name: previewName("program"), engine: ENGINE });
-    expect(client.getQueryData(graphKey(previewName("program")))).toBe(graph);
+    const graph = await client.fetchQuery(previewQuery(scriptOnly("program")));
+    expect(runInto).toHaveBeenCalledWith(scriptOnly("program"), expect.objectContaining({ host: { name: "keasy" }, engine: ENGINE, into: "memory" }));
+    expect(attachFiles).toHaveBeenCalledWith(previewName(scriptOnly("program")), expect.objectContaining({ engine: ENGINE, files: FILES }));
+    expect(graph).toMatchObject({ name: previewName(scriptOnly("program")), engine: ENGINE });
+    expect(client.getQueryData(graphKey(previewName(scriptOnly("program"))))).toBe(graph);
   });
 
   it("is named by its program: a decision changed is a preview of its own", () => {
-    expect(previewName("program")).toBe(previewName("program"));
-    expect(previewName("program")).not.toBe(previewName("program changed"));
-    expect(previewName("x")).toMatch(/^preview-[0-9a-f]{8}$/);
+    expect(previewName(scriptOnly("program"))).toBe(previewName(scriptOnly("program")));
+    expect(previewName(scriptOnly("program"))).not.toBe(previewName(scriptOnly("program changed")));
+    expect(previewName(scriptOnly("x"))).toMatch(/^preview-[0-9a-f]{8}$/);
+    // A document changed is a program changed, and the same documents in any order are one.
+    expect(previewName({ script: "p", documents: { "t.shexj": "a" } })).not.toBe(previewName({ script: "p", documents: { "t.shexj": "b" } }));
+    expect(previewName({ script: "p", documents: { a: "1", b: "2" } })).toBe(previewName({ script: "p", documents: { b: "2", a: "1" } }));
   });
 
   it("is idle with no program, runs, is ready, and keeps the last graph while a changed program runs", async () => {
@@ -41,7 +45,7 @@ describe("the assistant's preview", () => {
     const seen: ReturnType<typeof usePreview>[] = [];
     const last = () => seen.at(-1);
     function Probe({ program }: { program: string | null }) {
-      seen.push(usePreview(program));
+      seen.push(usePreview(program === null ? null : scriptOnly(program)));
       return null;
     }
     const root = createRoot(document.createElement("div"));
@@ -52,7 +56,7 @@ describe("the assistant's preview", () => {
     await act(async () => render("first"));
     await vi.waitFor(() => expect(last()?.state).toBe("ready"));
     const first = (last() as { graph: { name: string } }).graph;
-    expect(first.name).toBe(previewName("first"));
+    expect(first.name).toBe(previewName(scriptOnly("first")));
 
     let land!: () => void;
     attachFiles.mockImplementationOnce(
@@ -62,7 +66,7 @@ describe("the assistant's preview", () => {
     await vi.waitFor(() => expect(land).toBeTypeOf("function"));
     expect(last()).toMatchObject({ state: "running", graph: first });
     await act(async () => land());
-    await vi.waitFor(() => expect(last()).toMatchObject({ state: "ready", graph: { name: previewName("second") } }));
+    await vi.waitFor(() => expect(last()).toMatchObject({ state: "ready", graph: { name: previewName(scriptOnly("second")) } }));
     act(() => root.unmount());
   });
 
@@ -72,7 +76,7 @@ describe("the assistant's preview", () => {
     const seen: ReturnType<typeof usePreview>[] = [];
     const last = () => seen.at(-1);
     function Probe() {
-      seen.push(usePreview("failing"));
+      seen.push(usePreview(scriptOnly("failing")));
       return null;
     }
     const root = createRoot(document.createElement("div"));

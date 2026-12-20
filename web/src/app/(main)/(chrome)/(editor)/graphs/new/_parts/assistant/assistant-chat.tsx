@@ -32,6 +32,7 @@ import { AssistantPanel, type PanelTab } from "./panel";
 import type { Preview } from "./preview-tab";
 import { SourceBar, type SourceBarProps } from "./source-bar";
 import { workingOf } from "./working";
+import type { Program } from "@/lib/fossil/program";
 import {
   Answerable,
   AskTurn,
@@ -65,7 +66,7 @@ export interface AssistantChatProps extends AssistantData {
   /** The picked files as locations: what the conversation keeps of them. */
   files: readonly FileReference[];
   /** The program the mapping wrote, `null` until it has: what the preview runs and the build builds. */
-  program: string | null;
+  program: Program | null;
   /** The preview of `program`, answered in the panel. */
   preview: Preview;
   /** The whole graph's build, `null` until the person asks for it. */

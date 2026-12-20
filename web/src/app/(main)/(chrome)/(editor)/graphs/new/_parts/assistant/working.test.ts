@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type WorkingFacts, workingOf } from "./working";
+import { scriptOnly } from "@/lib/fossil/program";
 
 const read: WorkingFacts = {
   files: 6,
@@ -7,7 +8,7 @@ const read: WorkingFacts = {
   things: [{ id: "laureates", name: "Laureates", count: 1018, holds: [] }],
   decisions: [],
   failures: [],
-  program: "program",
+  program: scriptOnly("program"),
   writing: false,
   preview: "ready",
   build: null,

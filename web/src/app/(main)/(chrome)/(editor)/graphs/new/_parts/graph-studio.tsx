@@ -25,6 +25,7 @@ import {
 } from "@kanzo-tech/ui";
 import { Check, ChevronDown, FolderTree, Save } from "lucide-react";
 import { useRouter } from "@kanzo-tech/navigation/next";
+import { scriptOnly } from "@/lib/fossil/program";
 import { $api, http,  type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
 import { settled } from "@/lib/api/settled";
@@ -117,7 +118,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
 
   useEffect(() => {
     if (!draft) return;
-    store.restoreDraft(draft.script ?? "", draft.name ?? "", draft.sink_connection, draft.folder ?? null);
+    store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.sink_connection, draft.folder ?? null);
     setSaved(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
@@ -203,7 +204,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
     if (submittingRef.current && id) return id;
     const name = s.name.trim() && !nameProblem(s.name) ? s.name.trim() : undefined;
     const folder = s.folder ?? folderSlug(s.name);
-    const body = { script: s.script, name, folder: folderProblem(folder) ? undefined : folder };
+    const body = { script: s.script, documents: { ...s.documents }, name, folder: folderProblem(folder) ? undefined : folder };
     if (id) {
       await http.PATCH("/v1/graphs/{id}", { params: { path: { id } }, body });
       return id;
@@ -247,7 +248,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
     }, AUTOSAVE_MS);
     return () => clearTimeout(autosaveRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.script, store.name, store.folder]);
+  }, [store.script, store.documents, store.name, store.folder]);
 
   // The draft becomes the graph, in place and under its id (Linear's draft
   // becoming the issue): a refusal leaves it a draft, as it was.
@@ -262,8 +263,13 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
       const existing = draftIdRef.current;
       const id = existing ?? (draftIdRef.current = await writeDraft());
       setDraftId(id);
-      const script = existing && !saved ? store.script : undefined;
-      const body = { script, name: sent.name || undefined, folder: sent.folder };
+      const unsent = existing && !saved;
+      const body = {
+        script: unsent ? store.script : undefined,
+        documents: unsent ? { ...store.documents } : undefined,
+        name: sent.name || undefined,
+        folder: sent.folder,
+      };
       const { data: graph } = await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body });
       return graph!;
     },
@@ -368,7 +374,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
                 </MenuItem>
                 <MenuItem
                   onSelect={() => {
-                    store.setScript("");
+                    store.setProgram(scriptOnly(""));
                     toast.create({ title: "Program cleared" });
                   }}
                   value="clear"
@@ -411,6 +417,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
       <StudioEditor
         onDiagnostics={setDiagnostics}
         onEditor={setEditor}
+        documents={store.documents}
         onProgramChange={store.setScript}
         program={store.script}
         rail={

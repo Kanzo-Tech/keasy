@@ -2218,6 +2218,16 @@
             ],
             "description": "The assistant's conversation the graph is built from: its caller's own.\nFrom then on it is the graph's record, and is not saved over."
           },
+          "documents": {
+            "type": "object",
+            "description": "The shape documents the program reads that keasy keeps, by the\nreference the program writes. A program's only.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "folder": {
             "oneOf": [
               {
@@ -2299,6 +2309,19 @@
         "type": "object",
         "description": "Edits to a draft: as it is written (PATCH), and as it is submitted.",
         "properties": {
+          "documents": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A program's draft: the shape documents it reads that keasy keeps,\nreplaced whole. An import's draft takes none.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "folder": {
             "oneOf": [
               {
@@ -2419,6 +2442,16 @@
                   "null"
                 ],
                 "description": "The assistant's conversation the graph was built from, set when it is\ncreated and never after: what was decided, and how."
+              },
+              "documents": {
+                "type": "object",
+                "description": "The shape documents the program reads that keasy keeps beside it, by\nthe reference the program writes: `types.shexj` for\n`io.shex(\"types.shexj\")`, the types the assistant had fossil write.\nOpaque, as the script is; fossil's `open` takes them as `documents`.\nEmpty for an import, and for a program that reads its documents from\na connection.\n\nKept here because a source connection is read, never written: the\ntypes written for a graph have no store a credential reaches. What\nwould reverse it is a writable home every program's documents could\nlive in — then they are files, and this field a second way to say so.",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
               },
               "folder": {
                 "oneOf": [

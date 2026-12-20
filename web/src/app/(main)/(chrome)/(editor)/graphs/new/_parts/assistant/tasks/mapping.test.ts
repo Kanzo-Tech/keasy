@@ -19,8 +19,11 @@ beforeAll(async () => {
 describe("the program", () => {
   it("is the one fossil writes of the model, checked clean", async () => {
     const program = await writeProgram(model, { base: BASE, check: fossilCheck({ host, engine: DESCRIBING }) });
-    expect(program).toContain("type Laureate");
-    expect(program).toContain(`@subject = "${BASE}`);
+    expect(program.script).toContain('io.shex("types.shexj")');
+    expect(program.script).toContain(`Laureates(id: Int) := "${BASE}id/laureates/{id}"`);
+    // The types are kept beside the program, as the ShExJ fossil wrote: never in a store.
+    expect(Object.keys(program.documents)).toEqual(["types.shexj"]);
+    expect(JSON.parse(program.documents["types.shexj"]!)).toMatchObject({ type: "Schema" });
   });
 
   it("throws what fossil says when the program does not compile", async () => {

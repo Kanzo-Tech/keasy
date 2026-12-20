@@ -27,10 +27,10 @@ url="https://api.nobelprize.org/2.1/laureates?limit=2000"
 # categories, 379 institutions, 847 affiliations, 86 countries; 749 awards
 # and 370 institutions with a position.
 pins="
-laureates.json    ea4de2622640308824b76742d46e86dccd83e6a4aa5a6239e9c80ec791d0137d
-awards.json       e2da24dc87388392338e4b52c7b4d1954fba0d165673384d3322e265dfa7e265
+laureates.json    79086862cca61525bdcb3b1944cf75aa96b51ea3fb7a4e108bd91ffb44ec8f97
+awards.json       86fc3769c70d6d10c4ed1e06d14abe40913a0e27a559d34f434f6129a0fd0a60
 categories.json   9f146a1a7f02c2d7d447383b3032c9f71a5145f1746222148963078ba0197141
-institutions.json a7e1eff189fd31aff63ce0d2d323cf96fa167ed20acfcdc1ef4d865e6f0fddbe
+institutions.json 4f594d328d775c6d71e45549ac71c964b0b7b0ceb31d20bfac836e81e011285b
 affiliations.json 4440c40c37e1972f51991aae80b45c937b7936a582dbb543bcc8ddbf831ca817
 countries.json    210e57c03fb48999ff5cadee25b53cbe655f05ba610b038c2752944db9e8033e
 "

@@ -1,3 +1,4 @@
+pub mod ai_model;
 pub mod authentication;
 pub mod bootstrap;
 pub mod configuration;
@@ -9,6 +10,7 @@ pub mod error;
 pub mod graphs;
 pub mod problems;
 pub mod routes;
+pub mod sealing;
 pub mod startup;
 pub mod storage_client;
 pub mod telemetry;

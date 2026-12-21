@@ -85,6 +85,8 @@ jobs:
           file: ${{ matrix.file }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The web names its release in the sidebar; the server's Dockerfile ignores it.
+          build-args: KEASY_VERSION=${{ steps.meta.outputs.version }}
           outputs: type=image,name=ghcr.io/kanzo-tech/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}

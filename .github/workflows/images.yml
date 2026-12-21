@@ -85,6 +85,9 @@ jobs:
           file: ${{ matrix.file }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The server answers its release on `/v1/version` as the tag spells it (`v0.1.0`; the
+          # meta version drops the `v`). The web's Dockerfile ignores it.
+          build-args: KEASY_VERSION=${{ github.ref_name }}
           outputs: type=image,name=ghcr.io/kanzo-tech/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ env.PLATFORM_PAIR }}

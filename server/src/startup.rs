@@ -156,7 +156,8 @@ fn routes() -> (OpenApiRouter<AppState>, OpenApiRouter<AppState>) {
         .merge(routes::graphs::dashboard::router())
         .merge(routes::graphs::rules::router())
         .merge(routes::connections::router())
-        .merge(routes::conversations::router());
+        .merge(routes::conversations::router())
+        .merge(routes::version::router());
     (public, protected)
 }
 

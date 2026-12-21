@@ -1893,6 +1893,34 @@
           }
         ]
       }
+    },
+    "/v1/version": {
+      "get": {
+        "tags": [
+          "Version"
+        ],
+        "summary": "Every member reads it; nobody else needs to know which release to aim at.",
+        "operationId": "get_version",
+        "responses": {
+          "200": {
+            "description": "The release this instance runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "reader"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3105,6 +3133,19 @@
               "$ref": "#/components/schemas/VendedCredential"
             },
             "description": "One per prefix; a reader picks the longest prefix that holds a path."
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "description": "Which keasy this instance runs. Each organization has a server of its own, deployed on its own,\nso two workspaces can answer two releases.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The release tag, or `dev`."
           }
         }
       }

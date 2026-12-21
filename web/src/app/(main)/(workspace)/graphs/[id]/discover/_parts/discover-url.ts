@@ -3,7 +3,7 @@ import { useSearchParams } from "next/navigation";
 
 /**
  * What Discovery shows is in its URL, so a link opens it as it was left: `?view=` is the main
- * region (`graph` · `dashboard`) and `?panel=` what the dock holds (`info` · `ask` · `settings`), or
+ * region (`graph` · `dashboard`) and `?panel=` what the dock holds (`info` · `ask` · `query` · `settings`), or
  * `none` while it is collapsed. The rules were a panel and are the filter bar's badge now, so an old
  * `?panel=rules` reads as absent.
  *
@@ -14,10 +14,10 @@ import { useSearchParams } from "next/navigation";
  * does not know is read as absent.
  */
 
-export const VIEW_IDS = ["graph", "dashboard", "query"] as const;
+export const VIEW_IDS = ["graph", "dashboard"] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 
-export const PANEL_IDS = ["info", "ask", "settings"] as const;
+export const PANEL_IDS = ["info", "ask", "query", "settings"] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 /** What the dock holds: a panel, or `none` while it is collapsed. */

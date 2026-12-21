@@ -206,8 +206,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </SidebarMenu>
             {/* The release this is, as the kanzo-ui `keasy` showcase has it: text read once, not a
                 menu row. Collapsed, it is hidden. */}
-            <p className="truncate px-2 text-sidebar-foreground/70 text-xs tabular-nums group-data-[collapsible=icon]:hidden">
-              keasy {process.env.KEASY_VERSION}
+            <p className="truncate text-center text-sidebar-foreground/70 text-xs tabular-nums group-data-[collapsible=icon]:hidden">
+              {process.env.KEASY_VERSION}
             </p>
           </SidebarFooter>
           <SidebarRail />

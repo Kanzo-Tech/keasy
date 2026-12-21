@@ -68,7 +68,7 @@ demo("flights-map", "OpenFlights put on a map: the force layout's scatter, then 
     },
     {
       subtitle: "Find anything — here, every airport in Spain",
-      action: async () => (await discover.search()).add("country:Spain", 40),
+      action: async () => (await discover.search()).filter("country:Spain", 40),
       check: () => expect.poll(() => discover.kept()).toBe("40"),
     },
     {

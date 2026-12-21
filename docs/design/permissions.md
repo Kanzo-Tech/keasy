@@ -1,27 +1,7 @@
 # Permissions
 
-Status: phase A implemented (owners, actions, the matrix, the web drawing it). Phase B — grants to
-people and groups, secrets used by grant, transfer, departure — had its server built and no screen,
-and **is removed until a Share dialog exists** (decided 2026-10-13, [Sharing waits for its
-dialog](#sharing-waits-for-its-dialog)). This page states the model without it, and so does the
-code.
-
-## The problem
-
-keasy had three Keycloak roles, `reader ⊂ editor ⊂ admin`, and one ownership test,
-`may_modify = admin || (editor && sub == created_by)`. That test guarded everything that was not
-reading, so it was closed on harmless actions and open on powerful ones:
-
-- Testing (re-validating) a connection or a secret counted as a change, because it stores a report.
-  Seeded connections are created by the bootstrap, which nobody signs in as, so no editor could ever
-  test them, and the Connections menu was hidden altogether.
-- Any editor could read data through any source and build a connection on any secret, yet could
-  not test them.
-- A reader could list a source's object keys but not read the objects.
-- Running a graph was its creator's; stopping it was its runner's. Only an admin could run a departed
-  colleague's graph again.
-- Ownership was `created_by`: immutable, untransferable, and "bootstrap" was a fake person.
-- Graphs showed a denied action disabled with its reason; connections and credentials hid it.
+Status: implemented (owners, actions, the matrix, the web drawing it). Grants, sharing and transfer
+wait for a Share dialog ([below](#sharing-waits-for-its-dialog)).
 
 ## References
 
@@ -165,17 +145,6 @@ server was built ahead of its screen: `PUT /v1/{secrets,connections,graphs}/{id}
 waited on a directory nobody has decided how to read (below). An API nobody can reach from the product
 is surface to keep secure, documented and tested for no one; and the three copies of share and of
 transfer in `routes/access.rs` were already asking to be collapsed for a feature without a user.
-
-What goes, all of it (~900 lines):
-
-| Where | What |
-|---|---|
-| server | `routes/access.rs` (the six `PUT …/grants` and `…/owner` handlers), `grants.rs` (replace, transfer, `depart`), `domain/grant.rs`; the `grants` table and `database::grants_of`; `Relation`, `Action::Transfer`, `Securable::grants` and the `granted` and `manages` arms of `Caller::may`; the `groups` claim read in `token.rs` and its `groups:overage` log in `middleware.rs` |
-| matrix | the *transfer* column; *manager* and the `user` grant from every row |
-| API | the six routes; the schemas `Grant`, `GrantRequest`, `GrantsRequest`, `OwnerRequest`, `TransferRequest`, `Principal`, `PrincipalKind`; `can.transfer` and `grants` on every view (`api/openapi.json` and `api/src/schema.d.ts` regenerated) |
-| web | `transfer`'s reason in `lib/permissions.ts`; `can.transfer` in fixtures (`graphs.test.ts`) |
-| compose | `groups: {}` in `x-application`, which asked the platform's Organization Group Ids mapper for ids only grants read |
-| tests | the grant, transfer, group and departure cases of `server/tests/api/permissions.rs`; the shared-secret case of `e2e/tests/roles.spec.ts` |
 
 What stays: `owner` apart from `created_by`, the `workspace` principal, the four actions and
 `Caller::may` as one match. The schema changes with no migration ([The schema](#the-schema)).

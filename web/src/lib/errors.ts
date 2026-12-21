@@ -78,6 +78,8 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
   "llm/failed": { title: "The model call failed. Please try again." },
   // The model answered and its context cut it off: what it wrote is not an answer, and a shorter ask
   // can be one (`data.reason` `context`, @kanzo-tech/llm).
+  // What would reverse it: a cut-off answer a retry with less would have fixed without the person;
+  // then the Task retries with a smaller graph in its prompt, and this is what is left when that fails.
   "llm/truncated": {
     title: "The answer was cut off.",
     detail: (data) =>

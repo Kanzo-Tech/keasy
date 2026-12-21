@@ -426,6 +426,45 @@ sample's.
 
 ---
 
+## 8. How the housing story was built — `housing-build`
+
+- **Not a hero tab:** it plays on keasy.github.io's housing data story, `/stories/housing`, under
+  *How it was built*.
+- **Example / seed:** `housing` · `createGraph(page, { name: "Demo · Spanish housing", script: mapping("housing") })`,
+  submitted but not run: the run is on camera.
+- **The story:** the three INE tables the story reads, mapped by one fossil program, run in the
+  browser, and opened as the graph the story's page attaches.
+
+**Arrange (off camera)**
+
+1. Create and submit the graph; `page.goto(/graphs/<id>)`, its *Run* enabled.
+
+**Steps**
+
+| # | Subtitle | Action | Check |
+| --- | --- | --- | --- |
+| 1 | Three tables from Spain's statistics office, one mapping | — (the graph's page is read) | *Run* is enabled |
+| 2 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
+| 3 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph().ready()` | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
+| 4 | Find Ourense, the province with most homes empty | `discover.search().filter("Ourense", 2)` | `discover.kept()` → `"2"`: the province and its capital |
+
+**Numbers** (the GraphAr the run writes; keasy.github.io's `data/stories/housing/checks.sql` runs the same over the copy the site serves)
+
+| Figure | Value | Query |
+| --- | --- | --- |
+| Vertices | 52 Province · 3,139 Municipality — 3,191, "3.2K" | `select count(*) from read_parquet('vertex/<Type>/properties/chunk0')` |
+| Edges | 3,139 `containedInPlace`, one per town — "3.1K" | `select count(*) from read_parquet('edge/Municipality_containedInPlace_Province/ordered_by_source/adj_list/part0/chunk0')` |
+| Names with Ourense in them | the province and the town, 2 | `… where name ilike '%ourense%'` over both types |
+| Ourense, empty | 43.7 % of its homes, the highest of the 52 | `select name, 100.0 * vacant / dwellings from read_parquet('vertex/Province/properties/chunk0') order by 2 desc limit 1` |
+
+**Risks**
+
+- The first frame is the graph's page as it stands before a run; what it shows of the mapping is
+  the page's, and the subtitle names only the tables and the mapping.
+- Step 2 waits on the run, about 20 s on a laptop: the take holds the page while it runs.
+
+---
+
 ## Anything in the data that contradicts a planned subtitle
 
 - **Assessment, "show the violations (44)"** — superseded by the rule's one *Show N* (kanzo-ui

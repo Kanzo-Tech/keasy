@@ -11,6 +11,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY xtask ./xtask
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release && rm -rf src
 COPY src ./src
+# The release `/v1/version` answers (`routes/version.rs`); `images.yml` passes the tag.
+ARG KEASY_VERSION=dev
+ENV KEASY_VERSION=$KEASY_VERSION
 RUN touch src/main.rs && cargo build --release
 
 # ── runtime ───────────────────────────────────────────────────────────────

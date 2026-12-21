@@ -6,3 +6,4 @@ pub mod conversations;
 pub mod graphs;
 pub mod health_check;
 pub mod storage_credentials;
+pub mod version;

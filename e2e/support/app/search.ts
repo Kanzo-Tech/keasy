@@ -1,37 +1,34 @@
 import { ComponentHarness, type By, type TestElement } from "@kanzo-tech/testing";
 
-import { nameOf } from "./controls";
-
 const OPEN = /Find anything in the graph/;
 const PLACEHOLDER = "Find anything in the graph…";
-const ADD = /^Add ([\d,]+) to the subset/;
+const MATCHES = /^([\d,]+) match(?:es)?\b/;
 
 /**
  * **The Info panel's graph search** — `GraphSearch`, *Find anything in the graph*: a button that opens a
- * palette, a `dialog` round a `combobox`. A query such as `country:Spain` typed into it offers *Add N to
- * the subset*, which puts the N vertices it matched on the page as the search's clause and closes it.
+ * palette, a `dialog` round a `combobox`. What is typed filters the page as it is typed — a query such as
+ * `country:Spain` is Mosaic's clause on the page from the first pause — and closing the palette keeps it.
  */
 export class GraphSearch extends ComponentHarness {
   static readonly by: By = { role: "complementary", name: "Info panel" };
 
   /**
-   * Searches `query` and adds what it matched to the subset; resolves with how many it added. The
-   * count follows the typing, so a caller that knows it passes `count`, and the button is pressed only
-   * once it offers that many — never the count of a query half typed.
+   * Searches `query`, waits for the palette's footer to count `count` matches, and closes the palette,
+   * which leaves the search on the page as its clause; resolves with how many matched. The count
+   * follows the typing, so a caller that knows it passes `count` — never the count of a query half typed.
    */
-  async add(query: string, count?: number): Promise<number> {
+  async filter(query: string, count?: number): Promise<number> {
     const box = await this.box();
     await box.fill(query);
-    const [button, added] = await this.env.until(async () => {
-      const [found] = await this.env.rootElement.find({ role: "button", name: ADD });
-      if (!found) return null;
-      const offered = Number(ADD.exec(await nameOf(found))?.[1]?.replace(/,/g, ""));
-      return count === undefined || offered === count ? ([found, offered] as const) : null;
-    }, `the search for ${query} offered ${count ?? "nothing"} to add`);
-    await button.click();
-    // Adding closes the palette, a dialog round the combobox.
-    await this.env.until(async () => !(await this.field()), `the ${added} were not added: the search is still open`);
-    return added;
+    const matched = await this.env.until(async () => {
+      const [footer] = await this.env.rootElement.find({ text: MATCHES });
+      if (!footer) return null;
+      const found = Number(MATCHES.exec(await footer.text())?.[1]?.replace(/,/g, ""));
+      return count === undefined || found === count ? found : null;
+    }, `the search for ${query} matched ${count ?? "nothing"}`);
+    await box.sendKeys("Escape");
+    await this.env.until(async () => !(await this.field()), `the search for ${query} did not close`);
+    return matched;
   }
 
   /** The search's field, opened from its trigger when it is not already open. */

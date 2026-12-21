@@ -121,7 +121,7 @@ test("rules are validated over the graph's triples: what fails, what conforms, a
 
   // A subset picked elsewhere on the page leaves the last check behind, and keeps its tally until
   // Check again: then the rules check the four people in the US, all of whom the Person rule admits.
-  expect(await (await discover.search()).add("country:US", 4)).toBe(4);
+  expect(await (await discover.search()).filter("country:US", 4)).toBe(4);
   await expect.poll(() => discover.kept()).toBe("4");
   const subset = await discover.rules();
   expect(await subset.stale()).toBe("Filter changed since the last check");

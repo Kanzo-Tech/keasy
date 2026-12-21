@@ -12,9 +12,7 @@ COPY web/package.json ./web/
 RUN pnpm install --frozen-lockfile
 COPY api ./api
 COPY web ./web
-# The release the sidebar names (`next.config.ts`); `images.yml` passes the tag.
-ARG KEASY_VERSION=dev
-RUN KEASY_VERSION=$KEASY_VERSION pnpm --filter web run build
+RUN pnpm --filter web run build
 
 FROM node:22-alpine
 

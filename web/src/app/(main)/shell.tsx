@@ -13,6 +13,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AvatarFallback,
+  Badge,
   Button,
   isActivePath,
   Menu,
@@ -46,6 +47,7 @@ import {
 } from "@kanzo-tech/ui";
 
 import { Link } from "@kanzo-tech/navigation/next";
+import { $api } from "@/lib/api/client";
 import { useBranding } from "@/lib/branding-context";
 import { displayRole, ROLE_LABEL, switchable, type Role } from "@/lib/auth/roles";
 import { initials } from "@/lib/ui/format";
@@ -160,8 +162,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         <SidebarIdentityText>
                           <SidebarIdentityLabel>{userName}</SidebarIdentityLabel>
                           <SidebarIdentityDescription>{userEmail}</SidebarIdentityDescription>
-                          {/* The release, as its tag spells it: read here, not chosen. */}
-                          <SidebarIdentityDescription className="tabular-nums">{process.env.KEASY_VERSION}</SidebarIdentityDescription>
                         </SidebarIdentityText>
                       </SidebarIdentity>
                     </div>
@@ -246,6 +246,7 @@ function WorkspaceButton({
   collapsed,
   switching,
   many = false,
+  version,
   ...trigger
 }: {
   name: string;
@@ -256,6 +257,8 @@ function WorkspaceButton({
   collapsed: boolean;
   switching?: string | null;
   many?: boolean;
+  /** The release this workspace's server runs (`/v1/version`); nothing until it answers. */
+  version?: string;
 } & Omit<React.ComponentProps<typeof SidebarMenuButton>, "children">) {
   return (
     <SidebarMenuButton
@@ -280,6 +283,11 @@ function WorkspaceButton({
           {held && <SidebarIdentityDescription>{ROLE_LABEL[held]}</SidebarIdentityDescription>}
         </SidebarIdentityText>
       </SidebarIdentity>
+      {version && (
+        <Badge className="ms-auto shrink-0 tabular-nums group-data-[collapsible=icon]:hidden" size="xs" variant="outline">
+          {version}
+        </Badge>
+      )}
       <Show when={many}>
         <ChevronsUpDown className="ms-auto group-data-[collapsible=icon]:hidden" />
       </Show>
@@ -296,6 +304,9 @@ function WorkspaceSwitcher({ role, collapsed, isMobile }: { role: Role | null; c
   const current = branding.organization;
   const workspaces = switchable(session).map((o) => o.alias);
   const workspaceName = branding.name;
+  // Each organization's server is deployed on its own, so the release is this workspace's, not the web's.
+  // eslint-disable-next-line no-restricted-properties -- a badge: the rail must not suspend or fail on it, and with no answer it is simply absent
+  const { data: release } = $api.useQuery("get", "/v1/version", {}, { staleTime: Infinity });
 
   async function switchTo(slug: string) {
     if (slug === current) return;
@@ -315,6 +326,7 @@ function WorkspaceSwitcher({ role, collapsed, isMobile }: { role: Role | null; c
           name={workspaceName}
           held={role}
           switching={switching}
+          version={release?.version}
         />
       </MenuTrigger>
       <MenuContent className="w-(--reference-width) min-w-56">

@@ -446,7 +446,7 @@ sample's.
 | 1 | Three tables from Spain's statistics office, one mapping | — (the graph's page is read) | *Run* is enabled |
 | 2 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
 | 3 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph().ready()` | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
-| 4 | Find Ourense, the province with most homes empty | `discover.search().filter("Ourense", 2)` | `discover.kept()` → `"2"`: the province and its capital |
+| 4 | Find Ourense, the province with most homes empty | `discover.search().filter("name:Ourense", 2)`: the palette counts the province and its capital | `discover.counts()` → `/^3\.2K nodes/`: closing the palette keeps no filter (see Risks) |
 
 **Numbers** (the GraphAr the run writes; keasy.github.io's `data/stories/housing/checks.sql` runs the same over the copy the site serves)
 
@@ -462,6 +462,13 @@ sample's.
 - The first frame is the graph's page as it stands before a run; what it shows of the mapping is
   the page's, and the subtitle names only the tables and the mapping.
 - Step 2 waits on the run, about 20 s on a laptop: the take holds the page while it runs.
+- A vertex's free text is its title, and Discover titles a vertex by its IRI
+  (`https://housing.example/province/32`), so a bare `Ourense` finds nothing and the canvas labels
+  read as IRIs: step 4 searches `name:Ourense`. With `name` as the title, step 4 could search the
+  bare word.
+- In the first takes, closing the palette after `name:Ourense` left no filter on the page (the count
+  stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 4
+  asserts nothing after the palette.
 
 ---
 

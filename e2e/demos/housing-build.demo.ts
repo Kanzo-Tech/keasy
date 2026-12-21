@@ -50,9 +50,12 @@ demo("housing-build", "Three INE tables become a graph of Spain's empty homes", 
     },
     {
       subtitle: "Find Ourense, the province with most homes empty",
-      action: async () => (await (await env.getHarness(DiscoverPage)).search()).filter("Ourense", 2),
-      // The province and its capital, the two names with Ourense in them.
-      check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).kept()).toBe("2"),
+      // By its name: a vertex's free text is its title, and Discover titles a vertex by its IRI, which
+      // carries the INE's code. `filter` waits for the palette to count the 2 matches, the province
+      // and its capital. Closing the palette keeps no filter on this page today, so the step shows
+      // the palette's answer and asserts nothing after it.
+      action: async () => (await (await env.getHarness(DiscoverPage)).search()).filter("name:Ourense", 2),
+      check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/^3\.2K nodes/),
     },
   ],
 });

@@ -57,6 +57,7 @@ import { DashboardStoreProvider } from "./_parts/dashboard-store";
 import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { GraphInfo } from "./_parts/graph-info";
 import { GraphSettings } from "./_parts/graph-settings";
+import { QueryPanel } from "./_parts/query-panel";
 import { RulesBadge } from "./_parts/rules-badge";
 import { useDiscoverState, type PanelId, type ViewId } from "./_parts/discover-url";
 import { Boundary } from "@/components/boundary";
@@ -67,7 +68,7 @@ import { toastError } from "@/lib/errors";
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
  * (Graph · Dashboard), the footer's `ShellDockSwitcher` picks which panel the dock holds (Info · Ask ·
- * Settings) and collapses it when the active icon is pressed again. Both views and every panel read
+ * Query · Settings) and collapses it when the active icon is pressed again. Both views and every panel read
  * one graph and the page's one selection, so a lasso on the canvas filters the dashboard and a rule shown from
  * the rules' badge lights the canvas. `FilterBar`, under the header, is every clause on the page and
  * the dashboard's filters, in either view, without a readout, and ends with the rules' badge. The
@@ -84,27 +85,23 @@ const DashboardView = dynamic(() => import("./_parts/dashboard-view"), {
   loading: () => <Skeleton className="h-full w-full" />,
 });
 
-const QueryView = dynamic(() => import("./_parts/query-view"), {
-  ssr: false,
-  loading: () => <Skeleton className="h-full w-full" />,
-});
-
 const PANELS = [
   { id: "info", label: "Info", icon: InfoIcon },
   { id: "ask", label: "Ask", icon: MessageCircleIcon },
+  { id: "query", label: "Query", icon: DatabaseIcon },
   { id: "settings", label: "Settings", icon: Settings2Icon },
 ] as const satisfies readonly { id: PanelId; label: string; icon: React.ComponentType }[];
 
 const PANEL_BODY: Record<PanelId, React.ComponentType> = {
   info: GraphInfo,
   ask: AskPanel,
+  query: QueryPanel,
   settings: GraphSettings,
 };
 
 const VIEWS = [
   { id: "graph", label: "Graph", icon: NetworkIcon },
   { id: "dashboard", label: "Dashboard", icon: BarChart3Icon },
-  { id: "query", label: "Query", icon: DatabaseIcon },
 ] as const satisfies readonly { id: ViewId; label: string; icon: React.ComponentType }[];
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {
@@ -202,9 +199,6 @@ function Workspace() {
     return [{ as: type.charAt(0).toLowerCase() + type.slice(1), type }];
   });
   const [{ view, panel }, setDiscover] = useDiscoverState();
-  // Query se crea la primera vez que se abre y después solo se oculta, para no perder la consulta
-  const [queryOpened, setQueryOpened] = useState(view === "query");
-  if (view === "query" && !queryOpened) setQueryOpened(true);
   const panelOpen = panel !== "none";
   // The dock's width while it is open; closed, it collapses to nothing and the main region stays
   // mounted where it is, so the dashboard keeps what the reader filtered.
@@ -267,9 +261,7 @@ function Workspace() {
       {/* The dashboard's filters stay in the bar to change in either view: the dashboard filters the
           graph while it is hidden. Its readout is the page's one count, of what the view shows: the
           vertices in the Graph view, the dashboard's relation in the Dashboard view. */}
-      {/* Hidden, not unmounted, in Query view: Query neither reads nor writes the page's filters, and
-          the bar and the rules' badge come back as they were in Graph and Dashboard. */}
-      <div className="shrink-0" hidden={view === "query"}>
+      <div className="shrink-0">
         <FilterBar
           className="shrink-0 border-b px-3 py-0.5"
           relation={view === "graph" ? verticesOf(graph) : relation}
@@ -298,11 +290,6 @@ function Workspace() {
             <ShellMain className="flex size-full min-h-0 flex-col bg-background">
               <div className="relative min-h-0 flex-1">
                 {view === "graph" && <GraphRegion />}
-                {queryOpened && (
-                  <div className="size-full min-h-0" hidden={view !== "query"}>
-                    <QueryView active={view === "query"} />
-                  </div>
-                )}
                 {/* Hidden, not unmounted, in Graph view: its filters keep filtering the page and stay
                     in the bar as they are drawn in Dashboard, and its charts ask nothing until it is
                     shown again. */}

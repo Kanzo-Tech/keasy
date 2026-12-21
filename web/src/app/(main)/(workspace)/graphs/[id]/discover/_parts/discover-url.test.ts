@@ -39,14 +39,14 @@ describe("Discovery's URL", () => {
 
   it("reads back what it wrote", () => {
     for (const view of ["graph", "dashboard"] as const) {
-      for (const panel of ["info", "ask", "settings", "none"] as const) {
+      for (const panel of ["info", "ask", "query", "settings", "none"] as const) {
         expect(read(write("", { view, panel }))).toEqual({ view, panel });
       }
     }
   });
 
-  it("opens the query view with the dock collapsed", () => {
-    expect(read("view=query")).toEqual({ view: "query", panel: "none" });
-    expect(write("", { view: "query", panel: "none" })).toBe("view=query");
+  it("opens Query in the dock, and reads the old Query view as absent", () => {
+    expect(read("panel=query")).toEqual({ view: "graph", panel: "query" });
+    expect(read("view=query")).toEqual({ view: "graph", panel: "info" });
   });
 });

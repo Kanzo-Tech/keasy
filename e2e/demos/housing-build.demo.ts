@@ -6,23 +6,33 @@ import { api, createGraph } from "../support/stack/api";
 import { demo } from "./record";
 
 /**
- * How keasy.github.io's housing story was built, in keasy: the housing example's mapping, run in the
- * browser, and the graph the story reads, opened in Discover. The story on the site attaches the
+ * How keasy.github.io's housing story was built, in keasy: the housing example's fossil mapping in
+ * the editor, created, run in the browser, and the graph the story reads, opened in Discover. The story on the site attaches the
  * GraphAr this run writes; the video is the same graph made on camera.
  */
 demo("housing-build", "Three INE tables become a graph of Spain's empty homes", {
   async arrange({ page }) {
-    // Created and submitted off camera: the take starts on the graph's page, its mapping shown.
-    const id = await createGraph(page, { name: "Demo · Spanish housing", script: mapping("housing") });
-    await page.goto(`/graphs/${id}`);
-    await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+    // A draft holding the example's mapping, made off camera: the take starts in the editor, the
+    // fossil program on screen, as a user who wrote it would see it.
+    const id = await createGraph(page, { draft: true, name: "Demo · Spanish housing", script: mapping("housing") });
+    await page.goto(`/graphs/new?draft=${id}`);
+    await expect(page.getByRole("button", { name: "Create", exact: true })).toBeEnabled();
     return { id };
   },
 
   steps: ({ id }, { page, env }) => [
     {
-      subtitle: "Three tables from Spain's statistics office, one mapping",
-      check: () => expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled(),
+      subtitle: "Three INE tables, mapped by one fossil program",
+      // The editor checks the program as it opens: Create enabled is the program read without a finding.
+      check: () => expect(page.getByRole("button", { name: "Create", exact: true })).toBeEnabled(),
+    },
+    {
+      subtitle: "Create the graph",
+      action: () => page.getByRole("button", { name: "Create", exact: true }).click(),
+      async check() {
+        await expect(page).toHaveURL(new RegExp(`/graphs/${id}$`));
+        await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+      },
     },
     {
       subtitle: "Run it — the graph is written in your browser",

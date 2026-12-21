@@ -430,23 +430,24 @@ sample's.
 
 - **Not a hero tab:** it plays on keasy.github.io's housing data story, `/stories/housing`, under
   *How it was built*.
-- **Example / seed:** `housing` · `createGraph(page, { name: "Demo · Spanish housing", script: mapping("housing") })`,
-  submitted but not run: the run is on camera.
+- **Example / seed:** `housing` · `createGraph(page, { draft: true, name: "Demo · Spanish housing", script: mapping("housing") })`:
+  a draft, so the editor, the creation and the run are on camera.
 - **The story:** the three INE tables the story reads, mapped by one fossil program, run in the
   browser, and opened as the graph the story's page attaches.
 
 **Arrange (off camera)**
 
-1. Create and submit the graph; `page.goto(/graphs/<id>)`, its *Run* enabled.
+1. Create the draft; `page.goto(/graphs/new?draft=<id>)`, its *Create* enabled.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Three tables from Spain's statistics office, one mapping | — (the graph's page is read) | *Run* is enabled |
-| 2 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
-| 3 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
-| 4 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
+| 1 | Three INE tables, mapped by one fossil program | — (the editor is read: the program, its imports of the three files) | *Create* is enabled: the program has no finding |
+| 2 | Create the graph | click *Create* | the URL is `/graphs/<id>`; *Run* is enabled |
+| 3 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
+| 4 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
+| 5 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
 
 **Numbers** (the GraphAr the run writes; keasy.github.io's `data/stories/housing/checks.sql` runs the same over the copy the site serves)
 
@@ -459,15 +460,15 @@ sample's.
 
 **Risks**
 
-- The first frame is the graph's page as it stands before a run; what it shows of the mapping is
-  the page's, and the subtitle names only the tables and the mapping.
-- Step 2 waits on the run, about 20 s on a laptop: the take holds the page while it runs.
+- Step 1 holds on the editor for the subtitle's reading time only; a viewer reads the program's
+  shape, not every line.
+- Step 3 waits on the run, about 20 s on a laptop: the take holds the page while it runs.
 - A vertex's free text is its title, and Discover titles a vertex by its IRI
   (`https://housing.example/province/32`), so a bare `Ourense` finds nothing and the canvas labels
-  read as IRIs: step 4 searches `name:Ourense`. With `name` as the title, step 4 could search the
+  read as IRIs: step 5 searches `name:Ourense`. With `name` as the title, step 5 could search the
   bare word.
 - In the first takes, closing the palette after `name:Ourense` left no filter on the page (the count
-  stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 4
+  stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 5
   ends on the open palette, its answer held through the tail.
 
 ---

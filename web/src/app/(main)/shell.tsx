@@ -204,6 +204,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </AlertDialog>
               </SidebarMenuItem>
             </SidebarMenu>
+            {/* The release this is, as the kanzo-ui `keasy` showcase has it: text read once, not a
+                menu row. Collapsed, it fades as the group labels do and keeps its line, so the
+                user row above does not move. */}
+            <p className="truncate px-2 text-sidebar-foreground/70 text-xs tabular-nums transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none">
+              keasy {process.env.KEASY_VERSION}
+            </p>
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>

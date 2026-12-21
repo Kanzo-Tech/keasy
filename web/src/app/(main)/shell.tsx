@@ -175,6 +175,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <LogOut />
                       Log out
                     </MenuItem>
+                    <MenuSeparator />
+                    {/* The release, as its tag spells it: the menu's last line, read and not chosen. */}
+                    <div className="px-2 py-1.5 text-muted-foreground text-xs tabular-nums">{process.env.KEASY_VERSION}</div>
                   </MenuContent>
                 </Menu>
 
@@ -204,11 +207,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </AlertDialog>
               </SidebarMenuItem>
             </SidebarMenu>
-            {/* The release this is, as the kanzo-ui `keasy` showcase has it: text read once, not a
-                menu row. Collapsed, it is hidden. */}
-            <p className="truncate px-2 text-sidebar-foreground/70 text-xs tabular-nums group-data-[collapsible=icon]:hidden">
-              {process.env.KEASY_VERSION}
-            </p>
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>

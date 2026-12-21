@@ -41,8 +41,10 @@ demo("housing-build", "Three INE tables become a graph of Spain's empty homes", 
       subtitle: "52 provinces and 3,139 towns, each in its province",
       async action() {
         await page.getByRole("button", { name: "Explore" }).click();
-        const discover = await env.getHarness(DiscoverPage);
-        await (await discover.graph()).ready();
+        const graph = await (await env.getHarness(DiscoverPage)).graph();
+        await graph.ready();
+        // Framed, so the poster is the graph and not the empty grid its first frames draw.
+        await graph.frame();
       },
       // 52 + 3,139 vertices, 3,139 edges: `checks.sql` in keasy.github.io's data/stories/housing.
       check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/^3\.2K nodes · 3\.1K edges/),
@@ -51,11 +53,15 @@ demo("housing-build", "Three INE tables become a graph of Spain's empty homes", 
     {
       subtitle: "Find Ourense, the province with most homes empty",
       // By its name: a vertex's free text is its title, and Discover titles a vertex by its IRI, which
-      // carries the INE's code. `filter` waits for the palette to count the 2 matches, the province
-      // and its capital. Closing the palette keeps no filter on this page today, so the step shows
-      // the palette's answer and asserts nothing after it.
-      action: async () => (await (await env.getHarness(DiscoverPage)).search()).filter("name:Ourense", 2),
-      check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/^3\.2K nodes/),
+      // carries the INE's code. The palette is left open on its answer, the province and its capital,
+      // for the subtitle's reading time and the tail: closing it kept no filter on this page in the
+      // takes, so the answer is what the step shows. `GraphSearch.filter` closes the palette, so the
+      // two calls are Playwright's own.
+      async action() {
+        await page.getByRole("button", { name: /Find anything in the graph/ }).click();
+        await page.getByRole("combobox").fill("name:Ourense");
+      },
+      check: () => expect(page.getByText(/^2 matches\b/)).toBeVisible(),
     },
   ],
 });

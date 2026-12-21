@@ -445,8 +445,8 @@ sample's.
 | --- | --- | --- | --- |
 | 1 | Three tables from Spain's statistics office, one mapping | — (the graph's page is read) | *Run* is enabled |
 | 2 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
-| 3 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph().ready()` | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
-| 4 | Find Ourense, the province with most homes empty | `discover.search().filter("name:Ourense", 2)`: the palette counts the province and its capital | `discover.counts()` → `/^3\.2K nodes/`: closing the palette keeps no filter (see Risks) |
+| 3 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
+| 4 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
 
 **Numbers** (the GraphAr the run writes; keasy.github.io's `data/stories/housing/checks.sql` runs the same over the copy the site serves)
 
@@ -468,7 +468,7 @@ sample's.
   bare word.
 - In the first takes, closing the palette after `name:Ourense` left no filter on the page (the count
   stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 4
-  asserts nothing after the palette.
+  ends on the open palette, its answer held through the tail.
 
 ---
 

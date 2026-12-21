@@ -160,6 +160,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         <SidebarIdentityText>
                           <SidebarIdentityLabel>{userName}</SidebarIdentityLabel>
                           <SidebarIdentityDescription>{userEmail}</SidebarIdentityDescription>
+                          {/* The release, as its tag spells it: read here, not chosen. */}
+                          <SidebarIdentityDescription className="tabular-nums">{process.env.KEASY_VERSION}</SidebarIdentityDescription>
                         </SidebarIdentityText>
                       </SidebarIdentity>
                     </div>
@@ -175,9 +177,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <LogOut />
                       Log out
                     </MenuItem>
-                    <MenuSeparator />
-                    {/* The release, as its tag spells it: the menu's last line, read and not chosen. */}
-                    <div className="px-2 py-1.5 text-muted-foreground text-xs tabular-nums">{process.env.KEASY_VERSION}</div>
                   </MenuContent>
                 </Menu>
 

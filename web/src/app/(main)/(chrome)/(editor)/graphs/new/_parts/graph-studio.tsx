@@ -273,7 +273,9 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
       const { data: graph } = await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body });
       return graph!;
     },
-    meta: { invalidates: ["/v1/graphs"] },
+    // The graph's own query too: an editor opened on `?draft=` read it as a draft, and that answer
+    // would otherwise still be what /graphs/<id> draws — Draft and Edit recipe, no Run.
+    meta: { invalidates: ["/v1/graphs", "/v1/graphs/{id}"] },
     onSuccess: (graph) => router.push(`/graphs/${graph.id}`),
     onError: (err, sent) => {
       submittingRef.current = false;

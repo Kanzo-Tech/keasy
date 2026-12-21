@@ -1,0 +1,77 @@
+import { expect } from "@playwright/test";
+
+import { DiscoverPage } from "../support/app";
+import { mapping } from "../support/seeds";
+import { api, createGraph } from "../support/stack/api";
+import { demo } from "./record";
+
+/**
+ * How keasy.github.io's housing story was built, in keasy: the housing example's fossil mapping in
+ * the editor, created, run in the browser, and the graph the story reads, opened in Discover. The story on the site attaches the
+ * GraphAr this run writes; the video is the same graph made on camera.
+ */
+demo("housing-build", "Three INE tables become a graph of Spain's empty homes", {
+  async arrange({ page }) {
+    // A draft holding the example's mapping, made off camera: the take starts in the editor, the
+    // fossil program on screen, as a user who wrote it would see it.
+    const id = await createGraph(page, { draft: true, name: "Demo · Spanish housing", script: mapping("housing") });
+    await page.goto(`/graphs/new?draft=${id}`);
+    await expect(page.getByRole("button", { name: "Create", exact: true })).toBeEnabled();
+    return { id };
+  },
+
+  steps: ({ id }, { page, env }) => [
+    {
+      subtitle: "Three INE tables, mapped by one fossil program",
+      // The editor checks the program as it opens: Create enabled is the program read without a finding.
+      check: () => expect(page.getByRole("button", { name: "Create", exact: true })).toBeEnabled(),
+    },
+    {
+      subtitle: "Create the graph",
+      action: () => page.getByRole("button", { name: "Create", exact: true }).click(),
+      async check() {
+        await expect(page).toHaveURL(new RegExp(`/graphs/${id}$`));
+        await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+      },
+    },
+    {
+      subtitle: "Run it — the graph is written in your browser",
+      action: () => page.getByRole("button", { name: "Run", exact: true }).click(),
+      async check() {
+        await expect
+          .poll(async () => (await api(page).GET("/v1/graphs/{id}", { params: { path: { id } } })).data!.status, {
+            timeout: 120_000,
+            intervals: [1_000, 2_000],
+          })
+          .toBe("completed");
+        await expect(page.getByRole("button", { name: "Explore" })).toBeEnabled();
+      },
+    },
+    {
+      subtitle: "52 provinces and 3,139 towns, each in its province",
+      async action() {
+        await page.getByRole("button", { name: "Explore" }).click();
+        const graph = await (await env.getHarness(DiscoverPage)).graph();
+        await graph.ready();
+        // Framed, so the poster is the graph and not the empty grid its first frames draw.
+        await graph.frame();
+      },
+      // 52 + 3,139 vertices, 3,139 edges: `checks.sql` in keasy.github.io's data/stories/housing.
+      check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/^3\.2K nodes · 3\.1K edges/),
+      poster: true,
+    },
+    {
+      subtitle: "Find Ourense, the province with most homes empty",
+      // By its name: a vertex's free text is its title, and Discover titles a vertex by its IRI, which
+      // carries the INE's code. The palette is left open on its answer, the province and its capital,
+      // for the subtitle's reading time and the tail: closing it kept no filter on this page in the
+      // takes, so the answer is what the step shows. `GraphSearch.filter` closes the palette, so the
+      // two calls are Playwright's own.
+      async action() {
+        await page.getByRole("button", { name: /Find anything in the graph/ }).click();
+        await page.getByRole("combobox").fill("name:Ourense");
+      },
+      check: () => expect(page.getByText(/^2 matches\b/)).toBeVisible(),
+    },
+  ],
+});

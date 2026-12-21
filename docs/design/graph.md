@@ -1,6 +1,6 @@
 # The graph keasy reads
 
-Status: written against fossil 0.3.0-alpha.40, `@kanzo-tech/graphar` 0.1.0-alpha.9 and kanzo-ui
+Status: written against fossil 0.3.0-alpha.43, `@kanzo-tech/graphar` 0.1.0-alpha.9 and kanzo-ui
 0.53, and run against them in keasy's tests; the end-to-end suite runs it against the dev stack.
 
 A run is fossil's plan and graphar's writer. fossil runs nothing: `program.compile()` is the
@@ -65,55 +65,6 @@ rudof reading graphar's columns as they are, which makes the view a name.
 
 The overview's vertex and edge tables are the `Graph`'s `vertexTypes` and `edgeTypes`, with their
 counts and properties as the graph document and its chunks say them.
-
-## A graph built before this is not read; build it again
-
-**There is no compatibility.** keasy attaches `graph.graph.yml`. A graph that fossil's former
-executor wrote is `fossil.graph.yml`, with no mapping named in its `extra_info`, so neither the attach
-nor `rdf` reads it; attaching it fails as `unreadable`, and keasy says so in its own words under the
-code `graph/unreadable`: *This graph's files cannot be read. It was built before graphs were written
-as Apache GraphAr, or its files are damaged. Build it again to open it.*
-
-What keasy stores about a graph's output is `folder` (where the output lands under the sink), and it
-is not read to open a graph: the page mounts the job and reads `graph.graph.yml` under it. So
-**nothing in the database needs rewriting, and every completed graph needs to be run again**: *Run*
-on the graph writes the graph under the same folder; the earlier files stay there, unread, and go
-with the folder.
-
-A saved dashboard is a spec per relation of the join graph (`byRelation`) and kanzo-ui 0.51 keys it by
-pattern (`byPattern`), refusing the earlier document. The Dashboard view says so in place of the
-dashboard, and saving one replaces it; nothing is migrated.
-
-*What would reverse it:* a deployment with graphs nobody can run again — the sources gone — and a
-need to read what they hold. Then the graphs are converted once, outside keasy, not read here.
-
-## Ask's offers yield to the person's question
-
-Ask proposes questions to start from (`askOffers`) when the conversation is empty. The local model
-takes its calls in turn, so an offer being generated stands between the person and their own question.
-They now yield: once a question is the person's — typed and sent, handed over by the assistant's link
-(`?q=`), or an answer on its way — no offer starts, and one in flight is stopped (`hasAsked`,
-`ask-handoff.ts`; `ask-panel.tsx` cancels the query's signal). The assistant's question chips are
-not changed: they are written from the preview's graph and held by Ask's oracles, and no model is
-asked for them.
-
-*What would reverse it:* offers that are cheap enough not to be a wait — a model that answers in
-less than the person takes to press Send. Then they run beside the question again.
-
-## A cut-off answer is said as one
-
-`@kanzo-tech/llm` 0.47 rejects a structured answer that the model's context cut off as `llm/truncated`
-(`reason` `context`), where it used to be "No object generated: could not parse the response" or an
-uncoded failure. keasy words it (`lib/errors.ts`): *The answer was cut off. The model ran out of room
-before it finished answering, so nothing was kept. Ask about less at once, or clear the filters and
-ask again.* — in Ask, where the chat draws the error it holds, and in the assistant, where a Task's
-failure is drawn with its code. A generation the person stopped is an `AbortError`, which the AI SDK's chat takes
-as a stop and not a failure; text cut off by the context is returned with the finish `length`, which no screen of
-keasy shows yet (nothing here asks the model for free text).
-
-*What would reverse it:* a cut-off answer that a retry with less would have fixed without the person
-— then the Task retries with a smaller graph in its prompt, and this message is what is left when the
-retry fails too.
 
 ## An import writes the same graph with no program
 

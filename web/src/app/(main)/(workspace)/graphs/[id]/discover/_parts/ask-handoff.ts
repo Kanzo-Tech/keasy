@@ -64,6 +64,9 @@ export function useHandedQuestion(send: (question: string) => void, ready: boole
  * The offers Ask proposes are for an empty conversation and for nothing else — one generated while
  * the model is busy with a person's own question waits that question out (the local model takes calls
  * in turn), so they yield: they do not start, and one in flight is stopped.
+ *
+ * *What would reverse it:* offers cheap enough not to be a wait, a model that answers in less time
+ * than the person takes to press Send. Then they run beside the question again.
  */
 export function hasAsked({ handed, messages, status }: { handed: boolean; messages: number; status: string }): boolean {
   return handed || messages > 0 || status === "submitted" || status === "streaming";

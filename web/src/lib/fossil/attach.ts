@@ -37,6 +37,8 @@ async function attached(engine: Engine, name: string, where: Where, signal: Abor
     // eslint-disable-next-line no-restricted-syntax -- the attach's own failure is the one thrown below; a release that also failed adds nothing the person can act on
     await where.release().catch(() => undefined);
     // GraphAr's refusal is its own grammar (`unreadable`, `invalid`); the screen speaks `area/kind`.
+    // A graph written before graphs were GraphAr (`fossil.graph.yml`) lands here too, and is not
+    // converted: it is run again. What would reverse it: graphs nobody can run again whose data is needed.
     if (failure instanceof GraphArError) {
       throw new ClientError("graph/unreadable", "This graph's files cannot be read.", failure.message, { cause: failure });
     }

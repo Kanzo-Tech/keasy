@@ -33,7 +33,8 @@ export function PreviewTab({ preview, questions, onAnswered }: { preview: Previe
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
         <span className="flex items-center gap-2">
           <Sparkles aria-hidden className="size-4 text-primary" />
-          Your data over its first {ROWS} rows
+          Preview
+          <span className="font-normal text-muted-foreground text-sm">· first {ROWS} rows of each file</span>
         </span>
         {preview.state === "running" && graph && (
           <span className="flex items-center gap-1.5 font-normal text-muted-foreground text-sm" role="status">
@@ -54,11 +55,6 @@ export function PreviewTab({ preview, questions, onAnswered }: { preview: Previe
         >
           <Answers graph={graph} onAnswered={onAnswered} questions={questions} />
         </div>
-      )}
-      {graph && questions.length > 0 && (
-        <p className="text-muted-foreground text-sm">
-          These are the first {ROWS} rows of each file. The whole graph counts every row.
-        </p>
       )}
     </section>
   );

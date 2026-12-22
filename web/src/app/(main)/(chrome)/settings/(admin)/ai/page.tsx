@@ -25,10 +25,10 @@ import {
   SectionRoot,
   SectionTitle,
   SectionTitleGroup,
-  Skeleton,
   toast,
 } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
+import { FormSkeleton, HeaderSkeleton } from "@/components/skeletons";
 import { $api, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { coded } from "@/lib/errors";
@@ -65,8 +65,8 @@ export default function AiModelPage() {
         <Loading>
           <SectionRoot>
             <SectionBody scale="page">
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-40 w-full" />
+              <HeaderSkeleton />
+              <FormSkeleton />
             </SectionBody>
           </SectionRoot>
         </Loading>

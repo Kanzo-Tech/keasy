@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSession } from "@kanzo-tech/auth";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronsUpDown, GalleryVerticalEnd, Loader2, LogOut, Settings } from "lucide-react";
+import { ArrowLeft, Check, ChevronsUpDown, GalleryVerticalEnd, Loader2, LogOut, Search, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   AlertDialog,
@@ -15,6 +15,8 @@ import {
   AvatarFallback,
   Badge,
   Button,
+  Kbd,
+  KbdGroup,
   isActivePath,
   Menu,
   MenuContent,
@@ -54,6 +56,7 @@ import { initials } from "@/lib/ui/format";
 import { generateBreadcrumbs, getSidebarRoutes } from "@/app/(main)/_parts/route-config";
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
+import { CommandPalette } from "@/components/command-palette";
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -84,6 +87,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [headerEnd, setHeaderEnd] = useState<HTMLElement | null>(null);
+  const [searching, setSearching] = useState(false);
+  // Discover's ⌘K searches the graph it shows; everywhere else it is the workspace's palette.
+  const discovering = /^\/graphs\/[^/]+\/discover/.test(pathname);
 
   const role = displayRole(session);
   const routes = getSidebarRoutes();
@@ -211,6 +217,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Sidebar>
       </Show>
 
+      <CommandPalette hotkey={!discovering} onOpenChange={setSearching} open={searching} />
+
       <SidebarInset className="overflow-hidden">
         <ShellHeader className="h-12 min-w-0 flex-row items-center gap-2 px-3">
           {focused ? (
@@ -228,6 +236,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <SearchTrail pathname={pathname} />
           </Suspense>
           <div className="ms-auto flex items-center gap-2 empty:hidden" ref={setHeaderEnd} />
+          {/* Discover's own search, over the graph, takes this place and this key there. */}
+          <Show when={!discovering}>
+            <Button
+              aria-keyshortcuts="Meta+K Control+K"
+              className="ms-auto w-56 justify-start text-muted-foreground max-sm:w-auto"
+              onClick={() => setSearching(true)}
+              size="sm"
+              variant="outline"
+            >
+              <Search />
+              <span className="truncate max-sm:sr-only">Search or jump to…</span>
+              <KbdGroup className="ms-auto max-sm:hidden">
+                <Kbd>⌘</Kbd>
+                <Kbd>K</Kbd>
+              </KbdGroup>
+            </Button>
+          </Show>
         </ShellHeader>
         <HeaderEndContext value={headerEnd}>{children}</HeaderEndContext>
       </SidebarInset>

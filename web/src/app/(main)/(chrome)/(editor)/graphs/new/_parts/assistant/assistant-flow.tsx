@@ -99,7 +99,7 @@ export function AssistantFlow({
 
 /**
  * The conversation over `useAssistant`, from `seed`: the preview of the program the mapping writes,
- * and the whole graph built on request, from the conversation saved first. **Open in the editor** leaves for
+ * and the whole graph built on request, from the conversation saved first. **Edit in Studio** leaves for
  * the studio with the picked files already written as the program's sources.
  */
 function Resumed({
@@ -183,7 +183,7 @@ function Resumed({
       preview={preview}
       program={assistant.mapped}
       questions={questions}
-      status={<ModelStatus />}
+      status={<ModelStatus loading={false} />}
     />
   );
 }

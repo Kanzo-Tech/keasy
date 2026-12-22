@@ -40,8 +40,8 @@ pub struct StorageCredentialsRequest {
     request_body = StorageCredentialsRequest,
     responses(
         (status = 200, description = "A credential that opens the scope's prefix, and only it, for an hour", body = VendedCredentials),
-        (status = 400, description = "Not a storage source, an access the scope does not give, or a location outside the deployment's storage (`store/undeclared`)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "A source read below editor; a graph written below editor, or by anyone but its runner", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Not a storage source, a write to a source that does not accept uploads, or a location outside the deployment's storage (`store/undeclared`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such connection, or no such graph", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A graph read before it completed (`graph/not-completed`), or written before it runs (`graph/not-running`) or after it ended (`graph/ended`)", body = Problem, content_type = "application/problem+json"),
         (status = 502, description = "The storage service, or the cloud behind it, refused to vend", body = Problem, content_type = "application/problem+json"),
@@ -51,7 +51,8 @@ pub struct StorageCredentialsRequest {
 /// Vend a credential over `scope` for `access`. Anyone in the workspace reads a
 /// completed graph's dataset. An editor reads a source connection — Unity
 /// Catalog's temporary path credentials over an external location — to build
-/// a graph, and writes a graph's dataset while it runs, if they are its runner.
+/// a graph, and writes files into one that accepts uploads; they write a graph's dataset
+/// while it runs, if they are its runner.
 /// The credential is vended to the caller: their token goes with the ask.
 pub async fn vend(
     caller: Reader,
@@ -70,10 +71,19 @@ pub async fn vend(
         match req.scope {
             Scope::Connection(name) => {
                 let source = crate::connections::source(&conn, &name)?;
-                caller.ensure(Action::Use, &source)?;
-                if access != Access::Read {
-                    return Err(Refusal::invalid("a source is read, never written"));
-                }
+                // Reading a source uses it; writing one — a file dropped into
+                // it, as into a Unity Catalog volume — operates it, where it
+                // accepts uploads.
+                let action = match access {
+                    Access::Read => Action::Use,
+                    Access::Write if source.target.uploads => Action::Operate,
+                    Access::Write => {
+                        return Err(Refusal::invalid(format!(
+                            "{name:?} does not accept uploads"
+                        )));
+                    }
+                };
+                caller.ensure(action, &source)?;
                 crate::connections::location(&source)?
             }
             Scope::Graph(id) => {

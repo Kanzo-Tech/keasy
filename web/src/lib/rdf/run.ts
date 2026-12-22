@@ -27,7 +27,7 @@ function parts(reference: string): { connection: string; path: string } {
 }
 
 /** The bytes of each file `files` names (`@connection/path`), each connection mounted `read` until they are read. */
-async function readFiles(files: readonly string[], { host, engine, signal }: { host: Host; engine: Engine; signal: AbortSignal }): Promise<RdfFile[]> {
+export async function readFiles(files: readonly string[], { host, engine, signal }: { host: Host; engine: Engine; signal: AbortSignal }): Promise<RdfFile[]> {
   const prefixes = await host.connections({ signal });
   const byConnection = new Map<string, string[]>();
   for (const file of files) {

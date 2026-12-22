@@ -2,20 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Button,
   ButtonGroup,
   ButtonGroupSeparator,
-  Field,
-  FieldLabel,
-  Input,
   Menu,
   MenuContent,
   MenuItem,
   MenuTrigger,
-  ShellDockItem,
-  ShellDockSwitcher,
   Show,
   Spinner,
   Tooltip,
@@ -23,7 +18,7 @@ import {
   TooltipTrigger,
   toast,
 } from "@kanzo-tech/ui";
-import { Check, ChevronDown, FolderTree, Save } from "lucide-react";
+import { Check, ChevronDown, Save } from "lucide-react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { scriptOnly } from "@/lib/fossil/program";
 import { $api, http,  type Schemas } from "@/lib/api/client";
@@ -38,11 +33,13 @@ import { ModePicker } from "./mode-picker";
 import { folderProblem, folderSlug } from "./folder";
 import { FindingsBadge } from "./findings-badge";
 import { nameProblem } from "@/lib/resource-name";
-import { StudioSources } from "./studio-sources";
+import { sourcesOf } from "@/lib/examples";
+import { TitleInput } from "@/components/title-input";
+import { everyFile } from "./sources";
 import { type EditorApi, StudioEditor } from "./studio-editor";
 import { StudioOutput, type OutputValues } from "./studio-output";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
-import { useGraphEditorStore } from "./graph-editor-store";
+import { TEMPLATE, useGraphEditorStore } from "./graph-editor-store";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { counted } from "@/lib/ui/format";
 
@@ -86,14 +83,12 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
   const router = useRouter();
 
   const store = useGraphEditorStore();
-  const [railOpen, setRailOpen] = useState(true);
   const [outputOpen, setOutputOpen] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [editor, setEditor] = useState<EditorApi | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly Diagnostic[]>([]);
   const [inputCount, setInputCount] = useState(0);
-  const [inputsProblem, setInputsProblem] = useState<unknown>(undefined);
   const [saved, setSaved] = useState(true);
 
   // The draft's server id: the `?draft=` the editor arrived with, or the one the
@@ -115,6 +110,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
   const allConnections = settled($api.useSuspenseQuery("get", "/v1/connections"));
   const connections = useMemo(() => storageConnections(allConnections), [allConnections]);
   const formats = settled(useSuspenseQuery(checker.formatsQuery));
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!draft) return;
@@ -137,12 +133,9 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
         .then((rows) => {
           if (!alive) return;
           setInputCount(rows.length);
-          setInputsProblem(undefined);
         })
-        .catch((err: unknown) => {
-          if (!alive) return;
-          setInputCount(0);
-          setInputsProblem(err);
+        .catch(() => {
+          if (alive) setInputCount(0);
         });
     }, 300);
     return () => {
@@ -155,6 +148,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
   // choose, so it is chosen.
   const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
   const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
+  const files = useCallback(() => everyFile(queryClient, sources, formats), [queryClient, sources, formats]);
   useEffect(() => {
     if (sinks.length === 1 && !useGraphEditorStore.getState().sinkConnectionId) {
       store.setSinkConnectionId(sinks[0].name);
@@ -162,12 +156,14 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sinks]);
   const destination = store.sinkConnectionId;
-  const folder = store.folder ?? folderSlug(store.name);
+  // Unnamed, a graph is named for what it reads, as a document is for its first line.
+  const suggested = sourcesOf({ script: store.script })[0] ?? "";
+  const name = store.name.trim() || suggested;
+  const folder = store.folder ?? folderSlug(name);
   const folderValid = folderProblem(folder) === null;
-  const name = store.name.trim();
   const refusedOn = (field: string, value: string) =>
     refused?.field === field && refused.value === value ? refused.message : null;
-  const nameError = nameProblem(store.name) ?? refusedOn("name", name);
+  const nameError = (name ? nameProblem(name) : null) ?? refusedOn("name", name);
   // A folder another graph holds is said by Create's own refusal (409, `data.field` "folder"): there
   // is no asking ahead, which would only race the answer that counts.
   const folderRefused = refusedOn("folder", folder);
@@ -177,7 +173,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
 
   // What stands in Create's way, first thing first: the words its tooltip says,
   // and where pressing it takes the editor to fix it.
-  const blocker: { reason: string; show?: () => void } | null = !store.script.trim()
+  const blocker: { reason: string; show?: () => void } | null = !store.script.trim() || store.script === TEMPLATE
     ? { reason: "Write the program first." }
     : errors > 0
       ? {
@@ -235,7 +231,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
   });
 
   const save = draftMutation.mutate;
-  const savable = !!store.script.trim() && (!!draftId || !!destination);
+  const savable = !!store.script.trim() && store.script !== TEMPLATE && (!!draftId || !!destination);
 
   // The dependency is the CONTENT, not the callback: on a stable `[save]` this
   // would run once at mount and never again, and the strip would say "draft
@@ -313,7 +309,7 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
     return (
       <ModePicker
         onBack={() => router.push("/graphs")}
-        onSelect={(mode) => (mode === "studio" ? store.setCreationMode(mode) : router.push(`/graphs/new/${mode}`))}
+        onSelect={(mode) => (mode === "studio" ? store.setCreationMode(mode) : router.push(`/graphs/new/${mode}${location.search}`))}
       />
     );
   }
@@ -321,26 +317,14 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="@container flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3">
-        <Field className="w-auto" invalid={!!nameError} orientation="horizontal">
-          <FieldLabel className="flex-none">Name</FieldLabel>
-          <Input
-            className="w-64"
-            onChange={(e) => store.setName(e.target.value)}
-            placeholder={`Unnamed ${lower(WORDS.graph)}`}
-            ref={nameRef}
-            size="sm"
-            value={store.name}
-          />
-        </Field>
-        <StudioOutput
-          connections={connections}
-          folderRefused={folderRefused}
-          onChange={onOutputChange}
-          onOpenChange={setOutputOpen}
-          open={outputOpen}
-          values={output}
+        <TitleInput
+          aria-label="Name"
+          invalid={!!nameError}
+          onChange={(e) => store.setName(e.target.value)}
+          placeholder={suggested || `Unnamed ${lower(WORDS.graph)}`}
+          ref={nameRef}
+          value={store.name}
         />
-
         <div className="ms-auto flex items-center gap-1.5">
           <FindingsBadge
             findings={diagnostics}
@@ -422,39 +406,24 @@ function GraphStudio({ draft }: { draft?: Schemas["Graph"] }) {
         documents={store.documents}
         onProgramChange={store.setScript}
         program={store.script}
-        rail={
-          railOpen
-            ? {
-                label: "Sources",
-                onClose: () => setRailOpen(false),
-                content: (
-                  <StudioSources
-                    connections={sources}
-                    action={{ kind: "insert", onInsert: (text) => editor?.insert(text) }}
-                    problem={inputsProblem}
-                    formats={formats}
-                  />
-                ),
-              }
-            : null
-        }
+        files={files}
+        rail={null}
       />
 
       <div className="flex h-8 shrink-0 flex-row items-center gap-2 border-t px-3 text-muted-foreground text-xs">
         <span className="truncate">
-          {counted(inputCount, "reference")}
-          {" · "}
-          {draftMutation.isPending ? "saving…" : saved ? "draft saved" : "unsaved changes"}
+          {store.script === TEMPLATE
+            ? "A new program: nothing to save yet"
+            : `${counted(inputCount, "reference")} · ${draftMutation.isPending ? "saving…" : saved ? "draft saved" : "unsaved changes"}`}
         </span>
-        {/* The rail's one panel, switched as Discovery's dock is: pressed again, it collapses. */}
-        <ShellDockSwitcher
-          aria-label="Sources"
-          className="ms-auto"
-          onValueChange={(next) => setRailOpen(next === "sources")}
-          value={railOpen ? "sources" : null}
-        >
-          <ShellDockItem icon={FolderTree} label="Sources" value="sources" />
-        </ShellDockSwitcher>
+        <StudioOutput
+          connections={connections}
+          folderRefused={folderRefused}
+          onChange={onOutputChange}
+          onOpenChange={setOutputOpen}
+          open={outputOpen}
+          values={output}
+        />
       </div>
 
       <UnsavedChangesGuard dirty={dirty} />

@@ -47,6 +47,7 @@ pub async fn ensure_declared(db: &Database, path: &str) {
             request.target,
             &Actor::bootstrap(),
             None,
+            crate::connections::Commit::Store,
         )
         .await
         {

@@ -1,6 +1,6 @@
 "use client";
 
-import {  useState } from "react";
+import { useState } from "react";
 import { Compass, Copy, Ellipsis, Pencil, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -161,7 +161,7 @@ export function GraphHeader({ id }: { id: string }) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="flex flex-wrap gap-x-1">
                 <Provenance of={graph} />
-                {graph.runner && graph.started_at && (
+                {graph.runner && graph.started_at && graph.status !== "completed" && (
                   <span>
                     · last {lower(WORDS.run)} by {runnerName(graph.runner, me)}, {formatDate(graph.started_at)}
                   </span>
@@ -170,7 +170,6 @@ export function GraphHeader({ id }: { id: string }) {
               {graph.output && (
                 <Copyable label={`the ${lower(WORDS.output)} location`} value={graph.output} />
               )}
-              <Copyable label={`the ${lower(WORDS.graph)}'s id`} shown={graph.id.slice(0, 8)} value={graph.id} />
             </div>
           </SectionDescription>
           {graph.status === "running" && (

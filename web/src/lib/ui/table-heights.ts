@@ -7,12 +7,9 @@
  * the section's body, the bordered box may shrink, and the table's wrapper, a scroll container,
  * shrinks with it (its automatic minimum is zero) and scrolls. `maxHeight` only keeps that wrapper a
  * scroll container, so the header pins to it and a wide table still scrolls sideways.
- *
- * One table inside a page (a wizard step, a graph's schema) stops where the dashboard's table tile does.
  */
 export const PAGE_TABLE = {
   root: "flex min-h-0 flex-1 flex-col",
   content: "flex min-h-0 flex-col",
   maxHeight: "100%",
 } as const;
-export const PART_TABLE_HEIGHT = "28rem";

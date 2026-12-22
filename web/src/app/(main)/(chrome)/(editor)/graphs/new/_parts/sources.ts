@@ -1,7 +1,8 @@
 import type { Format } from "@fossil-lang/types";
 import { bindingName, formatFor } from "@fossil-lang/wasm";
 import { createTreeCollection } from "@kanzo-tech/ui";
-import type { Schemas } from "@/lib/api/client";
+import { $api, type Schemas } from "@/lib/api/client";
+import type { QueryClient } from "@tanstack/react-query";
 import { reference, type StorageConnection } from "@/lib/connections";
 
 /**
@@ -107,6 +108,53 @@ export async function childrenOf(
   }
   const byName = (a: SourceNode, b: SourceNode) => a.name.localeCompare(b.name);
   return [...[...folders.values()].sort(byName), ...files.sort(byName)];
+}
+
+/**
+ * Every readable file of one connection's listing, flat, each with its whole line: what a search over
+ * every file shows, where the tree shows a folder at a time.
+ */
+export async function filesOf(
+  c: StorageConnection,
+  listing: readonly Schemas["FileEntry"][],
+  formats: readonly Format[],
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<SourceFile[]> {
+  const at = `@${c.name}/`;
+  const files: SourceFile[] = [];
+  for (const { path, size } of listing) {
+    const ref = reference(c, path);
+    if (!ref.startsWith(at)) continue;
+    const rest = ref.slice(at.length);
+    const read = readerOf(rest, formats);
+    if (!read) continue;
+    const name = rest.slice(rest.lastIndexOf("/") + 1);
+    files.push({
+      id: `${c.name}:${path}`,
+      name: rest,
+      kind: "file",
+      reader: read.format.name,
+      line: `${await bindingName(name, { signal })} := io.${read.format.name}("${ref}")`,
+      reference: ref,
+      size,
+      vocabulary: read.vocabulary,
+    });
+  }
+  return files.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Every readable file of every source, from each one's listing, cached as the rest of the app caches
+ * it. A source that cannot be listed offers nothing here; its own page says why.
+ */
+export async function everyFile(client: QueryClient, sources: readonly StorageConnection[], formats: readonly Format[]) {
+  const listed = await Promise.allSettled(
+    sources.map(async (c) => {
+      const { files } = await client.fetchQuery($api.queryOptions("get", "/v1/connections/{name}/files", { params: { path: { name: c.name } } }));
+      return filesOf(c, files, formats);
+    }),
+  );
+  return listed.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
 }
 
 /**

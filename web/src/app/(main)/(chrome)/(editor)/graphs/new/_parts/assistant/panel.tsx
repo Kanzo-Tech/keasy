@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { Code } from "lucide-react";
 import { splitWords } from "@/lib/words";
 import {
   Badge,
@@ -32,30 +32,26 @@ export interface AssistantPanelProps {
   questions: readonly Question[];
   /** What the preview's Ask answered to a question. */
   onAnswered: Answered;
-  /** There is a program: **Open in the editor** opens it, and the graph can be built from it. */
+  /** There is a program: **Edit in Studio** opens it, and the graph can be built from it. */
   program: Program | null;
-  /** Decisions with no safe answer still to take: the build waits on them. */
-  open: number;
   /** The conversation was built from, or is building: nothing more to build here. */
   done: boolean;
   onEditor: () => void;
   onBuild: () => void;
-  /** Leads to the first decision the build waits on, in the conversation. */
-  onOpen: () => void;
 }
 
 /**
  * Beside the conversation, as Claude's artifact pane is: what the assistant found, always on screen,
- * and the actions on the graph it is making — **Open in the editor** and **Build the graph**, which
- * says what it waits on (docs/design/assistant.md, *The panel*).
+ * and the actions on the graph it is making — **Edit in Studio** and **Build the graph**
+ * (docs/design/assistant.md, *The panel*).
  */
 export function AssistantPanel(props: AssistantPanelProps) {
-  const { tab, onTab, open, program, done } = props;
+  const { tab, onTab, program, done } = props;
   // Asked for before there is anything to preview, the panel stays on Data.
   const shown = tab === "preview" && !previewable(props.preview) ? "data" : tab;
   return (
     <Tabs className="flex min-h-0 flex-1 flex-col" onValueChange={(d) => onTab(d.value as PanelTab)} value={shown}>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2">
         <TabsList>
           <TabsTrigger value="data">Data</TabsTrigger>
           <TabsTrigger disabled={!previewable(props.preview)} value="preview">
@@ -64,25 +60,17 @@ export function AssistantPanel(props: AssistantPanelProps) {
         </TabsList>
         {/* The actions on the graph come once there is a program to act on. */}
         {program !== null && (
-          <div className="ms-auto flex flex-wrap items-center gap-2">
+          <div className="ms-auto flex items-center gap-1.5">
             <Button onClick={props.onEditor} size="sm" title="Write the shapes and the program yourself" variant="ghost">
-              Open in the editor
-              <ExternalLink aria-hidden className="size-3.5" />
+              <Code aria-hidden />
+              Edit in Studio
             </Button>
             {!done && (
-              <Button disabled={open > 0} onClick={props.onBuild} size="sm">
+              <Button onClick={props.onBuild} size="sm">
                 Build the graph
               </Button>
             )}
           </div>
-        )}
-        {program !== null && !done && open > 0 && (
-          <p className="basis-full text-end text-muted-foreground text-xs" data-waits="">
-            The build waits on{" "}
-            <Button className="h-auto p-0 text-xs" onClick={props.onOpen} variant="link">
-              {open === 1 ? "1 question with no safe answer" : `${open} questions with no safe answer`}
-            </Button>
-          </p>
         )}
       </div>
       <TabsContent className="min-h-0 flex-1 overflow-auto p-4" value="data">

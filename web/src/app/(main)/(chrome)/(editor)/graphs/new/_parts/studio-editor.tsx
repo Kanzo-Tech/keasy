@@ -22,6 +22,8 @@ import type { FossilProgram } from "@fossil-lang/wasm";
 import type { Program } from "@/lib/fossil/program";
 import * as checker from "@/lib/fossil/checker";
 import { useSourceDescriptors } from "./use-source-descriptors";
+import { fileCompletions } from "./file-completions";
+import type { SourceFile } from "./sources";
 
 /** The chrome a floating cluster wears — the same utilities the canvas controls use. */
 const FLOATING = "rounded-lg border bg-card shadow-sm";
@@ -41,6 +43,7 @@ export function StudioEditor({
   onProgramChange,
   onDiagnostics,
   onEditor,
+  files,
   rail,
 }: {
   program: string;
@@ -51,6 +54,8 @@ export function StudioEditor({
   onDiagnostics: (rows: readonly Diagnostic[]) => void;
   /** The editor's API, again whenever the view behind it changes. */
   onEditor: (editor: EditorApi) => void;
+  /** Every file the program may read, offered when `@` is typed. */
+  files: () => Promise<readonly SourceFile[]>;
   /** The panel beside the program, under a header with its name and a close button; none, no rail. */
   rail: { label: string; onClose: () => void; content: React.ReactNode } | null;
 }) {
@@ -80,6 +85,7 @@ export function StudioEditor({
         ? [
             // The gutter is a caller's to install (`CodeEditor` themes the lint UI, ships none of it).
             lintGutter(),
+            fileCompletions(files),
             fossil(opened, {
               // The program's own diagnostics, coded — a check that threw included, as the one
               // diagnostic the linter draws for it — so nothing reads "Valid" over a failed check.
@@ -94,7 +100,7 @@ export function StudioEditor({
             }),
           ]
         : [],
-    [opened, onDiagnostics],
+    [opened, onDiagnostics, files],
   );
 
   // Each `@conn/path` binding is described in the browser with a credential vended for its

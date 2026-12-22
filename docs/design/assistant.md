@@ -5,7 +5,7 @@ intent; the guided chat and its three steps, `model`, `mapping` and `requirement
 fossil's profile with no model ([below](#the-three-steps-and-the-one-task)); the conversation kept, the
 preview run in memory, and the build; and, of [a conversation beside its graph](#a-conversation-beside-its-graph)
 (decided 2026-10-20), the panel beside the conversation with *Data* and *Preview*, no question that
-blocks but the build, one working line, a shell of its own and the phone's sheet, one **+** with file
+blocks, the build included, the first question on offer asked on its own, one working line, a shell of its own and the phone's sheet, one **+** with file
 cards, and a dataset's vocabulary as a file beside it. **Decided, not built:** the panel's *Your graph*
 tab and the questions marked on it, *Upload files* and *From an existing graph* in the **+**, and the
 schema and the program drawn on one diagram with React Flow and ELK; each says so where it is
@@ -74,9 +74,10 @@ what was taken, and *Change* opens the question under it; the options are not dr
 reverses the rule that said an assumption's options are always in place, with no *Change*, because
 they were a second door to the options of the decision it assumed for, and nobody read them as one —
 the artifact the thread was designed in (*Asistente en un hilo*) draws the line alone, and a grid of
-radios under every assumption turned a line into a form. A decision with no safe answer is the
-opposite case and keeps its options in the open, because the build waits on it. *What would reverse
-it:* people who change an assumption and do not find *Change* — a line that reads as plain text —
+radios under every assumption turned a line into a form. Every decision is such a line now
+([below](#assumptions-instead-of-blocks)), said in the same message as what was found — *I found
+awards, laureates and institutions. Details are under Data.* — so the thread opens on one short turn,
+not a paragraph and a form. *What would reverse it:* people who change an assumption and do not find *Change* — a line that reads as plain text —
 then the options are in place again, and the line is their heading.
 *What would reverse the whole rule:* a transcript read away from its options — exported, or shown
 where they cannot be drawn — where the choice has to be said in words; then a decision answered is a
@@ -196,9 +197,8 @@ question*.
 
 ![A question marked on the graph, answered in the conversation](assistant/question-on-graph.png)
 
-**No question blocks.** Each has a default the graph and the preview already use, and an answer only
-changes them — a question with no safe answer included: its default is what the rows say, and only
-**Build the graph** waits on it ([below](#assumptions-instead-of-blocks)). **A question has one door: the conversation**, as one-click options under the message
+**No question blocks.** Each has a default the graph, the preview and the build already use, and an
+answer only changes them ([below](#assumptions-instead-of-blocks)). **A question has one door: the conversation**, as one-click options under the message
 that raised it. On the graph, the thing a question is about carries a **?**, and clicking it scrolls
 the conversation to that question and lights it — it opens no popover and offers no options of its own.
 Answered, the **?** goes, and the graph and the preview change.
@@ -232,9 +232,13 @@ What the person sees, and when, for the Nobel files (design targets, as above):
 | ~2 s | *Data*: each file, its rows, columns, keys and links | fossil's profile — no model |
 | ~3 s | *Your graph*: the kinds of thing by file, the links, the counts | fossil's profile ([`model`](#model--structure-and-names-from-the-profile)) |
 | as the model writes | names in the person's words; the open questions | the model |
-| seconds after | *Preview*: two or three answers over 200 rows | the page's engine |
+| seconds after | *Preview*: the first question on offer, answered over 200 rows | the page's engine |
 
 The smile is the *Preview*: real answers about one's own data, before a single question is answered.
+**The panel never opens empty**: once the preview can answer and the chips are written, the first one
+is asked on its own, as if taken, and the panel turns to *Preview* — so the first thing seen there is
+a chart, not *Ask a question in the conversation*. Once per conversation: a question removed is not
+asked again, and a conversation reopened with questions asks none (2026-12-22).
 Each answer runs the preview again — 200 rows, seconds — and never the graph: **Build the graph**, at
 the end, is the one run over every row.
 
@@ -292,8 +296,12 @@ the same subpath.
 
 ### The model badge in the page's header
 
-*Model ready* (`ModelStatus`, kanzo-ui's `ModelBadge`) sits at the end of the page's own header, the
-shell's, through `HeaderEnd` as Discover's controls do. The trail reads *Dashboard › Graphs › New
+The model's badge (`ModelStatus`, kanzo-ui's `ModelBadge`) sits at the end of the page's own header, the
+shell's, through `HeaderEnd` as Discover's controls do, **and only says what is wrong**: a model that
+failed to load, with its retry, or one outside the device (#210). Ready, or still loading, it says
+nothing (`loading={false}`) — the assistant waits on the model only for a typed question, and the
+*Preview* says so in place (*Preparing the model to answer your questions…*); a green *Model ready*
+in a demo's header was a thing to read that said nothing to do (2026-12-22). The trail reads *Dashboard › Graphs › New
 graph*, and once the conversation has built a graph, the graph's name in its place
 (`/graphs/new/assistant?graph=<id>`, as `?draft=` names a recipe). **The assistant's top bar goes**: its *Graphs*
 and *New graph* repeated the breadcrumbs beside it, and its other button, **Advanced**, becomes an
@@ -368,16 +376,16 @@ the sample graph, seen in Discover, not a technical checklist. Their queries are
 the shapes, not the mapping, and the person confirms them before they are frozen as tests, so the
 test and the code do not come from the same source.
 
-**Assumptions instead of blocks.** A decision with a safe default — *is "share" a fraction of the
-prize or an amount?* — is taken, said as an assumption, and changed later. A decision with **no safe
-answer** — *when two people share a Nobel, is it one award or two?* — blocks nothing either: the graph
-and the *Preview* take what the rows say (one award per row of `awards.csv`), the question stays open
-with its **?**, and only **Build the graph** waits on it, saying *1 question with no safe answer* and
-leading to it. The preview is cheap to run again and is where the answer is judged; the build is the
-one thing that is not, so it is the one thing that waits. Decided 2026-10-20 over a question that held
-the thread until answered, which put the first answer — time to smile — behind the person's reply.
-*What would reverse it:* people who build without reading the question, because a disabled button
-is easy to read as broken — then the build takes the default too and says which, as an assumption.
+**Assumptions instead of blocks.** Every decision is taken at the option fossil recommends — the
+first, the safest — and said as an assumption, *I assumed: Only a link: awards → institutions ·
+Change*, changed later behind **Change**. That includes the one with two right answers — *is a row
+of affiliations only a link, or a thing counted on its own?*: the graph, the *Preview* and the build
+all take the recommended option, so **Build the graph** is on from the start. Decided 2026-12-22,
+reversing 2026-10-20, which kept that decision open and the build waiting on it (*1 question with no
+safe answer*): a disabled button read as broken, and the wait was the one thing between the preview
+and a graph — the reversal that decision named. *What would reverse it:* graphs built at a default
+their person would not have taken, found after the fact — then the decision is asked again before the
+build, in the conversation, with its options in the open.
 
 **What would reverse it:** an evaluation where people finish faster, or with fewer corrections after
 the fact, in a wizard than in the guided chat — then the turns become screens again, over the same
@@ -418,8 +426,8 @@ the rest in the background, the way fossil's profile already splits.
 - **Decisions** are fossil's ambiguities, worded by keasy (`decisionOf`): which column identifies a
   type (`key/<source>`) and which of two columns keeps a name (`name/<type>/<name>`), each assumed at
   the option fossil stood at; and whether a link file's row is a link or a thing counted on its own
-  (`count/<source>`), which blocks the build (`assumedOf`). The person's picks go back to `infer` as
-  `choices`.
+  (`count/<source>`). Each is assumed at the option fossil stands at (`Ambiguity.chosen`), and none
+  blocks. The person's picks go back to `infer` as `choices`.
 - **What it fills**: `understanding.relations` — one line per type with a real example from the
   sample rows (`relationsOf`) — and `decisions`.
 - *What would reverse it:* a model fossil cannot infer that keasy's person needs — then it is
@@ -440,9 +448,11 @@ the rest in the background, the way fossil's profile already splits.
 
 ### `requirements` — questions the preview's graph can answer
 
-- **Written** (`offersOf`) as Ask's specs over the preview's graph: for each edge type a count of its
-  sources by the one they reach (*Awards count by laureate*), and for each vertex type a count by its
-  first date or category-like property; four at most, as chips. A name is said as given.
+- **Written** (`offersOf`) as Ask's specs over the preview's graph, worded as a person asks: for each
+  edge type a count of its sources by the one they reach (*Which laureate has the most awards?*), and
+  for each vertex type a count by its first date or category-like property (*How are laureates split
+  by gender?*, *… spread over birth date?*); four at most, as chips. A type is named by its file, so it
+  reads as a plural, and an edge or property by its column, so as a singular; neither is inflected.
 - **Oracle**: Ask's own (`verify` of the `ask` Task) over that graph and its engine — it holds every
   chip's spec, or the chip is not offered. So the chips wait for the preview (`useOffers`), which is
   the graph the person will have; nothing predicts it.
@@ -741,7 +751,8 @@ Ask's panel does: `usePreloadModel` calls `loadLocalModel` once per page, in the
 page works without the model meanwhile. How it stands is `@kanzo-tech/llm/local`'s `localModelLoad`,
 drawn as kanzo-ui 0.45's `ModelBadge` (`ModelStatus`) in Ask's composer and the page's header over the
 assistant —
-*Preparing the model · 42%*, *Model ready*, or *Model failed* with the problem behind it; a question
+*Preparing the model · 42%* (Ask's composer only), or *Model failed* with the problem behind it, and
+nothing once it is ready; a question
 asked meanwhile waits for it. WebLLM keeps it in
 Cache Storage, behind `navigator.storage.persist()`. Not yet: versioning — the old one serving until
 the new one is whole. *What would reverse it:* people who open graphs and never ask, on metered

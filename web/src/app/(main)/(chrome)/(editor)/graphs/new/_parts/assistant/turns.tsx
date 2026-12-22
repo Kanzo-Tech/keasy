@@ -10,7 +10,6 @@ import {
   Question,
   QuestionChoice,
   QuestionChoices,
-  QuestionDescription,
   QuestionPrompt,
   Suggestion,
   Suggestions,
@@ -31,9 +30,9 @@ import { ROWS } from "./preview-tab";
 import { listed } from "./tasks/model";
 
 /** The assistant's turn: its words first, then what it carries. */
-export function Said({ children, label, decision }: { children: React.ReactNode; label?: string; decision?: string }) {
+export function Said({ children }: { children: React.ReactNode }) {
   return (
-    <Message aria-label={label} data-decision={decision} role="assistant">
+    <Message role="assistant">
       <MessageContent className="gap-3">{children}</MessageContent>
     </Message>
   );
@@ -102,23 +101,31 @@ export function WorkingLine({ children }: { children: string }) {
 // ── What is in it ───────────────────────────────────────────────────────────
 
 /**
- * What was understood, said in a line: how many kinds of thing, with what each holds beside the
- * conversation, under *Data*. The cards and the counts are the panel's.
+ * What was understood, in one short line — the kinds of thing, whose cards and counts are the panel's,
+ * under *Data* — and under it what was assumed (`children`).
  */
-export function UnderstoodTurn({ things, problems = [] }: { things: readonly Thing[]; problems?: readonly { id: string; problem: unknown }[] }) {
+export function UnderstoodTurn({
+  things,
+  problems = [],
+  children,
+}: {
+  things: readonly Thing[];
+  problems?: readonly { id: string; problem: unknown }[];
+  children?: React.ReactNode;
+}) {
   return (
     <Said>
       {things.length === 0 ? (
         <p>I could not find anything to read in these files.</p>
       ) : (
         <p>
-          I read your files and found {listed(things.map((t) => t.name))}. What each one holds is under{" "}
-          <span className="font-medium">Data</span>, beside this.
+          I found {listed(things.map((t) => t.name))}. Details are under <span className="font-medium">Data</span>.
         </p>
       )}
       {problems.map(({ id, problem }) => (
         <ProblemView error={problem} key={id} />
       ))}
+      {children}
     </Said>
   );
 }
@@ -129,15 +136,7 @@ export function UnderstoodTurn({ things, problems = [] }: { things: readonly Thi
  * A decision as `@kanzo-tech/ui`'s `Question`: its question, and its options to pick one of — never a
  * free answer. An option's `detail` is not drawn: the label is the option.
  */
-export function DecisionChoice({
-  item,
-  description,
-  onChoose,
-}: {
-  item: DecisionItem;
-  description?: string;
-  onChoose: (option: string) => void;
-}) {
+export function DecisionChoice({ item, onChoose }: { item: DecisionItem; onChoose: (option: string) => void }) {
   const { decision } = item;
   return (
     <Question
@@ -147,7 +146,6 @@ export function DecisionChoice({
       value={optionOf(item)}
     >
       <QuestionPrompt>{decision.question}</QuestionPrompt>
-      {description && <QuestionDescription>{description}</QuestionDescription>}
       <QuestionChoices>
         {decision.options.map((option) => (
           <QuestionChoice key={option.id} value={option.id}>
@@ -160,43 +158,15 @@ export function DecisionChoice({
 }
 
 /**
- * A decision with no safe default, as a turn of its own: the question, then its options. It blocks
- * nothing: until it is chosen the graph and the preview read its first option, and the build waits.
+ * A decision, said as what was taken, in what was understood — *I assumed: A fraction of the prize
+ * · Change* — with its options behind **Change**, the one door to them: picking another is how it
+ * changes.
  */
-export function DecideTurn({
-  item,
-  index,
-  of,
-  onChoose,
-}: {
-  item: DecisionItem;
-  index: number;
-  of: number;
-  onChoose: (option: string) => void;
-}) {
-  return (
-    <Said decision={item.decision.id} label={item.decision.question}>
-      {index === 0 && (
-        <p className="text-muted-foreground">
-          Decisions with no safe answer: {of}. They are yours to decide; until you do, the preview reads the first option, and the
-          graph is built once you have.
-        </p>
-      )}
-      <DecisionChoice description={of > 1 ? `Decision ${index + 1} of ${of}` : undefined} item={item} onChoose={onChoose} />
-    </Said>
-  );
-}
-
-/**
- * A default taken without asking, said as what was taken under what was understood — *I assumed:
- * A fraction of the prize · Change* — with its options behind **Change**, the one door to them:
- * picking another is how it changes.
- */
-export function AssumedTurn({ item, onChoose }: { item: DecisionItem; onChoose: (option: string) => void }) {
+export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (option: string) => void }) {
   const [open, setOpen] = useState(false);
   const options = useId();
   return (
-    <Said decision={item.decision.id} label={item.decision.question}>
+    <div aria-label={item.decision.question} className="flex flex-col gap-3" data-decision={item.decision.id} role="group">
       <p className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
         <Lightbulb aria-hidden className="size-4" />
         <span>
@@ -209,7 +179,7 @@ export function AssumedTurn({ item, onChoose }: { item: DecisionItem; onChoose: 
       <div hidden={!open} id={options}>
         {open && <DecisionChoice item={item} onChoose={onChoose} />}
       </div>
-    </Said>
+    </div>
   );
 }
 
@@ -233,8 +203,8 @@ export function Answerable({ answerable }: { answerable: boolean | null }) {
 }
 
 /**
- * "What would you like to know?" — the questions on offer as chips, while the conversation is open.
- * The field under the conversation takes the person's own at any time.
+ * "What would you like to know?" — the questions on offer as chips, while the conversation is open;
+ * each is answered under *Preview*. The field under the conversation takes the person's own at any time.
  */
 export function AskTurn({
   offers,
@@ -252,10 +222,6 @@ export function AskTurn({
   return (
     <Said>
       <p className="font-medium text-base">What would you like to know?</p>
-      <p className="text-muted-foreground">
-        {live && (offers === null || open.length > 0) ? "Take one of these, or ask your own below" : "Ask your own below"}. I&rsquo;ll answer
-        each one under <span className="font-medium">Preview</span>, over the first {ROWS} rows.
-      </p>
       {live && (offers === null || open.length > 0) && (
         <Suggestions pending={offers === null ? 3 : 0}>
           {open.map((o) => (

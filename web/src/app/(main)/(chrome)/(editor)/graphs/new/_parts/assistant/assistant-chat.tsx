@@ -23,23 +23,26 @@ import {
   SheetHeader,
   SheetTrigger,
   ShellAside,
+  Spinner,
 } from "@kanzo-tech/ui";
 import { HeaderEnd } from "@/app/(main)/_parts/header-end";
 import type { AssistantMessage, FileReference } from "@/lib/assistant-conversation";
 import { converse, graphName, messagesOf, NO_REPLIES, placeholderOf, type Replies, type Turn, type Waiting } from "./conversation";
-import { type AssistantData, blocks, type BuildProgress, type Question } from "./model";
+import type { AssistantData, BuildProgress, Question } from "./model";
 import { AssistantPanel, type PanelTab } from "./panel";
 import type { Preview } from "./preview-tab";
 import { SourceBar, type SourceBarProps } from "./source-bar";
 import { workingOf } from "./working";
+import { connectionNode, type SourceFile } from "../sources";
+import { EXAMPLE_DATA, EXAMPLES } from "@/lib/examples";
+import { toastError } from "@/lib/errors";
 import type { Program } from "@/lib/fossil/program";
 import {
   Answerable,
   AskTurn,
-  AssumedTurn,
+  Assumption,
   BuildTurn,
   CheckpointTurn,
-  DecideTurn,
   Reply,
   SentTurn,
   TaskFailed,
@@ -55,11 +58,11 @@ export interface AssistantChatProps extends AssistantData {
   /** The person's questions, kept by the host, which says whether each can be answered. */
   questions: readonly Question[];
   onQuestionsChange: (questions: Question[]) => void;
-  /** **Open in the editor**, on the panel once there is a program. */
+  /** **Edit in Studio**, on the panel once there is a program. */
   onAdvanced: () => void;
   /** The mapping is writing the program again: a decision changed. */
   writing: boolean;
-  /** At the end of the app's header: whether the model that reads typed questions is ready on this device. */
+  /** At the end of the app's header: what is wrong with the model that reads typed questions, if anything. */
   status?: ReactNode;
   /** Each change of what the person has replied: what the hook's steps wait on. */
   onReplies?: (replies: Replies) => void;
@@ -168,17 +171,18 @@ export function AssistantChat(props: AssistantChatProps) {
     props.onBuild(next);
   };
 
-  const open = (props.decisions ?? []).filter(blocks);
+  // The first question on offer is asked as soon as the preview can answer it, as if its chip were
+  // taken, so the panel opens on an answer: once per conversation, and not in one already asked.
+  const [started, setStarted] = useState(questions.length > 0 || props.built === true);
+  const first = props.offers?.[0];
+  const { onQuestionsChange: keep } = props;
+  useEffect(() => {
+    if (started || !previewed || !first) return;
+    setStarted(true);
+    if (!questions.some((q) => q.text === first.text)) keep([...questions, { id: first.id, text: first.text, answerable: null, spec: first.spec }]);
+  }, [started, previewed, first, questions, keep]);
+
   const narrow = useNarrow();
-  const [sheet, setSheet] = useState(false);
-  const thread = useRef<HTMLUListElement>(null);
-  // The build's wait leads to the first decision it waits on — out of the sheet, on a phone.
-  const toOpen = () => {
-    setSheet(false);
-    const id = open[0]?.decision.id;
-    const turn = id ? thread.current?.querySelector(`[data-decision="${CSS.escape(id)}"]`) : null;
-    turn?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
 
   const working = workingOf({
     files: props.selected.size,
@@ -198,28 +202,18 @@ export function AssistantChat(props: AssistantChatProps) {
       case "sent":
         return <SentTurn about={turn.about} key={key} sources={turn.sources} />;
       case "understood":
-        return <UnderstoodTurn key={key} problems={props.problems} things={props.understanding.things} />;
-      case "decide":
+        // What was assumed is said in the same message, under what was found.
         return (
-          <DecideTurn
-            index={turn.index}
-            item={turn.item}
-            key={turn.item.decision.id}
-            of={turn.of}
-            onChoose={(option) => onChoose(turn.item.decision.id, option)}
-          />
+          <UnderstoodTurn key={key} problems={props.problems} things={props.understanding.things}>
+            {turns.flatMap((t) =>
+              t.kind === "assumed"
+                ? [<Assumption item={t.item} key={t.item.decision.id} onChoose={(option) => onChoose(t.item.decision.id, option)} />]
+                : [],
+            )}
+          </UnderstoodTurn>
         );
-      case "decided":
-        // Kept in the transcript, not drawn: the option chosen stays selected in the decision's turn.
-        return null;
       case "assumed":
-        return (
-          <AssumedTurn
-            item={turn.item}
-            key={turn.item.decision.id}
-            onChoose={(option) => onChoose(turn.item.decision.id, option)}
-          />
-        );
+        return null;
       case "ask":
         return <AskTurn key={key} live={!closed} offers={props.offers} onAsk={ask} questions={questions} />;
       case "checkpoint":
@@ -268,13 +262,21 @@ export function AssistantChat(props: AssistantChatProps) {
         <p className="text-muted-foreground">Add files with the +, and say what they are about.</p>
       </div>
       {composer}
+      <ExampleStarts
+        connections={props.connections}
+        list={props.list}
+        onStart={(files, about) => {
+          props.onPick(files, true);
+          reply({ about });
+        }}
+      />
     </div>
   ) : (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* A turn added takes the pin back, as Conversation's own does; reading back up releases it. */}
       <Conversation>
         <ConversationContent className="py-8">
-          <MessageList className="gap-5" ref={thread}>
+          <MessageList className="gap-5">
             {turns.map((turn, index) => draw(turn, index))}
             {props.failures.map((f) => (
               <TaskFailed failure={f} key={f.task} />
@@ -295,9 +297,7 @@ export function AssistantChat(props: AssistantChatProps) {
       onAnswered={answered}
       onBuild={buildNow}
       onEditor={onAdvanced}
-      onOpen={toOpen}
       onTab={setTab}
-      open={open.length}
       preview={props.preview}
       program={props.program}
       questions={questions}
@@ -314,10 +314,10 @@ export function AssistantChat(props: AssistantChatProps) {
         chat
       ) : narrow ? (
         // A phone has no beside: the panel is a sheet over the conversation, opened from a bar.
-        <Sheet onOpenChange={(d) => setSheet(d.open)} open={sheet}>
+        <Sheet>
           <SheetTrigger asChild>
             <Button className="mx-3 mt-2 shrink-0 justify-start" variant="outline">
-              {barOf(props.understanding.things.length, open.length)}
+              {barOf(props.understanding.things.length)}
             </Button>
           </SheetTrigger>
           {chat}
@@ -350,12 +350,8 @@ export function AssistantChat(props: AssistantChatProps) {
   );
 }
 
-/** The phone's bar to the panel: *Your graph · 5 kinds · 1 open question*. */
-export function barOf(kinds: number, open: number): string {
-  const parts = ["Your graph", kinds === 1 ? "1 kind" : `${kinds} kinds`];
-  if (open > 0) parts.push(open === 1 ? "1 open question" : `${open} open questions`);
-  return parts.join(" · ");
-}
+/** The phone's bar to the panel: *Your graph · 5 kinds*. */
+const barOf = (kinds: number): string => `Your graph · ${kinds === 1 ? "1 kind" : `${kinds} kinds`}`;
 
 /** Narrower than the panel and the conversation fit side by side: below `md`, as the app's own sidebar turns. */
 const NARROW = "(max-width: 767px)";
@@ -462,6 +458,48 @@ function Composer({
           <PromptInputSubmit className="ms-0" disabled={!canSend} />
         </PromptInputToolbar>
       </PromptInput>
+    </div>
+  );
+}
+
+/**
+ * The examples' first message, one click each: the example's files picked and what they are about
+ * said, as if typed — the shortest way from an empty workspace to a graph to explore.
+ */
+function ExampleStarts({
+  connections,
+  list,
+  onStart,
+}: Pick<SourceBarProps, "connections" | "list"> & { onStart: (files: readonly SourceFile[], about: string) => void }) {
+  const [starting, setStarting] = useState<string | null>(null);
+  const offered = EXAMPLES.flatMap((example) => {
+    const connection = connections.find((c) => c.name === example.connection);
+    return connection && example.prompt ? [{ example, connection, prompt: example.prompt }] : [];
+  });
+  if (offered.length === 0) return null;
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-wrap justify-center gap-2 px-4">
+      {offered.map(({ example, connection, prompt }) => (
+        <Button
+          disabled={starting !== null}
+          key={example.connection}
+          onClick={async () => {
+            setStarting(example.connection);
+            try {
+              const nodes = await list({ ...connectionNode(connection), under: EXAMPLE_DATA });
+              onStart(nodes.filter((n): n is SourceFile => n.kind === "file"), prompt);
+            } catch (err) {
+              toastError(err, `Could not open the ${example.title} example`);
+              setStarting(null);
+            }
+          }}
+          size="sm"
+          variant="outline"
+        >
+          {starting === example.connection ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
+          {example.title}
+        </Button>
+      ))}
     </div>
   );
 }

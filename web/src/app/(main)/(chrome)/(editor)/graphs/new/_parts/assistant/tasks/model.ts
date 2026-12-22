@@ -62,13 +62,6 @@ export function decisionOf(ambiguity: Ambiguity, model: Model, profiled: Profile
   }
 }
 
-/**
- * The option an ambiguity is assumed at without asking, when it has a safe default: any candidate
- * key identifies a row, and any of the columns can keep a name. How a link file is counted is the
- * person's, so it has none, and the build waits on it.
- */
-export const assumedOf = (ambiguity: Ambiguity): string | null => (ambiguity.about.kind === "count" ? null : ambiguity.chosen);
-
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** "a, b and c". */

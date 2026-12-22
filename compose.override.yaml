@@ -137,8 +137,9 @@ services:
       start_period: 5s
 
   # Idempotent, so a re-`up` converges. Each example in infra/dev/examples/
-  # goes to examples/<name>/ in the bucket: its shapes, which are in git, to
-  # shapes/, and its data, which `make seed` fetches into its data/, to data/ —
+  # goes to examples/<name>/ in the bucket: its shapes and program, which are in
+  # git, to shapes/ and mapping.fossil, and its data, which `make seed` fetches
+  # into its data/, to data/ —
   # without the data the bucket holds the shapes alone, and this says so.
   s3-init:
     image: amazon/aws-cli:2.37.8
@@ -159,6 +160,8 @@ services:
         for example in /examples/*/; do
           name=$$(basename "$$example")
           aws s3 cp --no-progress "$${example}shapes.shex" "s3://keasy-dev/examples/$$name/shapes/shapes.shex"
+          # Its program too: what Studio opens when someone starts from the example.
+          aws s3 cp --no-progress "$${example}mapping.fossil" "s3://keasy-dev/examples/$$name/mapping.fossil"
           if [ -f "$${example}data/.sha256" ]; then
             aws s3 sync --no-progress --exclude ".gitignore" --exclude ".sha256" "$${example}data" "s3://keasy-dev/examples/$$name/data"
           else

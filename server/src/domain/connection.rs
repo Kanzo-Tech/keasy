@@ -28,6 +28,11 @@ pub struct StorageTarget {
     pub url: String,
     #[serde(default)]
     pub direction: Direction,
+    /// A source an editor may write files into, as a Unity Catalog volume
+    /// granted WRITE VOLUME: where files brought from a computer land. Never
+    /// a sink, whose writes are its graphs'.
+    #[serde(default)]
+    pub uploads: bool,
 }
 
 impl StorageTarget {

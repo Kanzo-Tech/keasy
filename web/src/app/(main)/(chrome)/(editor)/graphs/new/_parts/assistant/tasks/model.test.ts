@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Inferred } from "@fossil-lang/types";
 import { infer, initFossilWasm } from "@fossil-lang/wasm";
-import { assumedOf, decisionOf, relationsOf } from "./model";
+import { decisionOf, relationsOf } from "./model";
 import { NOBEL, PROFILE } from "./nobel.fixture";
 
 /** fossil's model of the small Nobel, the link file read as a link. */
@@ -29,10 +29,10 @@ describe("the decisions, as the chat asks them", () => {
     });
   });
 
-  it("assume a key, and leave how a link file counts to the person", () => {
-    expect(inferred.ambiguities.map((a) => [a.id, assumedOf(a)])).toEqual([
+  it("each stand at an option fossil recommends, which the chat assumes: a link file only a link", () => {
+    expect(inferred.ambiguities.map((a) => [a.id, a.chosen])).toEqual([
       ["key/countries", "code"],
-      ["count/affiliations", null],
+      ["count/affiliations", "link"],
     ]);
   });
 });

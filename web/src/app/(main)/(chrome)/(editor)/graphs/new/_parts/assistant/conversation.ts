@@ -35,8 +35,6 @@ export interface SentSource {
 export type Turn =
   | { kind: "sent"; sources: SentSource[]; about: string }
   | { kind: "understood" }
-  | { kind: "decide"; item: DecisionItem; index: number; of: number }
-  | { kind: "decided"; item: DecisionItem }
   | { kind: "assumed"; item: DecisionItem }
   /** What would you like to know? Kept with the program written by then, which the preview runs. */
   | { kind: "ask" }
@@ -59,9 +57,6 @@ export interface Conversation {
   closed: boolean;
 }
 
-/** A decision with no safe default: asked as a turn of its own, never assumed; the build waits on it. */
-const isOpen = (item: DecisionItem) => item.assumed === null;
-
 /** The files picked, counted by the connection they are read through (an id is `<connection>:<path>`). */
 function sourcesOf(selected: ReadonlySet<string>): SentSource[] {
   const counts = new Map<string, number>();
@@ -83,9 +78,8 @@ export function graphName(files: readonly FileReference[]): string {
 }
 
 /**
- * The transcript so far, and what the composer takes. Nothing blocks it: a decision with no safe
- * default is asked as a turn, and the preview and the graph use its first option meanwhile; only the
- * build waits on it. Once the preview has answers (`previewed`) a checkpoint says the conversation
+ * The transcript so far, and what the composer takes. Nothing blocks it, the build included: each
+ * decision is said as the option assumed, which the person changes in place. Once the preview has answers (`previewed`) a checkpoint says the conversation
  * has turned to asking the data, and the questions follow it.
  */
 export function converse(
@@ -106,14 +100,8 @@ export function converse(
   if (data.reading !== null) return stop("reading");
 
   turns.push({ kind: "understood" });
-  const decisions = data.decisions ?? [];
-  // A default taken is said under what was understood, as a line.
-  for (const item of decisions.filter((d) => !isOpen(d))) turns.push({ kind: "assumed", item });
-  const open = decisions.filter(isOpen);
-  for (const [index, item] of open.entries()) {
-    turns.push({ kind: "decide", item, index, of: open.length });
-    if (item.chosen !== null) turns.push({ kind: "decided", item });
-  }
+  // Each decision is said under what was understood, as the line of what was assumed.
+  for (const item of data.decisions ?? []) turns.push({ kind: "assumed", item });
 
   turns.push({ kind: "ask" });
   if (data.previewed) turns.push({ kind: "checkpoint" });
@@ -147,17 +135,15 @@ type Part = AssistantMessage["parts"][number];
 const data = <K extends keyof StoredParts>(name: K, value: StoredParts[K]) => ({ type: `data-${name}`, data: value }) as Part;
 
 /** The person's turns; every other kind is the assistant's. */
-const PERSON = new Set<Turn["kind"]>(["sent", "decided", "asked", "build-reply"]);
+const PERSON = new Set<Turn["kind"]>(["sent", "asked", "build-reply"]);
 
 /** A decision as it stands at `item`: the option taken, and whether it was taken without asking. */
-const decisionPart = (item: DecisionItem, option: string | null) =>
-  data("decision", { decision: item.decision, option, assumed: item.chosen === null && option !== null });
+const decisionPart = (item: DecisionItem) =>
+  data("decision", { decision: item.decision, option: optionOf(item), assumed: item.chosen === null });
 
 /** The id of a turn's message: its kind, and what it is about where a kind is said more than once. */
 function messageId(turn: Turn): string {
   switch (turn.kind) {
-    case "decide":
-    case "decided":
     case "assumed":
       return `${turn.kind}:${turn.item.decision.id}`;
     case "asked":
@@ -173,12 +159,8 @@ function partsOf(turn: Turn, { files, program }: { files: readonly FileReference
     case "sent":
       // One message: the files and what they are about, together.
       return [data("files", { files: files.map(({ connection, path }) => ({ connection, path })) }), data("about", { text: turn.about })];
-    case "decide":
-      // Asked, not yet answered: `option: null` until the person's reply, the turn after it.
-      return [decisionPart(turn.item, null)];
-    case "decided":
     case "assumed":
-      return [decisionPart(turn.item, optionOf(turn.item))];
+      return [decisionPart(turn.item)];
     case "asked": {
       const { id, text, spec } = turn.question;
       return [data("question", { id, text, ...(spec ? { spec } : {}) })];

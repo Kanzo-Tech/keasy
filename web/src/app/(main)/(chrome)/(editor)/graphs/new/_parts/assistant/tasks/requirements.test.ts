@@ -17,12 +17,12 @@ const property = (name: string, type = "VARCHAR") => ({ name, type, primary: fal
 /** The preview's graph of a small Nobel, as `attach` answers it: its types and edge types. */
 const GRAPH = {
   vertexTypes: [
-    { type: "Laureate", count: 3, table: "", index: "", properties: [property("subject"), property("name"), property("gender"), property("born", "DATE")] },
-    { type: "Award", count: 4, table: "", index: "", properties: [property("subject"), property("year", "BIGINT"), property("category")] },
-    { type: "Institution", count: 2, table: "", index: "", properties: [property("subject"), property("name"), property("city")] },
+    { type: "Laureates", count: 3, table: "", index: "", properties: [property("subject"), property("name"), property("gender"), property("birthDate", "DATE")] },
+    { type: "Awards", count: 4, table: "", index: "", properties: [property("subject"), property("year", "BIGINT"), property("category")] },
+    { type: "Institutions", count: 2, table: "", index: "", properties: [property("subject"), property("name"), property("city")] },
   ],
   edgeTypes: [
-    { name: "Award_laureate_Laureate", edgeType: "laureate", srcType: "Award", dstType: "Laureate", count: 4, directed: true, table: "", src: "", dst: "", properties: [] },
+    { name: "Awards_laureate_Laureates", edgeType: "laureate", srcType: "Awards", dstType: "Laureates", count: 4, directed: true, table: "", src: "", dst: "", properties: [] },
   ],
 } as unknown as Graph;
 const ENGINE = { query: vi.fn() };
@@ -32,15 +32,15 @@ const count = (match: unknown, x: string, top?: number) => ({ match, show: { kin
 beforeEach(() => verify.mockClear());
 
 describe("the questions on offer", () => {
-  it("are Ask's specs written from the graph: a count by the thing an edge reaches, and a count by a property", async () => {
+  it("are Ask's specs written from the graph, asked as a person would: the thing an edge reaches, and a property", async () => {
     expect(await offersOf({ graph: GRAPH, engine: ENGINE })).toEqual([
       {
-        text: "Award count by laureate",
-        spec: count([{ as: "award", type: "Award" }, { edge: "laureate" }, { as: "laureate", type: "Laureate" }], "laureate.name", 10),
+        text: "Which laureate has the most awards?",
+        spec: count([{ as: "awards", type: "Awards" }, { edge: "laureate" }, { as: "laureates", type: "Laureates" }], "laureates.name", 10),
       },
-      { text: "Laureate count by born", spec: count([{ as: "laureate", type: "Laureate" }], "laureate.born") },
-      { text: "Award count by category", spec: count([{ as: "award", type: "Award" }], "award.category") },
-      { text: "Institution count by city", spec: count([{ as: "institution", type: "Institution" }], "institution.city") },
+      { text: "How are laureates spread over birth date?", spec: count([{ as: "laureates", type: "Laureates" }], "laureates.birthDate") },
+      { text: "How are awards split by category?", spec: count([{ as: "awards", type: "Awards" }], "awards.category") },
+      { text: "How are institutions split by city?", spec: count([{ as: "institutions", type: "Institutions" }], "institutions.city") },
     ]);
     expect(verify).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({ graph: GRAPH, engine: ENGINE }));
   });

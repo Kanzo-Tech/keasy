@@ -11,7 +11,7 @@ use utoipa_axum::routes;
 
 use crate::authentication::permission::Action;
 use crate::authentication::role::{Caller, Editor, Reader};
-use crate::connections::{Prober, named, persistence};
+use crate::connections::{Commit, Prober, named, persistence};
 use crate::domain::{ConnectionView, Provenance, ResourceName, StorageTarget, ValidationReport};
 use crate::error::{Problem, Refusal};
 use crate::startup::AppState;
@@ -107,9 +107,21 @@ pub async fn list_connections(
     ))
 }
 
+/// What `POST /v1/connections` asks besides the connection itself.
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct CreateQuery {
+    /// Check and probe the connection as a create would, answer the same, and
+    /// store nothing — Kubernetes' `dryRun`.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
 #[utoipa::path(post, path = "/v1/connections", tag = "Connections", security(("bearer" = ["editor"])),
+    params(CreateQuery),
     request_body = CreateConnectionRequest,
     responses(
+        (status = 200, description = "`dry_run`: the connection as it would be stored, with the probe's report; nothing is stored", body = ConnectionView),
         (status = 201, description = "Validated and stored", body = ConnectionView),
         (status = 400, description = "Not a storage URL, or one outside the deployment's storage (`store/undeclared`)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "A sink by anyone but an admin", body = Problem, content_type = "application/problem+json"),
@@ -121,8 +133,24 @@ pub async fn list_connections(
 pub async fn create_connection(
     caller: Editor,
     State(state): State<AppState>,
+    Query(query): Query<CreateQuery>,
     Json(request): Json<CreateConnectionRequest>,
 ) -> Result<impl IntoResponse, Refusal> {
+    let (commit, status) = if query.dry_run {
+        (Commit::DryRun, StatusCode::OK)
+    } else {
+        (Commit::Store, StatusCode::CREATED)
+    };
+    let view = create(&caller, &state, request, commit).await?;
+    Ok((status, Json(view)))
+}
+
+async fn create(
+    caller: &Editor,
+    state: &AppState,
+    request: CreateConnectionRequest,
+    commit: Commit,
+) -> Result<ConnectionView, Refusal> {
     let proposed = ConnectionView {
         name: request.name.clone(),
         target: request.target.clone(),
@@ -131,7 +159,7 @@ pub async fn create_connection(
         validation: None,
         can: Default::default(),
     };
-    may_change(&caller, None, &proposed)?;
+    may_change(caller, None, &proposed)?;
     let view = crate::connections::create(
         &state.db,
         request.name,
@@ -141,9 +169,10 @@ pub async fn create_connection(
             service: &state.storage,
             token: &caller.token,
         }),
+        commit,
     )
     .await?;
-    Ok((StatusCode::CREATED, Json(view.seen_by(&caller))))
+    Ok(view.seen_by(caller))
 }
 
 #[utoipa::path(get, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["reader"])),
@@ -198,6 +227,7 @@ pub async fn update_connection(
                 service: &state.storage,
                 token: &caller.token,
             }),
+            Commit::Store,
         )
         .await?
         .seen_by(&caller),

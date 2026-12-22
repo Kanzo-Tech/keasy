@@ -400,18 +400,15 @@ from awards aw where aw.lat is not null;
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Pick the files on the composer | the `@Nobel laureates` pill opens its menu; *Select all*; Escape | the pill reads *6 files* |
-| 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the details pinned above the thread hold the sentence |
-| 3 | What I am doing, step by step | scroll to the *What I am doing* steps | *Proposed the types* |
-| 4 | What is in your data | the panel *Your graph*'s *Data* tab (the panel turns to *Preview* once the preview is ready) | six things, one per file |
-| 5 | What has no safe answer is yours to decide | `chooseRadio(…, LINK, "Only a link: awards → institutions")` | that option is checked |
-| 6 | What has a safe default is taken, and said | scroll to the assumption | *I assumed: id* (a country by its id) |
-| 7 | Take the questions it suggests | the chips *Awards count by category* and *Awards count by laureate* | two questions kept |
-| 8 | That's all: show me a preview | *That's all, show me a preview* | *Here is your data over its first 200 rows* |
-| 9 | Each question answered, over the first 200 rows | scroll to the answers | two answer cards, none being replaced · **poster** |
-| 10 | Change an assumption: the preview runs again | the assumption's *Change*, then `chooseRadio(…, COUNTRY, "name")` | the mapping was asked again for `{countries.name}`; two answer cards again, none stale |
-| 11 | Build the graph | *Build the graph* | *Your graph is ready to explore.* |
-| 12 | Ask your data, in Discover | *Ask your data* | Discover, the Ask panel docked |
+| 1 | Pick the files on the composer | the composer's +, `Nobel laureates`, *Select all*; Escape | the last file card reads *+3 more files* |
+| 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the first message holds the sentence |
+| 3 | What is in your data, beside the conversation | the panel *Your graph*'s *Data* tab (it turns to *Preview* once the preview answers) | six things, one per file |
+| 4 | The first question is answered on its own | — | the first question kept is *Which category has the most awards?* |
+| 5 | Take another it suggests | the chip *Which laureate has the most awards?* | two questions kept |
+| 6 | Each question answered over the first 200 rows | the checkpoint shows | two answer cards, none being replaced · **poster** |
+| 7 | What has no single answer is assumed, and can be changed | — | *I assumed: Only a link: awards → institutions* · *Build the graph* enabled |
+| 8 | Build the graph | *Build the graph* | *Your graph is ready to explore.* |
+| 9 | Ask your data, in Discover | *Ask your data* | Discover, the Ask panel docked |
 
 **Numbers** (`nobel/data`, as fossil's profile reads them)
 

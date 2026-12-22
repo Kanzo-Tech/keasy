@@ -83,6 +83,23 @@ async fn a_storage_location_never_overlaps_another() {
     );
 }
 
+/// A sink is written by its graphs: marking it as accepting uploads is refused
+/// on that field, before any probe.
+#[tokio::test]
+async fn a_sink_does_not_accept_uploads() {
+    let app = spawn_app().await;
+    let (status, body) = app
+        .send(
+            Method::POST,
+            "/v1/connections",
+            &app.token(ADMIN),
+            json!({ "name": "sink", "target": { "url": "s3://b/out/", "direction": "sink", "uploads": true } }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["data"]["field"], "uploads", "{body}");
+}
+
 /// A store holding three objects under every prefix.
 async fn three_objects() -> String {
     use axum::http::header;
@@ -292,4 +309,53 @@ async fn a_connection_outside_the_deployments_storage_is_refused() {
         .send(Method::GET, "/v1/connections/data", &editor, json!(null))
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Testing a connection before creating it is the create, rolled back: the
+/// same checks and probe, the same refusals, and nothing stored.
+#[tokio::test]
+async fn a_connection_is_tested_before_it_is_created_and_nothing_is_stored() {
+    let app = spawn_app_with(Options {
+        storage: fake_storage(&fake_s3().await).await.url,
+        ..Options::default()
+    })
+    .await;
+    let editor = app.token(EDITOR);
+    let test = |body: serde_json::Value| {
+        let (app, editor) = (&app, &editor);
+        async move {
+            app.send(Method::POST, "/v1/connections?dry_run=true", editor, body)
+                .await
+        }
+    };
+
+    let (status, body) = test(json!({ "name": "data", "target": { "url": "s3a://b/data" } })).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["target"]["url"], "s3://b/data/");
+    assert_eq!(body["validation"]["results"][0]["result"], "pass");
+    let (status, _) = app
+        .send(Method::GET, "/v1/connections/data", &editor, json!(null))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "a test stores nothing");
+
+    let (status, body) =
+        test(json!({ "name": "data", "target": { "url": "s3://elsewhere/data/" } })).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("store/undeclared")),
+        "{body}"
+    );
+    let (status, _) =
+        test(json!({ "name": "out", "target": { "url": "s3://b/out/", "direction": "sink" } }))
+            .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "a sink is an admin's");
+
+    app.connection("taken", Direction::Source, "u-1").await;
+    let (status, body) =
+        test(json!({ "name": "taken", "target": { "url": "s3://b/other/" } })).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("resource/already-exists")),
+        "{body}"
+    );
 }

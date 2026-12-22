@@ -15,10 +15,10 @@ import {
   SectionRoot,
   SectionTitle,
   SectionTitleGroup,
-  Skeleton,
 } from "@kanzo-tech/ui";
 import { ValidationBadge } from "@/components/validation-badge";
 import { Boundary, Loading } from "@/components/boundary";
+import { FormSkeleton, HeaderSkeleton } from "@/components/skeletons";
 import { settled } from "@/lib/api/settled";
 import { $api } from "@/lib/api/client";
 import type { Connection } from "@/lib/connections";
@@ -31,8 +31,8 @@ export default function WorkspaceStoragePage() {
         <Loading>
           <SectionRoot>
             <SectionBody scale="page">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-40 w-full" />
+              <HeaderSkeleton />
+              <FormSkeleton />
             </SectionBody>
           </SectionRoot>
         </Loading>

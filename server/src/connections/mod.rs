@@ -5,7 +5,7 @@ pub mod persistence;
 pub mod probe;
 
 use crate::authentication::role::AccessToken;
-use crate::database::Database;
+use crate::database::{Database, DbError};
 use crate::domain::{
     Actor, ConnectionView, Direction, Provenance, ResourceName, StorageLocation, StorageTarget,
 };
@@ -57,6 +57,15 @@ pub struct Prober<'a> {
     pub token: &'a AccessToken,
 }
 
+/// Whether [`save`] keeps what it checked. A dry run answers as the save
+/// would, every refusal included, and rolls the write back — Kubernetes'
+/// `dryRun`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Commit {
+    Store,
+    DryRun,
+}
+
 /// Check, probe and store `connection` as `name`'s new state (a new one when
 /// `name` is `None`). A connection that does not validate is not stored. The
 /// URL is stored in its canonical form, which is the form every reader expands.
@@ -66,11 +75,18 @@ pub async fn save(
     mut connection: ConnectionView,
     by: &Actor,
     prober: Option<Prober<'_>>,
+    commit: Commit,
 ) -> Result<ConnectionView, Refusal> {
     ResourceName::parse(&connection.name).map_err(|e| Refusal::invalid_field("name", e))?;
     let canonical = StorageLocation::parse(&connection.target.url)
         .map_err(|e| Refusal::invalid_field("url", e))?;
     connection.target.url = canonical.to_string();
+    if connection.target.uploads && connection.target.is_sink() {
+        return Err(Refusal::invalid_field(
+            "uploads",
+            "a sink is written by its graphs, never uploaded to",
+        ));
+    }
     disjoint(db, &canonical, name).await?;
     if let Some(Prober { service, token }) = prober {
         let report = probe::connection(service, token, &connection.target).await?;
@@ -81,12 +97,17 @@ pub async fn save(
     }
 
     let conn = db.write().await;
+    let tx = conn.unchecked_transaction().map_err(DbError::from)?;
     match name {
-        None => persistence::insert(&conn, &connection, by)?,
-        Some(name) => persistence::update(&conn, name, &connection, by)?,
+        None => persistence::insert(&tx, &connection, by)?,
+        Some(name) => persistence::update(&tx, name, &connection, by)?,
     }
-    persistence::get(&conn, &connection.name)?
-        .ok_or_else(|| Refusal::new(ServerCode::ConnectionNotFound, "No such connection"))
+    let saved = persistence::get(&tx, &connection.name)?
+        .ok_or_else(|| Refusal::new(ServerCode::ConnectionNotFound, "No such connection"))?;
+    if commit == Commit::Store {
+        tx.commit().map_err(DbError::from)?;
+    }
+    Ok(saved)
 }
 
 pub async fn create(
@@ -95,6 +116,7 @@ pub async fn create(
     target: StorageTarget,
     by: &Actor,
     prober: Option<Prober<'_>>,
+    commit: Commit,
 ) -> Result<ConnectionView, Refusal> {
     let connection = ConnectionView {
         name,
@@ -104,7 +126,7 @@ pub async fn create(
         validation: None,
         can: Default::default(),
     };
-    save(db, None, connection, by, prober).await
+    save(db, None, connection, by, prober, commit).await
 }
 
 /// A storage connection's location.
@@ -112,8 +134,8 @@ pub fn location(connection: &ConnectionView) -> Result<StorageLocation, Refusal>
     StorageLocation::parse(&connection.target.url).map_err(Refusal::invalid)
 }
 
-/// The source connection `name`: what a member reads, and never writes. The
-/// sink is reached only through its graphs.
+/// The source connection `name`: what an editor reads, and writes only where it
+/// accepts uploads. The sink is reached only through its graphs.
 pub fn source(conn: &rusqlite::Connection, name: &str) -> Result<ConnectionView, Refusal> {
     let connection = persistence::get(conn, name)?
         .ok_or_else(|| Refusal::new(ServerCode::ConnectionNotFound, "No such connection"))?;

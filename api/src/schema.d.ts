@@ -399,7 +399,8 @@ export interface paths {
          * Vend a credential over `scope` for `access`. Anyone in the workspace reads a
          *     completed graph's dataset. An editor reads a source connection — Unity
          *     Catalog's temporary path credentials over an external location — to build
-         *     a graph, and writes a graph's dataset while it runs, if they are its runner.
+         *     a graph, and writes files into one that accepts uploads; they write a graph's dataset
+         *     while it runs, if they are its runner.
          *     The credential is vended to the caller: their token goes with the ask.
          */
         post: operations["vend"];
@@ -659,10 +660,11 @@ export interface components {
              *     Empty for an import, and for a program that reads its documents from
              *     a connection.
              *
-             *     Kept here because a source connection is read, never written: the
-             *     types written for a graph have no store a credential reaches. What
-             *     would reverse it is a writable home every program's documents could
-             *     live in — then they are files, and this field a second way to say so.
+             *     Kept here because a source connection is written only where it accepts
+             *     uploads, and only by a person bringing files: the types written for a
+             *     graph have no store of their own a credential reaches. What would
+             *     reverse it is a writable home every program's documents could live in
+             *     — then they are files, and this field a second way to say so.
              */
             documents?: {
                 [key: string]: string;
@@ -903,6 +905,12 @@ export interface components {
         };
         StorageTarget: {
             direction?: components["schemas"]["Direction"];
+            /**
+             * @description A source an editor may write files into, as a Unity Catalog volume
+             *     granted WRITE VOLUME: where files brought from a computer land. Never
+             *     a sink, whose writes are its graphs'.
+             */
+            uploads?: boolean;
             /**
              * Format: uri
              * @description The prefix the connection is: `s3://bucket/prefix/`,
@@ -1272,7 +1280,13 @@ export interface operations {
     };
     create_connection: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Check and probe the connection as a create would, answer the same, and
+                 *     store nothing — Kubernetes' `dryRun`.
+                 */
+                dry_run?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1283,6 +1297,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description `dry_run`: the connection as it would be stored, with the probe's report; nothing is stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
             /** @description Validated and stored */
             201: {
                 headers: {
@@ -2346,7 +2369,7 @@ export interface operations {
                     "application/json": components["schemas"]["VendedCredentials"];
                 };
             };
-            /** @description Not a storage source, an access the scope does not give, or a location outside the deployment's storage (`store/undeclared`) */
+            /** @description Not a storage source, a write to a source that does not accept uploads, or a location outside the deployment's storage (`store/undeclared`) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2355,7 +2378,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A source read below editor; a graph written below editor, or by anyone but its runner */
+            /** @description A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner */
             403: {
                 headers: {
                     [name: string]: unknown;

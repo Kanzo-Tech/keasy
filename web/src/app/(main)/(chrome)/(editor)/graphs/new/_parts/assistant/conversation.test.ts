@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { toStored } from "@/lib/assistant-conversation";
 import { converse, graphName, messagesOf, NO_REPLIES, placeholderOf, type Replies, restore } from "./conversation";
-import { blocks, type DecisionItem } from "./model";
+import type { DecisionItem } from "./model";
 import { scriptOnly } from "@/lib/fossil/program";
 
-/** No safe default: whether a shared Nobel is one award or two has two right answers. */
-const open: DecisionItem = {
+/** Two right answers: taken at the one recommended, and the person's to change. */
+const award: DecisionItem = {
   decision: {
     id: "award-key",
     question: "When two people share a Nobel, do you count one award or two?",
@@ -15,7 +15,7 @@ const open: DecisionItem = {
       { id: "one", label: "One, shared" },
     ],
   },
-  assumed: null,
+  assumed: "two",
   chosen: null,
 };
 
@@ -52,18 +52,15 @@ describe("the conversation", () => {
     expect(at.waiting).toBe("reading");
   });
 
-  it("says what is in the data, each assumption as a line, each open decision as a turn of its own, and takes questions all along", () => {
-    const at = converse({ selected: picked, reading: null, decisions: [open, assumed], questions: [] }, sent);
-    expect(at.turns.map((t) => t.kind)).toEqual(["sent", "understood", "assumed", "decide", "ask"]);
-    // A decision with no safe answer blocks nothing: the build waits on it.
+  it("says what is in the data, each decision as what was assumed, and takes questions all along", () => {
+    const at = converse({ selected: picked, reading: null, decisions: [award, assumed], questions: [] }, sent);
+    expect(at.turns.map((t) => t.kind)).toEqual(["sent", "understood", "assumed", "assumed", "ask"]);
     expect(at.waiting).toBe("ask");
-    expect(blocks(assumed)).toBe(false);
-    expect(blocks(open)).toBe(true);
   });
 
-  it("a chosen decision is the person's reply, kept under its turn", () => {
-    const { turns } = converse({ selected: picked, reading: null, decisions: [{ ...open, chosen: "two" }, assumed], questions: [] }, sent);
-    expect(turns.slice(1).map((t) => t.kind)).toEqual(["understood", "assumed", "decide", "decided", "ask"]);
+  it("a decision the person changed stays where it was assumed", () => {
+    const { turns } = converse({ selected: picked, reading: null, decisions: [{ ...award, chosen: "one" }, assumed], questions: [] }, sent);
+    expect(turns.slice(1).map((t) => t.kind)).toEqual(["understood", "assumed", "assumed", "ask"]);
   });
 
   it("turns to asking the data at the checkpoint, once the preview has answered, with the questions under it", () => {
@@ -116,14 +113,13 @@ describe("what is kept of the conversation", () => {
     converse({ selected: picked, reading: null, decisions, questions, previewed: true }, replies).turns;
 
   it("is a message per turn, its kind and what the person sent, chose or typed — nothing the gate strips", () => {
-    const messages = messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: scriptOnly("program") });
+    const messages = messagesOf(turnsOf([{ ...award, chosen: "one" }, assumed]), { files, program: scriptOnly("program") });
     expect(toStored(messages)).toEqual(messages);
     expect(messages.map((m) => `${m.role}:${m.id}`)).toEqual([
       "user:sent",
       "assistant:understood",
+      "assistant:assumed:award-key",
       "assistant:assumed:share",
-      "assistant:decide:award-key",
-      "user:decided:award-key",
       "assistant:ask",
       "assistant:checkpoint",
       "user:asked:q1",
@@ -134,8 +130,7 @@ describe("what is kept of the conversation", () => {
       { type: "data-files", data: { files } },
       { type: "data-about", data: { text: "Nobel prizes" } },
     ]);
-    expect(parts("decide:award-key")).toEqual([{ type: "data-decision", data: { decision: open.decision, option: null, assumed: false } }]);
-    expect(parts("decided:award-key")).toEqual([{ type: "data-decision", data: { decision: open.decision, option: "one", assumed: false } }]);
+    expect(parts("assumed:award-key")).toEqual([{ type: "data-decision", data: { decision: award.decision, option: "one", assumed: false } }]);
     expect(parts("assumed:share")).toEqual([{ type: "data-decision", data: { decision: assumed.decision, option: "fraction", assumed: true } }]);
     expect(parts("asked:q1")).toEqual([{ type: "data-question", data: { id: "q1", text: "Who won twice?", spec } }]);
     // The program written is kept on the turn that asks what the person would like to know.
@@ -149,15 +144,15 @@ describe("what is kept of the conversation", () => {
   });
 
   it("is opened again where it stood: the files, what it is about, the person's choices, the questions, the program", () => {
-    const messages = toStored(messagesOf(turnsOf([{ ...open, chosen: "one" }, assumed]), { files, program: scriptOnly("program") }));
+    const messages = toStored(messagesOf(turnsOf([{ ...award, chosen: "one" }, assumed]), { files, program: scriptOnly("program") }));
     const restored = restore(messages);
     expect(restored).toEqual({ replies: done, files, chosen: { "award-key": "one" }, questions: [{ ...questions[0], answerable: null }], program: scriptOnly("program") });
     // Started from it, once the preview answers again, the conversation says the same turns again.
     const again = converse(
-      { selected: picked, reading: null, decisions: [{ ...open, chosen: "one" }, assumed], questions: restored.questions, previewed: true },
+      { selected: picked, reading: null, decisions: [{ ...award, chosen: "one" }, assumed], questions: restored.questions, previewed: true },
       restored.replies,
     );
-    expect(again.turns.map((t) => t.kind)).toEqual(turnsOf([{ ...open, chosen: "one" }, assumed]).map((t) => t.kind));
+    expect(again.turns.map((t) => t.kind)).toEqual(turnsOf([{ ...award, chosen: "one" }, assumed]).map((t) => t.kind));
   });
 
   it("is not reopened mid-build: asking for the graph is not restored", () => {
@@ -165,10 +160,9 @@ describe("what is kept of the conversation", () => {
     expect(restore(messages).replies).toEqual(done);
   });
 
-  it("an assumption is the default's to take again, and a decision still asked is open", () => {
-    expect(restore(messagesOf(turnsOf([assumed]), { files, program: null })).chosen).toEqual({});
+  it("an assumption is the default's to take again, and a change the person's", () => {
+    expect(restore(messagesOf(turnsOf([award, assumed]), { files, program: null })).chosen).toEqual({});
     expect(restore(messagesOf(turnsOf([{ ...assumed, chosen: "amount" }]), { files, program: null })).chosen).toEqual({ share: "amount" });
-    expect(restore(messagesOf(turnsOf([open, assumed]), { files, program: null })).chosen).toEqual({});
   });
 
   it("a new conversation, or one that never sent its first message, starts at the composer", () => {

@@ -15,6 +15,7 @@ const snb: StorageConnection = {
   name: "snb",
   url: "s3://lake/ldbc/",
   direction: "source",
+  uploads: false,
 };
 
 describe("childrenOf", () => {

@@ -30,7 +30,8 @@ export async function runToCompletion(
     )
     .toBeDefined();
   expect(ended, `the run of "${name}" ended ${ended?.status}: ${JSON.stringify(ended?.problem)}`).toMatchObject({ status: "completed" });
-  await expect(page.getByRole("button", { name: "Explore" })).toBeEnabled();
+  // A run watched to its end opens what it wrote.
+  await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`));
   return id;
 }
 

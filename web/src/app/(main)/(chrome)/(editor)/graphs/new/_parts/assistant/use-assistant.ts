@@ -8,8 +8,8 @@
  * studio's); once the first message is sent, one thing per file with its count and columns, from
  * fossil's profile of the picked files, read once over all of them (`tasks/profile.ts`); and then the
  * steps of docs/design/assistant.md, in order, none of them a model's: the model fossil infers from
- * the profile (`infer`) — the relations, and its ambiguities as decisions, each open one at the option
- * it stands at meanwhile; then the program fossil writes of it (`write`) and checks — which **Open in
+ * the profile (`infer`) — the relations, and its ambiguities as decisions, each assumed at the option
+ * it stands at; then the program fossil writes of it (`write`) and checks — which **Open in
  * the editor** opens, and the preview and the build run — and, over the preview's graph, the question
  * chips (`useOffers`). No model is asked here: a question is the preview's Ask's to answer. A step
  * that fails is in `failures`, with its retry.
@@ -34,7 +34,7 @@ import { type AssistantData, type DecisionItem, type QuestionOffer, type TaskFai
 import type { AttachedGraph } from "@/lib/fossil/graph";
 import { fossilCheck, writeProgram } from "./tasks/mapping";
 import { scriptOnly, type Program } from "@/lib/fossil/program";
-import { assumedOf, decisionOf, relationsOf } from "./tasks/model";
+import { decisionOf, relationsOf } from "./tasks/model";
 import { type Profiled, profiledOf, thingName } from "./tasks/profile";
 import { offersOf } from "./tasks/requirements";
 
@@ -90,13 +90,13 @@ function thingsOf(profiled: Profiled, picked: readonly SourceFile[]): Thing[] {
 }
 
 /**
- * The ambiguities `infer` took a default for, each as the chat asks it, with the default it is
- * assumed at when it has a safe one, and the person's pick over it.
+ * The ambiguities `infer` took a default for, each as the chat asks it, assumed at the option fossil
+ * stands at, and the person's pick over it.
  */
 function decisionItems(ambiguities: readonly Ambiguity[], model: Model, profiled: Profiled, chosen: Readonly<Record<string, string>>): DecisionItem[] {
   return ambiguities.map((ambiguity) => ({
     decision: decisionOf(ambiguity, model, profiled),
-    assumed: assumedOf(ambiguity),
+    assumed: ambiguity.chosen,
     chosen: chosen[ambiguity.id] ?? null,
   }));
 }
@@ -118,7 +118,7 @@ export interface Assistant extends Omit<AssistantData, "offers"> {
   drop: (ids: readonly string[]) => void;
   /** The person's pick of a decision's option. */
   choose: (decision: string, option: string) => void;
-  /** The picked files as the program's binding lines: what Open in the editor opens the editor with. */
+  /** The picked files as the program's binding lines: what Edit in Studio opens the editor with. */
   program: Program;
   /** The picked files as locations: what the conversation keeps of them. */
   files: FileReference[];

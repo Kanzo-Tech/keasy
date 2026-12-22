@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Button, ScrollArea, Textarea } from "@kanzo-tech/ui";
+import { Button, cn, ScrollArea, Textarea } from "@kanzo-tech/ui";
 import { DataTableContent, DataTablePagination, DataTableRoot, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { clauseSemiJoin, column, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
 import { useMosaic } from "@kanzo-tech/analytics";
 import { verticesOf } from "@kanzo-tech/graph";
 import { GRAPH_KEY, useAttachedGraph } from "@/lib/fossil/graph";
+import { PAGE_TABLE } from "@/lib/ui/table-heights";
 
 /**
  * **The Query panel** — SQL typed by the reader, run on the page's one DuckDB over the attached graph,
@@ -206,12 +207,14 @@ export function QueryPanel() {
           )}
         </div>
       </div>
-      <ScrollArea className="min-h-0 flex-1" orientation="both">
-        {error && <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>}
-        {answer && !error && (
-          <Bindings answer={answer} onPick={(iri) => publish(Query.select({ subject: literal(iri) }), termOf(iri))} />
-        )}
-      </ScrollArea>
+      {error && (
+        <ScrollArea className="min-h-0 flex-1">
+          <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>
+        </ScrollArea>
+      )}
+      {answer && !error && (
+        <Bindings answer={answer} onPick={(iri) => publish(Query.select({ subject: literal(iri) }), termOf(iri))} />
+      )}
     </div>
   );
 }
@@ -239,8 +242,8 @@ function Bindings({ answer, onPick }: { answer: Answer; onPick: (iri: string) =>
   );
   const table = useDataTable<unknown[]>({ columns, data: answer.rows, pageSize: 25 });
   return (
-    <DataTableRoot className="p-3" table={table}>
-      <DataTableContent empty="No bindings." stickyHeader />
+    <DataTableRoot className={cn(PAGE_TABLE.root, "p-3")} table={table}>
+      <DataTableContent className={PAGE_TABLE.content} empty="No bindings." maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
       <DataTablePagination />
     </DataTableRoot>
   );

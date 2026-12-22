@@ -16,11 +16,9 @@ test.describe("a reader", () => {
     await expect(page.getByRole("link", { name: "New graph" })).toHaveCount(0);
   });
 
-  test("is refused a source's files, and is told who lists them", async ({ page, env }) => {
+  test("is refused a source's files", async ({ page, env }) => {
     // What lies under a source is used, not read: a reader reads curated outputs.
     await expectRefusal(api(page).GET("/v1/connections/{name}/files", { params: { path: { name: SOURCE } } }), 403, "rbac/insufficient-role");
-    await page.goto(`/connections/${encodeURIComponent(SOURCE)}`);
-    await expect(page.getByText("Only an editor can list a connection's files.")).toBeVisible();
 
     const connections = await ConnectionsPage.open(page, env);
     expect(await connections.hasActions(SOURCE), "a reader's rows offer no menu").toBe(false);
@@ -78,7 +76,8 @@ test("an editor runs again a graph someone else owns, without taking it", async 
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Explore" })).toBeEnabled({ timeout: 180_000 });
+  // A run watched to its end opens what it wrote.
+  await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`), { timeout: 180_000 });
   const ran = (await api(page).GET("/v1/graphs/{id}", { params: { path: { id } } })).data!;
   expect(ran.owner.id, "running it does not take it").toBe(owner);
   expect(ran.runner?.id).not.toBe(owner);

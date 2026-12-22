@@ -12,7 +12,7 @@ import type { Program } from "@/lib/fossil/program";
  * How the graph is made: its program written in the studio, or by the assistant's guided chat, or no
  * program at all — RDF imported as it is. The assistant and the import are pages of their own.
  */
-export type CreationMode = "studio" | "assistant" | "import";
+export type CreationMode = "studio" | "assistant";
 
 interface GraphEditorState {
   /** `null` until the editor has chosen how to write the program. */
@@ -44,9 +44,27 @@ interface GraphEditorState {
   reset: () => void;
 }
 
+/**
+ * What a new program starts as: the three lines every program has, as comments to fill in, so the
+ * studio opens on the shape of a program and not on a blank page. Kept apart from an edit: a program
+ * still this is not saved as a draft.
+ */
+export const TEMPLATE = `// A graph from your files, in three steps.
+//
+// 1. The types the graph has, from a ShEx or SHACL document in a connection:
+// type { Person } := io.shex("@my-connection/shapes.shex")
+//
+// 2. The rows they are made from — type @ to pick a file:
+// PersonRow := io.csv("@my-connection/people.csv")
+//
+// 3. What each row is:
+// People : Person(PersonRow.id) from PersonRow
+//     name = PersonRow.name
+`;
+
 const EMPTY = {
   creationMode: null,
-  script: "",
+  script: TEMPLATE,
   documents: {},
   name: "",
   sinkConnectionId: null,

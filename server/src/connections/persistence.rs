@@ -166,6 +166,7 @@ pub(crate) mod tests {
         let target = StorageTarget {
             url: "s3://b/output/".into(),
             direction: crate::domain::Direction::Sink,
+            uploads: false,
         };
         insert(conn, &connection(name, target), &user()).unwrap();
     }
@@ -198,6 +199,7 @@ pub(crate) mod tests {
         let second = StorageTarget {
             url: "s3://b/elsewhere/".into(),
             direction: crate::domain::Direction::Sink,
+            uploads: false,
         };
         let err = insert(&conn, &connection("out2", second), &user()).unwrap_err();
         assert!(matches!(err, DbError::AlreadyExists(_)), "{err}");

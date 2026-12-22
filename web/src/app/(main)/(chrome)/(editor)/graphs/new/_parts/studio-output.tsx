@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChevronDown, FolderDown } from "lucide-react";
+import { FolderDown } from "lucide-react";
 import {
-  Button,
   Field,
   FieldDescription,
   FieldError,
@@ -35,8 +34,8 @@ export interface OutputValues {
 const sinkBase = (sink: StorageConnection | undefined) => sink?.url.replace(/\/+$/, "");
 
 /**
- * Where the graph's output is written — a sink, and a folder under it — shown beside its name the
- * way a document shows the folder it lives in, and changed in a popover from there.
+ * Where the graph's output is written — a sink, and a folder under it — said quietly in the status
+ * bar, as an editor's footer says a file's path, and changed in a popover from there.
  */
 export function StudioOutput({
   open,
@@ -72,20 +71,24 @@ export function StudioOutput({
   const folderError = folderProblem(values.folder) ?? folderRefused;
 
   return (
-    <Popover onOpenChange={(d) => onOpenChange(d.open)} open={open} positioning={{ placement: "bottom-start" }}>
+    <Popover onOpenChange={(d) => onOpenChange(d.open)} open={open} positioning={{ placement: "top-start" }}>
       <PopoverTrigger asChild>
-        <Button
-          aria-invalid={!destination || !!folderError}
-          className="min-w-0 font-mono"
-          size="sm"
-          variant="ghost"
+        <button
+          className="flex min-w-0 items-center gap-1.5 rounded px-1 text-muted-foreground text-xs hover:text-foreground data-[invalid]:text-destructive"
+          data-invalid={!destination || !!folderError ? "" : undefined}
+          type="button"
         >
-          <FolderDown />
+          <FolderDown className="size-3.5 shrink-0" />
           <span className="truncate">
-            {destination ? `@${destination.name} ${values.folder}/` : "Pick where it lands"}
+            {destination ? (
+              <>
+                Lands in <span className="font-mono">@{destination.name}/{values.folder}/</span>
+              </>
+            ) : (
+              "Pick where it lands"
+            )}
           </span>
-          <ChevronDown />
-        </Button>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-96">
         <PopoverHeader title="Where it lands" />

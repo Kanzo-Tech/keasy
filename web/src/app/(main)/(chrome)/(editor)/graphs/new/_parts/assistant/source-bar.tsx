@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { BookMarked, Database, FileText, Plus, X } from "lucide-react";
 import { PromptInputHeader } from "@kanzo-tech/ai";
 import {
@@ -114,8 +115,12 @@ export type AddFilesProps = Pick<SourceBarProps, "connections" | "list" | "selec
  * every folder's included, each checked when picked. It stays open as files are checked.
  */
 export function AddFiles({ connections, list, selected, onPick }: AddFilesProps) {
+  // Arrived from a connection just made (`?connection=`): the menu opens on its files. Outside the
+  // router (a test) there are no params.
+  const opening = useSearchParams()?.get("connection");
+  const opened = connections.some((c) => c.name === opening);
   return (
-    <Menu closeOnSelect={false} positioning={{ placement: "top-start" }}>
+    <Menu closeOnSelect={false} defaultOpen={opened} positioning={{ placement: "top-start" }}>
       <MenuTrigger asChild>
         <InputGroupButton aria-label="Add files" size="icon-sm" variant="ghost">
           <Plus />
@@ -124,7 +129,7 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
       <MenuContent className="w-60">
         <MenuGroup heading="From a connection">
           {connections.map((c) => (
-            <MenuSub closeOnSelect={false} key={c.name} lazyMount unmountOnExit>
+            <MenuSub closeOnSelect={false} defaultOpen={opened && c.name === opening} key={c.name} lazyMount unmountOnExit>
               <MenuSubTrigger>
                 <Database aria-hidden className="text-muted-foreground" />
                 <span className="flex-1 truncate">{c.name}</span>

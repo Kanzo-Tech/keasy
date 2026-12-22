@@ -285,9 +285,19 @@ impl TestApp {
 
     /// A stored storage connection, unprobed.
     pub async fn connection(&self, name: &str, direction: Direction, by: &str) {
+        self.store(name, direction, false, by).await;
+    }
+
+    /// A stored source that accepts uploads, unprobed.
+    pub async fn uploads(&self, name: &str, by: &str) {
+        self.store(name, Direction::Source, true, by).await;
+    }
+
+    async fn store(&self, name: &str, direction: Direction, uploads: bool, by: &str) {
         let target = StorageTarget {
             url: format!("s3://b/{name}/"),
             direction,
+            uploads,
         };
         let view = ConnectionView {
             name: name.into(),

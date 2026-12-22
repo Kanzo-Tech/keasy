@@ -9,11 +9,13 @@ async fn workspace() -> (TestApp, String) {
     let member = app.token(EDITOR);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
+    app.uploads("uploads", "u-1").await;
     (app, member)
 }
 
 /// A graph's dataset is vended to read once the graph has completed and to write
-/// only while it runs; a source only to read; the sink never as a source.
+/// only while it runs; a source to read, and to write where it accepts uploads;
+/// the sink never as a source.
 /// These are refused before any store is asked.
 #[tokio::test]
 async fn a_credential_is_vended_only_for_what_the_state_allows() {
@@ -44,9 +46,23 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
         app.vend(&member, sink, "read").await.0,
         StatusCode::BAD_REQUEST
     );
+    // A source is written only where it accepts uploads, and only by an
+    // editor: their ask passes every check, to a storage service this app has
+    // none of.
     assert_eq!(
         app.vend(&member, source.clone(), "write").await.0,
         StatusCode::BAD_REQUEST
+    );
+    let uploads = json!({ "connection": "uploads" });
+    assert_eq!(
+        app.vend(&member, uploads.clone(), "write").await.0,
+        StatusCode::BAD_GATEWAY
+    );
+    assert_eq!(
+        app.vend(&app.token_for("u-3", READER), uploads, "write")
+            .await
+            .0,
+        StatusCode::FORBIDDEN
     );
     assert_eq!(
         app.vend(&member, json!({ "connection": "gone" }), "read")

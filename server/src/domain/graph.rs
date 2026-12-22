@@ -106,10 +106,11 @@ pub struct Graph {
     /// Empty for an import, and for a program that reads its documents from
     /// a connection.
     ///
-    /// Kept here because a source connection is read, never written: the
-    /// types written for a graph have no store a credential reaches. What
-    /// would reverse it is a writable home every program's documents could
-    /// live in — then they are files, and this field a second way to say so.
+    /// Kept here because a source connection is written only where it accepts
+    /// uploads, and only by a person bringing files: the types written for a
+    /// graph have no store of their own a credential reaches. What would
+    /// reverse it is a writable home every program's documents could live in
+    /// — then they are files, and this field a second way to say so.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub documents: std::collections::BTreeMap<String, String>,
     /// The RDF files every run of the graph imports, and the person's say over

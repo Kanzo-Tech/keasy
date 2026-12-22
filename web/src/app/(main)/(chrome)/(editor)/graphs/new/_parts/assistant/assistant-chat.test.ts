@@ -66,7 +66,7 @@ const award: DecisionItem = {
       { id: "one", label: "One, shared" },
     ],
   },
-  assumed: null,
+  assumed: "two",
   chosen: null,
 };
 
@@ -79,7 +79,7 @@ const country: DecisionItem = {
       { id: "affiliation", label: "Where they worked" },
     ],
   },
-  assumed: null,
+  assumed: "birth",
   chosen: null,
 };
 
@@ -96,7 +96,7 @@ const share: DecisionItem = {
   chosen: null,
 };
 
-const nobel = { name: "nobel", url: "s3://lake/nobel/", direction: "source" } as const;
+const nobel = { name: "nobel", url: "s3://lake/nobel/", direction: "source", uploads: false } as const;
 const file = (name: string, size: number): SourceFile => ({
   id: `nobel:${name}`,
   name,
@@ -225,58 +225,40 @@ describe("the assistant, as a conversation", () => {
     expect(panel.textContent).toContain("Each one holds name, gender and birth date.");
     expect(panel.textContent).toContain("Each award has a laureate, a category and a year.");
     // The thread says it in a line; the counts are the panel's.
-    expect(host.textContent).toContain("I read your files and found Laureates. What each one holds is under Data, beside this.");
+    expect(host.textContent).toContain("I found Laureates. Details are under Data.");
     // The program is written next, and the line says so.
     expect(host.querySelector("[data-working]")?.textContent).toBe("Writing the program");
   });
 
-  it("keeps the composer on while a decision is open: nothing is blocked but the build", async () => {
-    const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award], program: scriptOnly("program") });
+  it("waits on no decision, the build included: each is said as what was assumed, in what was found", async () => {
+    const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award, country], program: scriptOnly("program") });
     await through(host);
     const field = host.querySelector("textarea")!;
     expect(field.disabled).toBe(false);
     expect(field.placeholder).toBe("Ask anything about your data; I'll answer once the preview is ready");
-    expect(button(host, "Build the graph")?.disabled).toBe(true);
-    expect(host.querySelector("[data-waits]")?.textContent).toBe("The build waits on 1 question with no safe answer");
+    expect(button(host, "Build the graph")?.disabled).toBe(false);
+    expect(host.querySelector("[data-waits]")).toBeNull();
+    // One message: what was found, and under it each assumption, its options behind Change.
+    const found = host.querySelector('[data-assumption="award-key"]')!.closest('[data-role="assistant"]')!;
+    expect(found.textContent).toContain("I found Laureates.");
+    expect(found.querySelector('[data-assumption="country"]')).not.toBeNull();
+    expect(host.querySelector('[data-assumption="award-key"]')?.textContent).toContain("I assumed: Two, one per person");
+    expect(host.querySelectorAll('input[type="radio"]')).toHaveLength(0);
   });
 
-  it("the build's wait leads to the decision it waits on, in the conversation", async () => {
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
-    const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award], program: scriptOnly("program") });
-    await through(host);
-    await act(async () => button(host, "1 question with no safe answer")!.click());
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    expect(scrolled.mock.contexts[0]).toBe(host.querySelector('[data-decision="award-key"]'));
-  });
-
-  it("each decision is a turn of its own, counted, and picking an option emits its id", async () => {
+  it("a decision changed behind Change emits its id, and is said as the person's option", async () => {
     const onChoose = vi.fn();
-    const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award, country], onChoose });
+    const { host, render } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award], onChoose });
     await through(host);
-    expect(host.textContent).toContain("Decisions with no safe answer: 2. They are yours to decide");
-    expect(host.textContent).toContain("Decision 1 of 2");
-    // None waits on another: both are asked at once.
-    expect(host.textContent).toContain("Decision 2 of 2");
+    await act(async () => button(host, "Change")!.click());
     const radios = [...host.querySelector('[data-decision="award-key"]')!.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     expect(radios.map((r) => r.value)).toEqual(["two", "one"]);
+    expect(radios.find((r) => r.checked)?.value).toBe("two");
     await act(async () => radios[1].click());
     expect(onChoose).toHaveBeenCalledWith("award-key", "one");
-  });
-
-  it("a chosen option is said once, selected in its turn, and changed there", async () => {
-    const onChoose = vi.fn();
-    const { host } = mount({
-      selected: new Set(["nobel:laureates.csv"]),
-      decisions: [{ ...award, chosen: "one" }, country],
-      onChoose,
-    });
-    await through(host);
+    render({ decisions: [{ ...award, chosen: "one" }] });
+    expect(host.querySelector('[data-assumption="award-key"]')?.textContent).toContain("I assumed: One, shared");
     expect(replies(host)).not.toContain("One, shared");
-    const options = host.querySelector(`[data-decision="award-key"]`)!.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-    expect([...options].find((r) => r.checked)?.value).toBe("one");
-    await act(async () => [...options].find((r) => r.value === "two")!.click());
-    expect(onChoose).toHaveBeenCalledWith("award-key", "two");
   });
 
   it("an assumption is said as what was taken, its options behind Change, and blocks nothing", async () => {
@@ -301,7 +283,8 @@ describe("the assistant, as a conversation", () => {
   it("a question on offer becomes the person's, with whether it can be answered; Preview stays off until it has answers", async () => {
     const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [] });
     await through(host);
-    expect(host.textContent).toContain("Take one of these, or ask your own below. I’ll answer each one under Preview");
+    expect(host.textContent).toContain("What would you like to know?");
+    expect(host.textContent).not.toContain("Take one of these");
     await act(async () => button(host, "Who has won more than one Nobel?")!.click());
     const asked = [...host.querySelectorAll("[data-reply]")].at(-1)!;
     expect(asked.querySelector("[data-question]")?.textContent).toBe("Who has won more than one Nobel?");
@@ -313,7 +296,6 @@ describe("the assistant, as a conversation", () => {
   it("takes a question written in the composer at any time", async () => {
     const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award], offers: [] });
     await through(host);
-    expect(host.textContent).toContain("Ask your own below");
     write(host, "Which country has the most laureates?");
     await act(async () => send(host).click());
     expect(host.querySelector("[data-question]")?.textContent).toBe("Which country has the most laureates?");
@@ -327,7 +309,7 @@ describe("the assistant, as a conversation", () => {
       const { host } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [award] });
       await through(host);
       expect(host.querySelector('[aria-label="Your graph"]')).toBeNull();
-      expect(button(host, "Your graph · 1 kind · 1 open question")).toBeDefined();
+      expect(button(host, "Your graph · 1 kind")).toBeDefined();
     } finally {
       window.matchMedia = matchMedia;
     }
@@ -355,6 +337,7 @@ describe("the assistant, as a conversation", () => {
     const { host } = mount({
       selected: new Set(["nobel:laureates.csv"]),
       decisions: [],
+      offers: [],
       program: scriptOnly("program"),
       preview: { state: "ready", graph: { name: "preview-1" } as never, rerun: () => {} },
     });
@@ -467,18 +450,46 @@ describe("the assistant, as a conversation", () => {
       preview: { state: "ready", graph, rerun: () => {} },
     });
     await through(host);
-    await act(async () => button(host, "Who has won more than one Nobel?")!.click());
+    // The first question on offer is asked on its own: there are answers to dim.
     const answers = () => host.querySelector("[data-preview-answers]")!.parentElement!;
     expect(answers().hasAttribute("data-stale")).toBe(false);
     render({ program: scriptOnly("program"), preview: { state: "running", graph, rerun: () => {} } });
     expect(answers().hasAttribute("data-stale")).toBe(true);
     expect(answers().getAttribute("aria-busy")).toBe("true");
     const heading = host.querySelector('[aria-label="Preview"] p')!;
-    expect(heading.textContent).toContain("Your data over its first 200 rows");
+    expect(heading.textContent).toContain("first 200 rows of each file");
     expect(heading.querySelector('[role="status"]')?.textContent).toBe("Updating…");
     render({ program: scriptOnly("program"), preview: { state: "ready", graph: { name: "preview-2" } as never, rerun: () => {} } });
     expect(answers().hasAttribute("data-stale")).toBe(false);
     expect(host.textContent).not.toContain("Updating…");
+  });
+
+  it("asks the first question on offer once the preview can answer it, so the panel opens on an answer", async () => {
+    ask.sendMessage.mockClear();
+    const preview = { state: "ready", graph: { name: "preview-1" } as never, rerun: () => {} } as const;
+    const { host, render } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [], program: scriptOnly("program"), offers: null, preview });
+    await through(host);
+    expect(host.querySelector("[data-question]")).toBeNull();
+    render({ program: scriptOnly("program"), preview, offers: base.offers });
+    expect(host.querySelector("[data-question]")?.textContent).toBe("Who has won more than one Nobel?");
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Preview");
+    expect(ask.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ parts: expect.arrayContaining([{ type: "text", text: "Who has won more than one Nobel?" }]) }));
+    // Once: removed, it is not asked again.
+    await act(async () => button(host, "Remove")!.click());
+    render({ program: scriptOnly("program"), preview, offers: [...base.offers!] });
+    expect(host.querySelector("[data-question]")).toBeNull();
+  });
+
+  it("asks nothing on its own in a conversation that already has questions", async () => {
+    const { host } = mount({
+      selected: new Set(["nobel:laureates.csv"]),
+      decisions: [],
+      program: scriptOnly("program"),
+      preview: { state: "ready", graph: { name: "preview-1" } as never, rerun: () => {} },
+      questions: [{ id: "q9", text: "Who won twice?", answerable: null }],
+    });
+    await through(host);
+    expect([...host.querySelectorAll("[data-question]")].map((q) => q.textContent)).toEqual(["Who won twice?"]);
   });
 
   it("opens the program in the editor from the panel, once there is one", async () => {
@@ -486,9 +497,9 @@ describe("the assistant, as a conversation", () => {
     const { host, render } = mount({ selected: new Set(["nobel:laureates.csv"]), decisions: [], onAdvanced });
     await through(host);
     // No program yet: no actions on it.
-    expect(button(host, "Open in the editor")).toBeUndefined();
+    expect(button(host, "Edit in Studio")).toBeUndefined();
     render({ program: scriptOnly("program") });
-    await act(async () => button(host, "Open in the editor")!.click());
+    await act(async () => button(host, "Edit in Studio")!.click());
     expect(onAdvanced).toHaveBeenCalledTimes(1);
   });
 
@@ -662,12 +673,13 @@ describe("the assistant, wired", () => {
     doubles.useBuild.mockReturnValue({ progress: null, build: doubles.build });
     doubles.save.mockClear();
     const host = mountFlow({ conversation: "c1" });
+    await act(async () => button(host, "Change")!.click());
     const one = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((r) => r.value === "one")!;
     await act(async () => one.click());
     expect(doubles.usePreview.mock.lastCall![0]).toBe("program one");
     // The reply is saved, with the decision's last word the person's.
     const saved = doubles.save.mock.lastCall![0] as AssistantMessage[];
-    expect(saved.find((m) => m.id === "decided:award-key")?.parts).toContainEqual(
+    expect(saved.find((m) => m.id === "assumed:award-key")?.parts).toContainEqual(
       expect.objectContaining({ type: "data-decision", data: expect.objectContaining({ option: "one", assumed: false }) }),
     );
   });
@@ -700,6 +712,7 @@ describe("the assistant, wired", () => {
     expect(button(host, "Build the graph")).toBeUndefined();
     expect(host.querySelector("textarea")).toBeNull();
     // Its decisions are read, not taken again.
+    await act(async () => button(host, "Change")!.click());
     const one = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((r) => r.value === "one")!;
     await act(async () => one.click());
     expect(doubles.useAssistant.mock.lastCall![0]).toMatchObject({ seed: { chosen: { "award-key": "two" } } });

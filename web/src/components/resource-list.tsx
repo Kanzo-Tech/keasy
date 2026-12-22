@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { type QueryKey, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
 import {
   Button,
   EmptyContent,
@@ -11,7 +11,9 @@ import {
   EmptyIndicator,
   EmptyRoot,
   EmptyTitle,
-  Skeleton,
+  Menu,
+  MenuContent,
+  MenuTrigger,
 } from "@kanzo-tech/ui";
 import {
   type ColumnDef,
@@ -25,6 +27,7 @@ import {
 } from "@kanzo-tech/ui/table";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { Boundary, Loading } from "@/components/boundary";
+import { TableSkeleton } from "@/components/skeletons";
 import { settled } from "@/lib/api/settled";
 import { PAGE_TABLE } from "@/lib/ui/table-heights";
 
@@ -36,6 +39,8 @@ export interface ResourceListProps<T, D, E, K extends QueryKey> {
   empty: { icon: ReactNode; title: string; description: ReactNode };
   /** The create action, offered when set: its words and where it goes. */
   create?: { label: string; href: string };
+  /** The less common ways to create, as `MenuItem`s in a menu beside *Create*. */
+  more?: ReactNode;
   /** Where a row opens. */
   href: (row: T) => string;
   /** What the rows are, plural, for the search box over their `name`. */
@@ -55,7 +60,7 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
     <Boundary
       fallback={
         <Loading>
-          <Skeleton className="h-40 w-full" />
+          <TableSkeleton />
         </Loading>
       }
     >
@@ -64,7 +69,7 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
   );
 }
 
-function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, href, noun, filters }: ResourceListProps<T, D, E, K>) {
+function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, more, href, noun, filters }: ResourceListProps<T, D, E, K>) {
   const router = useRouter();
   const rows = settled(useSuspenseQuery(query));
   // TanStack's page reset is queued as a microtask from inside render, so a reset that lands before
@@ -112,6 +117,16 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, href
                 {create.label}
               </Link>
             </Button>
+          )}
+          {more && (
+            <Menu>
+              <MenuTrigger asChild>
+                <Button aria-label={`More ways to create ${noun}`} size="icon-sm" variant="outline">
+                  <Ellipsis />
+                </Button>
+              </MenuTrigger>
+              <MenuContent>{more}</MenuContent>
+            </Menu>
           )}
         </div>
       </DataTableToolbar>

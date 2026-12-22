@@ -331,6 +331,17 @@
           "Connections"
         ],
         "operationId": "create_connection",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "Check and probe the connection as a create would, answer the same, and\nstore nothing — Kubernetes' `dryRun`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -342,6 +353,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "`dry_run`: the connection as it would be stored, with the probe's report; nothing is stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Validated and stored",
             "content": {
@@ -1801,7 +1822,7 @@
         "tags": [
           "Storage"
         ],
-        "summary": "Vend a credential over `scope` for `access`. Anyone in the workspace reads a\ncompleted graph's dataset. An editor reads a source connection — Unity\nCatalog's temporary path credentials over an external location — to build\na graph, and writes a graph's dataset while it runs, if they are its runner.\nThe credential is vended to the caller: their token goes with the ask.",
+        "summary": "Vend a credential over `scope` for `access`. Anyone in the workspace reads a\ncompleted graph's dataset. An editor reads a source connection — Unity\nCatalog's temporary path credentials over an external location — to build\na graph, and writes files into one that accepts uploads; they write a graph's dataset\nwhile it runs, if they are its runner.\nThe credential is vended to the caller: their token goes with the ask.",
         "operationId": "vend",
         "requestBody": {
           "content": {
@@ -1825,7 +1846,7 @@
             }
           },
           "400": {
-            "description": "Not a storage source, an access the scope does not give, or a location outside the deployment's storage (`store/undeclared`)",
+            "description": "Not a storage source, a write to a source that does not accept uploads, or a location outside the deployment's storage (`store/undeclared`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1835,7 +1856,7 @@
             }
           },
           "403": {
-            "description": "A source read below editor; a graph written below editor, or by anyone but its runner",
+            "description": "A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2473,7 +2494,7 @@
               },
               "documents": {
                 "type": "object",
-                "description": "The shape documents the program reads that keasy keeps beside it, by\nthe reference the program writes: `types.shexj` for\n`io.shex(\"types.shexj\")`, the types the assistant had fossil write.\nOpaque, as the script is; fossil's `open` takes them as `documents`.\nEmpty for an import, and for a program that reads its documents from\na connection.\n\nKept here because a source connection is read, never written: the\ntypes written for a graph have no store a credential reaches. What\nwould reverse it is a writable home every program's documents could\nlive in — then they are files, and this field a second way to say so.",
+                "description": "The shape documents the program reads that keasy keeps beside it, by\nthe reference the program writes: `types.shexj` for\n`io.shex(\"types.shexj\")`, the types the assistant had fossil write.\nOpaque, as the script is; fossil's `open` takes them as `documents`.\nEmpty for an import, and for a program that reads its documents from\na connection.\n\nKept here because a source connection is written only where it accepts\nuploads, and only by a person bringing files: the types written for a\ngraph have no store of their own a credential reaches. What would\nreverse it is a writable home every program's documents could live in\n— then they are files, and this field a second way to say so.",
                 "additionalProperties": {
                   "type": "string"
                 },
@@ -2997,6 +3018,10 @@
         "properties": {
           "direction": {
             "$ref": "#/components/schemas/Direction"
+          },
+          "uploads": {
+            "type": "boolean",
+            "description": "A source an editor may write files into, as a Unity Catalog volume\ngranted WRITE VOLUME: where files brought from a computer land. Never\na sink, whose writes are its graphs'."
           },
           "url": {
             "type": "string",

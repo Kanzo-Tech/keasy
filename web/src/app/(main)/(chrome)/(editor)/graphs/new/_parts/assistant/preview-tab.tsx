@@ -76,7 +76,7 @@ function Answers({ graph, questions, onAnswered }: { graph: AttachedGraph; quest
   }
   return (
     <Boundary fallback={<Working>Reading the preview…</Working>}>
-      <GraphScope graph={graph} key={graph.name}>
+      <GraphScope crossfilter={false} graph={graph} key={graph.name}>
         <Asked onAnswered={onAnswered} questions={questions} />
       </GraphScope>
     </Boundary>

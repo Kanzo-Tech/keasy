@@ -121,11 +121,14 @@ export function rdfQuery(graph: AttachedGraph) {
   });
 }
 
-/** An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's `MosaicProvider`. */
-export function GraphScope({ graph, children }: { graph: AttachedGraph; children: ReactNode }) {
+/**
+ * An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's
+ * `MosaicProvider`. `crossfilter={false}` where nothing on the page follows a filter: a preview's answers.
+ */
+export function GraphScope({ graph, crossfilter, children }: { graph: AttachedGraph; crossfilter?: boolean; children: ReactNode }) {
   return (
     <GraphContext value={graph}>
-      <MosaicProvider engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
+      <MosaicProvider crossfilter={crossfilter} engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
         {children}
       </MosaicProvider>
     </GraphContext>

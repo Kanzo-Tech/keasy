@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
 import { AskPanel } from "../support/app";
-import { chooseRadio } from "../support/app/controls";
 import { scriptModel } from "../support/model";
 import { demo } from "./record";
 
@@ -11,13 +10,15 @@ const FILES = ["laureates", "awards", "categories", "institutions", "affiliation
 
 const ABOUT = "Nobel prizes: who won them, in what, and where they worked";
 
-/** The decision with no safe default, and the answer the demo gives it. */
-const LINK = "Each row of affiliations links awards to institutions. Is a row only that link, or a thing counted on its own?";
+/** The option fossil chooses for the one ambiguity, taken as an assumption: the build waits on nothing. */
 const ONE = "Only a link: awards → institutions";
 
-/** Two of the questions on offer, written from the model as Ask's specs (`offersOf`): asked with no model. */
-const BY_CATEGORY = "Awards count by category";
-const BY_LAUREATE = "Awards count by laureate";
+/**
+ * Two of the questions on offer, written from fossil's profile as Ask's specs: asked with no model. The
+ * first is asked on its own as soon as the preview can answer, so the panel never opens empty.
+ */
+const BY_CATEGORY = "Which category has the most awards?";
+const BY_LAUREATE = "Which laureate has the most awards?";
 
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
@@ -35,9 +36,9 @@ async function answered(page: Page): Promise<number> {
 /**
  * The guided assistant over the Nobel example, as one thread, from the files to Ask: the files picked on
  * the composer's + (*Select all* in the connection's files), what they are about typed and sent with them,
- * what is in them under the panel's *Data*, two of the questions on offer taken and answered under its
- * *Preview* over the first 200 rows while the one decision with no safe answer is still open, that
- * decision answered, then the whole graph built (*Build the graph*) and asked in Discover.
+ * what is in them under the panel's *Data*, the first question on offer answered under its *Preview* on
+ * its own and a second taken, both over the first 200 rows, the one ambiguity taken as an assumption that
+ * blocks nothing, then the whole graph built (*Build the graph*) and asked in Discover.
  *
  * The model is a double (`support/model.ts`), as the e2e suite's is, and nothing here asks it: the
  * names, the program and the questions on offer are written from fossil's profile, and a question
@@ -97,27 +98,23 @@ demo("nobel-assistant", "The guided assistant: the Nobel files to a preview in t
       check: () => expect(page.locator("[data-things] > li")).toHaveCount(FILES.length, { timeout: 60_000 }),
     },
     {
-      subtitle: "Take the questions it suggests",
-      async action() {
-        await page.getByRole("button", { name: BY_CATEGORY }).click();
-        await page.getByRole("button", { name: BY_LAUREATE }).click();
-      },
+      subtitle: "The first question is answered on its own",
+      check: () => expect(page.locator("[data-question]").first()).toHaveText(BY_CATEGORY, { timeout: 60_000 }),
+    },
+    {
+      subtitle: "Take another it suggests",
+      action: () => page.getByRole("button", { name: BY_LAUREATE }).click(),
       check: () => expect(page.locator("[data-question]")).toHaveCount(2),
     },
     {
-      subtitle: "Each question answered over the first 200 rows, with nothing decided yet",
+      subtitle: "Each question answered over the first 200 rows",
       action: () => expect(page.locator("[data-checkpoint]")).toBeVisible({ timeout: 60_000 }),
       check: () => expect.poll(() => answered(page), { timeout: 60_000 }).toBe(2),
       poster: true,
     },
     {
-      subtitle: "Only the build waits on what has no safe answer",
-      action: () => expect(page.locator("[data-waits]")).toContainText("1 question with no safe answer"),
-      check: () => expect(page.getByRole("button", { name: "Build the graph" })).toBeDisabled(),
-    },
-    {
-      subtitle: "Decide it",
-      action: () => chooseRadio(env, env.rootElement, LINK, ONE),
+      subtitle: "What has no single answer is assumed, and can be changed",
+      action: () => expect(page.locator("[data-assumption]").first()).toContainText(ONE),
       check: () => expect(page.getByRole("button", { name: "Build the graph" })).toBeEnabled(),
     },
     {

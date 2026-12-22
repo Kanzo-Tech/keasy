@@ -49,7 +49,7 @@ export function parsePlace(text: string): Place | null {
   const segments = path.split("/").filter(Boolean);
   const s3Host = host.match(/^(.+)\.s3[.-]?(?:[a-z0-9-]+\.)?amazonaws\.com$/);
   if (s3Host) return { provider: "s3", account: "", bucket: s3Host[1]!, prefix: clean(path) };
-  if (host.endsWith("console.aws.amazon.com")) {
+  if (host === "console.aws.amazon.com" || /^[a-z0-9-]+\.console\.aws\.amazon\.com$/.test(host)) {
     const at = segments.indexOf("buckets");
     if (at < 0 || !segments[at + 1]) return null;
     return { provider: "s3", account: "", bucket: segments[at + 1]!, prefix: clean(url.searchParams.get("prefix") ?? "") };

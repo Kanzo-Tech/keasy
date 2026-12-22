@@ -1,6 +1,6 @@
 import { expect, test } from "../support/fixtures";
 
-import { api, createGraph, SOURCE } from "../support/stack/api";
+import { api, createGraph } from "../support/stack/api";
 import { stop, up, without } from "../support/stack/compose";
 import { expectProblem } from "../support/stack/problem";
 
@@ -59,7 +59,9 @@ test("05 with the API down every list shows a problem, not an empty state", asyn
 test("21 a file listing that fails is store/refused, not an empty folder", async ({ page }) => {
   test.setTimeout(300_000);
   await without(["s3"], async () => {
-    await page.goto(`/connections/${encodeURIComponent(SOURCE)}`);
+    // Import's Add data lists every source's files.
+    await page.goto("/graphs/new/import");
+    await page.getByRole("button", { name: "Add data" }).click();
     await expectProblem(page, "store/refused", { within: 30_000 });
   });
 });

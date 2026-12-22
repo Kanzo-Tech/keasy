@@ -44,13 +44,13 @@ demo("housing-build", "Three INE tables become a graph of Spain's empty homes", 
             intervals: [1_000, 2_000],
           })
           .toBe("completed");
-        await expect(page.getByRole("button", { name: "Explore" })).toBeEnabled();
+        // A run watched to its end opens what it wrote.
+        await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`));
       },
     },
     {
       subtitle: "52 provinces and 3,139 towns, each in its province",
       async action() {
-        await page.getByRole("button", { name: "Explore" }).click();
         const graph = await (await env.getHarness(DiscoverPage)).graph();
         await graph.ready();
         // Framed, so the poster is the graph and not the empty grid its first frames draw.

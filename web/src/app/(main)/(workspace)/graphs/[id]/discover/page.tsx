@@ -185,7 +185,7 @@ function DiscoverFooter() {
 function Workspace() {
   const { graph } = useAttachedGraph();
   const { engine, selection } = useMosaic();
-  const { look, sim, placement, timeline: chosen } = useGraphPrefs();
+  const { look, sim, placement, title, timeline: chosen } = useGraphPrefs();
   // The timeline's column is a preference, kept across graphs: `birthday`, chosen on the Nobel graph,
   // is still chosen on the flights graph, which has no such column, and its count failed with a
   // Binder Error. Settings → Timeline already offers only this graph's columns and shows a stored
@@ -226,6 +226,7 @@ function Workspace() {
       graph={graph}
       look={look}
       sim={sim}
+      title={title}
       onFailure={(error) => {
         // A canvas that cannot draw shows why in its own region; a selection or search that failed
         // leaves the graph drawn, so the toast is where it is said.

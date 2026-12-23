@@ -47,7 +47,7 @@ export function ImportPage() {
   const all = settled($api.useSuspenseQuery("get", "/v1/connections"));
   const connections = useMemo(() => storageConnections(all), [all]);
   const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
-  // Arrived from a connection just made: Add data opens on its files.
+  // Arrived from a connection just made: Add from a connection opens on its files.
   const opening = useSearchParams().get("connection") ?? undefined;
 
   const [name, setName] = useState("");
@@ -200,7 +200,7 @@ export function ImportPage() {
             <SectionBody>
               {files.length === 0 && uploading === 0 ? (
                 <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm">
-                  {uploads ? "Add data, or drop RDF files anywhere on this page." : "Add the files the graph is made of."}
+                  {uploads ? "Add files from a connection, or drop RDF files anywhere on this page." : "Add the files the graph is made of."}
                 </p>
               ) : (
                 <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">

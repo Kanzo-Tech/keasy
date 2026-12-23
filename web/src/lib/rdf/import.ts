@@ -93,6 +93,12 @@ function nodeOf(term: Term, file: number): string {
  * object's kind `k` (`I`, `B` or `L`), a literal's datatype `dt` and language `l`. A blank node is
  * named apart per file, as RDF's semantics have it. A file that does not parse rejects with N3's
  * error, naming the file and its line.
+ *
+ * The table is stored in the order of its subjects, and so are the two {@link structureOf} leaves
+ * beside it: `@kanzo-tech/graphar/write` asks a type's query for a range of subjects at a time, and
+ * on tables in that order the range reads only its own row groups. On UniProt's human proteome
+ * (32.5 M triples) the writer takes 304 s at 640 MB instead of 720 s over the triples as loaded
+ * (December 2026). *What would reverse it:* a writer that reads each type's rows once, whole.
  */
 export async function loadTriples(engine: ImportEngine, table: string, files: readonly RdfFile[], signal: AbortSignal): Promise<Loaded> {
   const encoder = new TextEncoder();
@@ -129,7 +135,7 @@ export async function loadTriples(engine: ImportEngine, table: string, files: re
   try {
     await engine.query(
       `CREATE OR REPLACE TABLE ${ident(table)} AS SELECT DISTINCT * FROM read_json(${lit(name)}, format = 'newline_delimited', ` +
-        `columns = {s: 'VARCHAR', p: 'VARCHAR', o: 'VARCHAR', k: 'VARCHAR', dt: 'VARCHAR', l: 'VARCHAR'})`,
+        `columns = {s: 'VARCHAR', p: 'VARCHAR', o: 'VARCHAR', k: 'VARCHAR', dt: 'VARCHAR', l: 'VARCHAR'}) ORDER BY s`,
       { signal },
     );
   } finally {
@@ -152,6 +158,11 @@ export interface Property {
   readonly many: boolean;
   /** Some subject has none. */
   readonly optional: boolean;
+  /**
+   * A tagged text's languages, in lower case: graphar (alpha.10) stores a column per language its
+   * shape lists, and refuses a tagged text whose shape lists none.
+   */
+  readonly languages?: readonly string[];
   /** The subjects that have it. */
   readonly subjects: number;
 }
@@ -267,7 +278,7 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
   const cls = ident(`${table}_class`);
   const vt = ident(`${table}_vt`);
   await engine.query(
-    `CREATE OR REPLACE TABLE ${cls} AS SELECT s, list_sort(list(DISTINCT o)) AS cs FROM ${t} WHERE p = ${lit(RDF_TYPE)} AND k = 'I' GROUP BY s`,
+    `CREATE OR REPLACE TABLE ${cls} AS SELECT s, list_sort(list(DISTINCT o)) AS cs FROM ${t} WHERE p = ${lit(RDF_TYPE)} AND k = 'I' GROUP BY s ORDER BY s`,
     { signal },
   );
 
@@ -318,7 +329,7 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
       `subjects AS (SELECT DISTINCT s FROM ${t}) ` +
       `SELECT s, type FROM classed ` +
       `UNION ALL SELECT s, ${lit(resource)} FROM subjects WHERE s NOT IN (SELECT s FROM classed) ` +
-      `UNION ALL SELECT DISTINCT o, ${lit(external)} FROM ${t} WHERE k <> 'L' AND p <> ${lit(RDF_TYPE)} AND o NOT IN (SELECT s FROM subjects)`,
+      `UNION ALL SELECT DISTINCT o, ${lit(external)} FROM ${t} WHERE k <> 'L' AND p <> ${lit(RDF_TYPE)} AND o NOT IN (SELECT s FROM subjects) ORDER BY s`,
     { signal },
   );
 
@@ -353,6 +364,19 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
         sql = "VARCHAR";
       }
     }
+    const languages =
+      datatype === RDF_LANG_STRING
+        ? strings(
+            (
+              await rows(
+                engine,
+                `SELECT list(DISTINCT lower(t.l) ORDER BY lower(t.l)) AS ls FROM ${t} t JOIN ${vt} v USING (s) WHERE v.type = ${lit(type)} AND t.p = ${lit(String(r.p))} AND t.k = 'L'`,
+                signal,
+                ["ls"],
+              )
+            )[0]?.ls,
+          )
+        : undefined;
     const names = columns.get(type) ?? columns.set(type, new Set(["subject", "kind", CLASS_COLUMN])).get(type)!;
     properties.set(type, [
       ...(properties.get(type) ?? []),
@@ -364,6 +388,7 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
         many: Number(r.most) > 1,
         optional: Number(r.subjects) < (counts.get(type) ?? 0),
         subjects: Number(r.subjects),
+        ...(languages ? { languages } : {}),
       },
     ]);
   }
@@ -466,7 +491,7 @@ export function shexOf(structure: Structure): string {
   for (const type of structure.types) {
     const constraints: string[] = [];
     if (type.class) constraints.push(`  a [<${type.class}>]`);
-    for (const p of type.properties) constraints.push(`  <${p.iri}> ${p.datatype === RDF_LANG_STRING ? "rdf:langString" : `<${p.datatype}>`} ${p.many ? (p.optional ? "*" : "+") : p.optional ? "?" : ""}`.trimEnd());
+    for (const p of type.properties) constraints.push(`  <${p.iri}> ${p.datatype === RDF_LANG_STRING ? `[${(p.languages ?? []).map((l) => `@${l}`).join(" ")}]` : `<${p.datatype}>`} ${p.many ? (p.optional ? "*" : "+") : p.optional ? "?" : ""}`.trimEnd());
     if (type.classes.length > 1) constraints.push(`  <${KIND}> IRI +`);
     for (const e of structure.edges.filter((e) => e.source === type.label)) constraints.push(`  <${e.iri}> @s:${e.destination} *`);
     out.push(`s:${type.label} {`, constraints.join(" ;\n"), "}", "");

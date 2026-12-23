@@ -36,6 +36,22 @@ function Holds({ graph }: { graph: Schemas["Graph"] }) {
   );
 }
 
+/** The three figures before the graph has opened: their labels, and a skeleton where each value goes. */
+export function OverviewLoading() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {LABELS.map((label) => (
+        <StatRoot key={label}>
+          <StatLabel>{label}</StatLabel>
+          <StatValue loading />
+        </StatRoot>
+      ))}
+    </div>
+  );
+}
+
+const LABELS = ["Vertices", "Edges", "Run took"];
+
 /** A count and, under it, the types it adds up. */
 function Stat({ label, value, names }: { label: string; value: number; names: string[] }) {
   return (

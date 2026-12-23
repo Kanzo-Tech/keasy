@@ -3,9 +3,10 @@
 import { useParams } from "next/navigation";
 import { SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
-import { HeaderSkeleton, StatsSkeleton } from "@/components/skeletons";
+import { HeaderSkeleton } from "@/components/skeletons";
 import { usePreloadModel } from "@/lib/ai";
 import { GraphHeader } from "./_parts/graph-header";
+import { OverviewLoading } from "./_parts/overview";
 
 /**
  * A graph's one home: a header that is always there — its name, its status, one primary action and
@@ -31,7 +32,7 @@ export default function GraphLayout({ children }: { children: React.ReactNode })
           <Boundary
             fallback={
               <Loading>
-                <StatsSkeleton count={3} />
+                <OverviewLoading />
               </Loading>
             }
           >

@@ -7,8 +7,7 @@ import { lower, WORDS } from "@/lib/vocabulary";
 import { ProblemView } from "@/components/problem-view";
 import { Summary, SummaryCopy } from "@/components/summary";
 import { Boundary, Loading } from "@/components/boundary";
-import { StatsSkeleton } from "@/components/skeletons";
-import { Overview } from "./_parts/overview";
+import { Overview, OverviewLoading } from "./_parts/overview";
 import { useGraph } from "./_parts/use-graph";
 
 /**
@@ -38,7 +37,7 @@ export default function GraphPage({ params }: { params: Promise<{ id: string }> 
         <Boundary
           fallback={
             <Loading>
-              <StatsSkeleton count={3} />
+              <OverviewLoading />
             </Loading>
           }
         >

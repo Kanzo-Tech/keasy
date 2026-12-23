@@ -117,31 +117,37 @@ function Files({
         if (value) onToggle(value);
       }}
     >
-      <PaletteInput placeholder="Search RDF files in every connection…" />
-      <CommandContent>
-        <CommandEmpty>No RDF file matches “{text}”.</CommandEmpty>
-        <CommandList>
-          {collection.group().map(([group, items]) => (
-            <CommandGroup heading={group} key={group}>
-              {items.map((item) => (
-                <CommandItem item={item} key={item.value}>
-                  {picked.includes(item.value) ? <Check aria-label="Added" className="text-primary" /> : <FileText aria-hidden />}
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{item.label}</span>
-                  <span className="shrink-0 text-muted-foreground text-xs">{BYTES.format(item.size)}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ))}
-        </CommandList>
-      </CommandContent>
-      <CommandFooter>
-        <span className="flex items-center gap-1.5">
-          <Kbd>↵</Kbd> to add or remove
-        </span>
-        <Button onClick={closePalette} size="sm">
-          Done{picked.length > 0 ? ` · ${picked.length}` : ""}
-        </Button>
-      </CommandFooter>
+      <PaletteInput
+        placeholder={entries.length > 0 ? "Search RDF files in every connection…" : "No RDF files in your connections yet"}
+      />
+      {entries.length > 0 && (
+        <CommandContent>
+          <CommandEmpty>No results found.</CommandEmpty>
+          <CommandList>
+            {collection.group().map(([group, items]) => (
+              <CommandGroup heading={group} key={group}>
+                {items.map((item) => (
+                  <CommandItem item={item} key={item.value}>
+                    {picked.includes(item.value) ? <Check aria-label="Added" className="text-primary" /> : <FileText aria-hidden />}
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">{item.label}</span>
+                    <span className="shrink-0 text-muted-foreground text-xs">{BYTES.format(item.size)}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </CommandContent>
+      )}
+      {entries.length > 0 && (
+        <CommandFooter>
+          <span className="flex items-center gap-1.5">
+            <Kbd>↵</Kbd> to add or remove
+          </span>
+          <Button onClick={closePalette} size="sm">
+            Done{picked.length > 0 ? ` · ${picked.length}` : ""}
+          </Button>
+        </CommandFooter>
+      )}
     </Command>
   );
 }

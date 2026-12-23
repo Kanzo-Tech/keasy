@@ -6,6 +6,7 @@ import { useSuspenseQueries } from "@tanstack/react-query";
 import { BookMarked, Check, FileText, Plus, X } from "lucide-react";
 import { PromptInputHeader } from "@kanzo-tech/ai";
 import {
+  Badge,
   Button,
   Command,
   CommandContent,
@@ -90,18 +91,13 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
 function FileCard({ label, title, vocabulary = false, onDrop }: { label: string; title: string; vocabulary?: boolean; onDrop: () => void }) {
   const Icon = vocabulary ? BookMarked : FileText;
   return (
-    <span
-      className="inline-flex max-w-64 items-center gap-1.5 rounded-lg border bg-muted/40 py-0.5 ps-2 pe-0.5 text-sm"
-      data-file-card=""
-      data-vocabulary={vocabulary || undefined}
-      title={title}
-    >
-      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+    <Badge className="max-w-64 pe-0" data-file-card="" data-vocabulary={vocabulary || undefined} size="lg" title={title} variant="outline">
+      <Icon aria-hidden className="text-muted-foreground" />
       <span className="truncate">{label}</span>
       <InputGroupButton aria-label={`Remove ${label}`} onClick={onDrop} size="icon-sm" variant="ghost">
         <X />
       </InputGroupButton>
-    </span>
+    </Badge>
   );
 }
 

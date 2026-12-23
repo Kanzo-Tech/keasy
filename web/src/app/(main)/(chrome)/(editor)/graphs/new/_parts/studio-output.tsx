@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Database } from "lucide-react";
 import {
+  Button,
   Command,
   CommandContent,
   CommandEmpty,
@@ -43,16 +44,17 @@ export function StudioOutput({
   const chosen = sinks.find((c) => c.name === sink);
   return (
     <>
-      <button
-        className="flex min-w-0 items-center gap-1.5 rounded border px-1.5 font-mono text-foreground text-xs hover:bg-accent data-[invalid]:border-destructive data-[invalid]:text-destructive"
+      <Button
+        className="min-w-0 font-mono text-xs data-[invalid]:text-destructive"
         data-invalid={invalid || !chosen ? "" : undefined}
         onClick={() => openPalette(PAGE)}
+        size="sm"
         title="Where the graph lands"
-        type="button"
+        variant="ghost"
       >
-        <Database aria-hidden className="size-3 shrink-0" />
+        <Database aria-hidden />
         <span className="truncate">{chosen ? `@${chosen.name}/${folder}/` : "Pick where it lands"}</span>
-      </button>
+      </Button>
       <PalettePage id={PAGE} title="Graph output">
         <Sinks
           onSelect={(name) => {

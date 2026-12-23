@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
-import { Database, Upload } from "lucide-react";
+import { Database } from "lucide-react";
 import { Badge, MenuItem, SectionBody, SectionRoot, toast } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, sortableHeader } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
@@ -55,14 +55,7 @@ export default function ConnectionsPage() {
       {
         id: "uploads",
         header: "Uploads",
-        cell: ({ row }) =>
-          row.original.target.uploads ? (
-            <span className="inline-flex items-center gap-1.5 text-xs">
-              <Upload aria-hidden className="size-3.5" /> Accepts uploads
-            </span>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
+        cell: ({ row }) => row.original.target.uploads && <Badge variant="outline">Accepts uploads</Badge>,
       },
       {
         id: "target",

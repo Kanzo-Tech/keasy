@@ -57,6 +57,7 @@ import { generateBreadcrumbs, getSidebarRoutes } from "@/app/(main)/_parts/route
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
 import { CommandPalette } from "@/components/command-palette";
+import { UploadDialog } from "@/components/upload/upload-dialog";
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -218,6 +219,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </Show>
 
       <CommandPalette hotkey={!discovering} onOpenChange={setSearching} open={searching} />
+      <UploadDialog />
 
       <SidebarInset className="overflow-hidden">
         <ShellHeader className="h-12 min-w-0 flex-row items-center gap-2 px-3">

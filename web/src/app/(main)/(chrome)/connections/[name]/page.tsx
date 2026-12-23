@@ -19,7 +19,8 @@ import {
   SectionTitle,
   SectionTitleGroup,
 } from "@kanzo-tech/ui";
-import { FileInput } from "lucide-react";
+import { FileInput, Upload } from "lucide-react";
+import { openUpload } from "@/components/upload/upload-store";
 import { Blocked } from "@/components/blocked";
 import { Provenance } from "@/components/provenance";
 import { ValidationBadge } from "@/components/validation-badge";
@@ -88,6 +89,12 @@ function ConnectionView({ name }: { name: string }) {
                 Test
               </Button>
             </Blocked>
+          )}
+          {editor && source && "uploads" in storage && storage.uploads && (
+            <Button onClick={() => openUpload({ connection: name })} size="sm" variant="outline">
+              <Upload />
+              Upload files
+            </Button>
           )}
           {editor && source && (
             <Button asChild size="sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { createListCollection } from "@ark-ui/react/collection";
 import { useSuspenseQueries } from "@tanstack/react-query";
 import { Check, FileText, Plus, Upload } from "lucide-react";
@@ -52,29 +52,14 @@ export function AddData({
   sources: readonly StorageConnection[];
   picked: readonly string[];
   onToggle: (reference: string) => void;
-  /** Files chosen from the computer; unset where nothing can be uploaded. */
-  onUpload?: (files: File[]) => void;
+  /** *Upload files*, for the person's own; unset where nothing can be uploaded. */
+  onUpload?: () => void;
   /** A connection to open the dialog on, searching its files: the one just made. */
   opening?: string;
 }) {
   const [open, setOpen] = useState(!!opening);
-  const chooser = useRef<HTMLInputElement>(null);
   return (
     <CommandDialog onOpenChange={(d) => setOpen(d.open)} open={open}>
-      {onUpload && (
-        <input
-          accept=".ttl,.nt,.nq,.trig"
-          className="sr-only"
-          hidden
-          multiple
-          onChange={(e) => {
-            onUpload([...(e.target.files ?? [])]);
-            e.target.value = "";
-          }}
-          ref={chooser}
-          type="file"
-        />
-      )}
       <DialogTrigger asChild>
         <Button size="sm" variant={picked.length === 0 ? "default" : "outline"}>
           <Plus />
@@ -97,7 +82,7 @@ export function AddData({
               onUpload &&
               (() => {
                 setOpen(false);
-                chooser.current?.click();
+                onUpload();
               })
             }
             picked={picked}

@@ -12,6 +12,7 @@ import {
   Sparkles,
   Workflow,
   type LucideIcon,
+  Upload,
 } from "lucide-react";
 import {
   Command,
@@ -34,6 +35,7 @@ import { settled } from "@/lib/api/settled";
 import { builtFrom, EXAMPLES } from "@/lib/examples";
 import { STATUS } from "@/lib/graphs";
 import { lower, WORDS } from "@/lib/vocabulary";
+import { openUpload } from "@/components/upload/upload-store";
 
 /**
  * The workspace's one palette, Linear's and Raycast's: ⌘K (Ctrl+K elsewhere) from any page but
@@ -63,7 +65,9 @@ interface Entry {
   label: string;
   detail?: string;
   group: string;
-  href: string;
+  /** Where it goes, or what it does instead. */
+  href?: string;
+  run?: () => void;
   icon: LucideIcon | string;
   /** Words it is also found by. */
   keywords?: string;
@@ -119,6 +123,7 @@ function useEntries(): Entry[] {
             { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", href: "/graphs/new", icon: Plus },
             { value: "new:assistant", label: `New ${lower(WORDS.graph)} with the assistant`, group: "Create", href: "/graphs/new/assistant", icon: Sparkles },
             { value: "new:import", label: "Import RDF", group: "Create", href: "/graphs/new/import", icon: FileInput },
+            { value: "new:upload", label: "Upload files", group: "Create", run: () => openUpload(), icon: Upload, keywords: "add data drop computer" },
             { value: "new:connection", label: "New connection", group: "Create", href: "/connections/new", icon: Plus },
           ]
         : []),
@@ -153,7 +158,8 @@ function Palette({ close }: { close: () => void }) {
         const picked = found.find((e) => e.value === d.value[0]);
         if (!picked) return;
         close();
-        router.push(picked.href);
+        if (picked.run) picked.run();
+        else if (picked.href) router.push(picked.href);
       }}
     >
       <CommandInput placeholder="Search graphs, connections, pages…" />

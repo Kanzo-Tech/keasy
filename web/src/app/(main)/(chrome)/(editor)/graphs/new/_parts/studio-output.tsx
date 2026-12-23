@@ -20,7 +20,7 @@ const PAGE = "graph-output";
 
 /**
  * Where the graph's output is written — a sink, and a folder under it — said quietly in the status
- * bar, as an editor's footer says a file's path: `→ @Workspace output/nobel/`. Pressed, it opens the
+ * bar, as an editor's footer says a file's path: the connection's icon, then `@Workspace output/nobel/`. Pressed, it opens the
  * ⌘K page *Graph output*, the writable connections to pick one of. The folder follows the graph's
  * name. `invalid` marks it when Build is held up by where it lands.
  */
@@ -50,7 +50,8 @@ export function StudioOutput({
         title="Where the graph lands"
         type="button"
       >
-        <span className="truncate">{chosen ? `→ @${chosen.name}/${folder}/` : "→ Pick where it lands"}</span>
+        <Database aria-hidden className="size-3 shrink-0" />
+        <span className="truncate">{chosen ? `@${chosen.name}/${folder}/` : "Pick where it lands"}</span>
       </button>
       <PalettePage id={PAGE} title="Graph output">
         <Sinks

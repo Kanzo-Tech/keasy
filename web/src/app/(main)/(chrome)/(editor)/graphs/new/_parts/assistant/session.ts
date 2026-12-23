@@ -2,20 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Format } from "@fossil-lang/types";
-import type {
-  AssistantConversation,
-  AssistantMessage,
-} from "@/lib/assistant-conversation";
+import type { AssistantConversation, AssistantMessage } from "@/lib/assistant-conversation";
 import type { StorageConnection } from "@/lib/connections";
 import { toastError } from "@/lib/errors";
 import type { BuildProgress } from "@/lib/fossil/build";
-import {
-  type Conversation,
-  converse,
-  messagesOf,
-  type Replies,
-  type Restored,
-} from "./conversation";
+import { type Conversation, converse, messagesOf, type Replies, type Restored } from "./conversation";
 import { type Assistant, useAssistant } from "./use-assistant";
 
 /** The Assistant beside the editor, as the screen holds it: what it read and wrote, and its thread. */
@@ -56,33 +47,18 @@ export function useAssistantSession({
   // Saving starts with the person's first reply here: a conversation opened and only read is not
   // saved again.
   const [replied, setReplied] = useState(false);
-  const assistant = useAssistant({
-    connections,
-    formats,
-    about: replies.about,
-    seed,
-  });
-  const conversation = converse(
-    { ...assistant, program: assistant.mapped, build },
-    replies,
-  );
+  const assistant = useAssistant({ connections, formats, about: replies.about, seed });
+  const conversation = converse({ ...assistant, program: assistant.mapped, build }, replies);
 
-  const messages = messagesOf(conversation.turns, {
-    files: assistant.files,
-    program: assistant.mapped,
-  });
+  const messages = messagesOf(conversation.turns, { files: assistant.files, program: assistant.mapped });
   const transcript = JSON.stringify(messages);
-  const settling =
-    conversation.waiting === "reading" ||
-    (replies.about !== undefined && assistant.decisions === null);
+  const settling = conversation.waiting === "reading" || (replies.about !== undefined && assistant.decisions === null);
   const last = useRef<string | null>(null);
   const { save } = kept;
   useEffect(() => {
     if (!replied || settling || transcript === last.current) return;
     last.current = transcript;
-    save(JSON.parse(transcript) as AssistantMessage[]).catch((error: unknown) =>
-      toastError(error, "The conversation could not be saved"),
-    );
+    save(JSON.parse(transcript) as AssistantMessage[]).catch((error: unknown) => toastError(error, "The conversation could not be saved"));
   }, [replied, settling, transcript, save]);
 
   const keep = useCallback(() => {

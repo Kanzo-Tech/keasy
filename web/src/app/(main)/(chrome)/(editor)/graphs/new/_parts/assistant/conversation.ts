@@ -8,18 +8,9 @@
  * profile's to say again (docs/design/assistant.md, *the conversation is kept*).
  */
 
-import type {
-  AssistantMessage,
-  FileReference,
-  StoredParts,
-} from "@/lib/assistant-conversation";
+import type { AssistantMessage, FileReference, StoredParts } from "@/lib/assistant-conversation";
 import type { Program } from "@/lib/fossil/program";
-import {
-  type AssistantData,
-  type BuildProgress,
-  type DecisionItem,
-  optionOf,
-} from "./model";
+import { type AssistantData, type BuildProgress, type DecisionItem, optionOf } from "./model";
 
 /** What the person has replied, beyond the picks and choices the hook keeps. */
 export interface Replies {
@@ -91,24 +82,15 @@ export function converse(
   replies: Replies,
 ): Conversation {
   const turns: Turn[] = [];
-  const stop = (waiting: Waiting, closed = false): Conversation => ({
-    turns,
-    waiting,
-    closed,
-  });
+  const stop = (waiting: Waiting, closed = false): Conversation => ({ turns, waiting, closed });
 
   if (replies.about === undefined) return stop("send");
-  turns.push({
-    kind: "sent",
-    sources: sourcesOf(data.selected),
-    about: replies.about,
-  });
+  turns.push({ kind: "sent", sources: sourcesOf(data.selected), about: replies.about });
   if (data.reading !== null) return stop("reading");
 
   turns.push({ kind: "understood" });
   // Each decision is said under what was understood, as the line of what was assumed.
-  for (const item of data.decisions ?? [])
-    turns.push({ kind: "assumed", item });
+  for (const item of data.decisions ?? []) turns.push({ kind: "assumed", item });
   if (data.program !== null) turns.push({ kind: "plan" });
   return stop(null, data.build?.state === "done");
 }
@@ -121,19 +103,14 @@ export function takenLabel(item: DecisionItem): string | undefined {
 // ── What is kept of it ──────────────────────────────────────────────────────
 
 type Part = AssistantMessage["parts"][number];
-const data = <K extends keyof StoredParts>(name: K, value: StoredParts[K]) =>
-  ({ type: `data-${name}`, data: value }) as Part;
+const data = <K extends keyof StoredParts>(name: K, value: StoredParts[K]) => ({ type: `data-${name}`, data: value }) as Part;
 
 /** The person's turns; every other kind is the assistant's. */
 const PERSON = new Set<Turn["kind"]>(["sent"]);
 
 /** A decision as it stands at `item`: the option taken, and whether it was taken without asking. */
 const decisionPart = (item: DecisionItem) =>
-  data("decision", {
-    decision: item.decision,
-    option: optionOf(item),
-    assumed: item.chosen === null,
-  });
+  data("decision", { decision: item.decision, option: optionOf(item), assumed: item.chosen === null });
 
 /** The id of a turn's message: its kind, and what it is about where a kind is said more than once. */
 function messageId(turn: Turn): string {
@@ -146,33 +123,15 @@ function messageId(turn: Turn): string {
 }
 
 /** What a turn keeps beside its kind: what the person picked, chose or typed, and the program. */
-function partsOf(
-  turn: Turn,
-  {
-    files,
-    program,
-  }: { files: readonly FileReference[]; program: Program | null },
-): Part[] {
+function partsOf(turn: Turn, { files, program }: { files: readonly FileReference[]; program: Program | null }): Part[] {
   switch (turn.kind) {
     case "sent":
       // One message: the files and what they are about, together.
-      return [
-        data("files", {
-          files: files.map(({ connection, path }) => ({ connection, path })),
-        }),
-        data("about", { text: turn.about }),
-      ];
+      return [data("files", { files: files.map(({ connection, path }) => ({ connection, path })) }), data("about", { text: turn.about })];
     case "assumed":
       return [decisionPart(turn.item)];
     case "plan":
-      return program === null
-        ? []
-        : [
-            data("program", {
-              program: program.script,
-              documents: { ...program.documents },
-            }),
-          ];
+      return program === null ? [] : [data("program", { program: program.script, documents: { ...program.documents } })];
     default:
       return [];
   }
@@ -232,18 +191,10 @@ export function restore(messages: readonly AssistantMessage[]): Restored {
           break;
         }
         case "data-program":
-          program = {
-            script: part.data.program,
-            documents: part.data.documents,
-          };
+          program = { script: part.data.program, documents: part.data.documents };
           break;
       }
   const sent = files.length > 0 && kinds.has("sent");
   // The plan's approval is not restored: a conversation reopened is not mid-build.
-  return {
-    replies: { about: sent ? (about ?? "") : undefined },
-    files,
-    chosen,
-    program,
-  };
+  return { replies: { about: sent ? (about ?? "") : undefined }, files, chosen, program };
 }

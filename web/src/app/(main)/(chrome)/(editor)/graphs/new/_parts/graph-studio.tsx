@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  useMutation,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
@@ -32,10 +28,7 @@ import { ModelStatus } from "@/components/model-status";
 import { ProblemView } from "@/components/problem-view";
 import { TitleInput } from "@/components/title-input";
 import { settled } from "@/lib/api/settled";
-import {
-  type AssistantConversation,
-  useAssistantConversation,
-} from "@/lib/assistant-conversation";
+import { type AssistantConversation, useAssistantConversation } from "@/lib/assistant-conversation";
 import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
@@ -110,31 +103,18 @@ interface Workspace {
 
 /** A `?draft=` that does not exist is not found, and nothing autosaves into it. */
 function StoredDraft({ id, ...workspace }: Workspace & { id: string }) {
-  const draft = settled(
-    $api.useSuspenseQuery("get", "/v1/graphs/{id}", {
-      params: { path: { id } },
-    }),
-  );
-  return (
-    <Opened
-      {...workspace}
-      draft={draft.status === "draft" ? draft : undefined}
-    />
-  );
+  const draft = settled($api.useSuspenseQuery("get", "/v1/graphs/{id}", { params: { path: { id } } }));
+  return <Opened {...workspace} draft={draft.status === "draft" ? draft : undefined} />;
 }
 
 /** The conversation `?conversation=` names — or a new one — read, then the screen opens where it stood. */
-function Opened({
-  draft,
-  ...workspace
-}: Workspace & { draft?: Schemas["Graph"] }) {
+function Opened({ draft, ...workspace }: Workspace & { draft?: Schemas["Graph"] }) {
   // Read once: the conversation's id is written back to the URL as it is saved, and that is not a
   // conversation to open again.
   const params = useSearchParams();
   const [opened] = useState(() => params.get("conversation"));
   const kept = useAssistantConversation(opened);
-  if (kept.problem !== undefined)
-    return <ProblemView className="m-auto" error={kept.problem} />;
+  if (kept.problem !== undefined) return <ProblemView className="m-auto" error={kept.problem} />;
   if (kept.messages === undefined) {
     return (
       <Loading>
@@ -142,14 +122,7 @@ function Opened({
       </Loading>
     );
   }
-  return (
-    <Studio
-      {...workspace}
-      draft={draft}
-      kept={kept}
-      seed={restore(kept.messages)}
-    />
-  );
+  return <Studio {...workspace} draft={draft} kept={kept} seed={restore(kept.messages)} />;
 }
 
 function Studio({
@@ -158,28 +131,15 @@ function Studio({
   draft,
   kept,
   seed,
-}: Workspace & {
-  draft?: Schemas["Graph"];
-  kept: AssistantConversation;
-  seed: Restored;
-}) {
+}: Workspace & { draft?: Schemas["Graph"]; kept: AssistantConversation; seed: Restored }) {
   // The model the Assistant answers with starts downloading as the screen opens.
   usePreloadModel();
   // Every graph the workspace lists, for the folder one of them writes to already.
   const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
   const store = useGraphEditorStore();
-  const program = useMemo<Program>(
-    () => ({ script: store.script, documents: store.documents }),
-    [store.script, store.documents],
-  );
+  const program = useMemo<Program>(() => ({ script: store.script, documents: store.documents }), [store.script, store.documents]);
   const { progress, build } = useBuild(program);
-  const session = useAssistantSession({
-    connections,
-    formats,
-    kept,
-    seed,
-    build: progress,
-  });
+  const session = useAssistantSession({ connections, formats, kept, seed, build: progress });
   const { assistant, replies } = session;
   const sent = replies.about !== undefined;
 
@@ -208,26 +168,17 @@ function Studio({
   // autosave, which Build disarms; and whether Build has begun, after which
   // nothing autosaves.
   const savingRef = useRef<Promise<string> | null>(null);
-  const autosaveRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
+  const autosaveRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const submittingRef = useRef(false);
   // What the server refused on Build, keyed to the value it was about, so
   // editing that value clears it.
-  const [refused, setRefused] = useState<
-    (FieldProblem & { value: string }) | null
-  >(null);
+  const [refused, setRefused] = useState<(FieldProblem & { value: string }) | null>(null);
 
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!draft) return;
-    store.restoreDraft(
-      { script: draft.script ?? "", documents: draft.documents ?? {} },
-      draft.name ?? "",
-      draft.sink_connection,
-      draft.folder ?? null,
-    );
+    store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.sink_connection, draft.folder ?? null);
     setSaved(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
@@ -255,56 +206,30 @@ function Studio({
 
   // Every graph lands in a sink. With one in the workspace there is nothing to
   // choose, so it is chosen.
-  const sinks = useMemo(
-    () => connections.filter((c) => c.direction === "sink"),
-    [connections],
-  );
-  const sources = useMemo(
-    () => connections.filter((c) => c.direction !== "sink"),
-    [connections],
-  );
-  const files = useCallback(
-    () => everyFile(queryClient, sources, formats),
-    [queryClient, sources, formats],
-  );
+  const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
+  const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
+  const files = useCallback(() => everyFile(queryClient, sources, formats), [queryClient, sources, formats]);
   useEffect(() => {
-    if (
-      sinks.length === 1 &&
-      !useGraphEditorStore.getState().sinkConnectionId
-    ) {
+    if (sinks.length === 1 && !useGraphEditorStore.getState().sinkConnectionId) {
       store.setSinkConnectionId(sinks[0].name);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sinks]);
   const destination = store.sinkConnectionId;
   // Unnamed, a graph is named for what it reads, as a document is for its first line.
-  const suggested = sent
-    ? graphName(assistant.files)
-    : (sourcesOf({ script: store.script })[0] ?? "");
+  const suggested = sent ? graphName(assistant.files) : (sourcesOf({ script: store.script })[0] ?? "");
   const name = store.name.trim() || suggested;
   const folder = store.folder ?? folderSlug(name);
   const refusedOn = (field: string, value: string) =>
-    refused?.field === field && refused.value === value
-      ? refused.message
-      : null;
-  const nameError =
-    (name ? nameProblem(name) : null) ?? refusedOn("name", name);
+    refused?.field === field && refused.value === value ? refused.message : null;
+  const nameError = (name ? nameProblem(name) : null) ?? refusedOn("name", name);
   // A folder another graph holds is said before Build, from the graphs already listed
   // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
   // Never the graph this screen made: once built, it is the one writing there.
-  const self =
-    progress?.state === "building" || progress?.state === "done"
-      ? (progress.graphId ?? undefined)
-      : (draftIdRef.current ?? undefined);
-  const holder = destination
-    ? folderHolder(graphs, destination, folder, self)
-    : undefined;
+  const self = progress?.state === "building" || progress?.state === "done" ? (progress.graphId ?? undefined) : (draftIdRef.current ?? undefined);
+  const holder = destination ? folderHolder(graphs, destination, folder, self) : undefined;
   const folderError =
-    folderProblem(folder) ??
-    (holder
-      ? `is where "${holder.name ?? holder.id}" writes already.`
-      : null) ??
-    refusedOn("folder", folder);
+    folderProblem(folder) ?? (holder ? `is where "${holder.name ?? holder.id}" writes already.` : null) ?? refusedOn("folder", folder);
 
   const errors = diagnostics.filter((d) => d.severity === 1).length;
   const building = progress?.state === "building";
@@ -324,17 +249,11 @@ function Studio({
               show: () => setFindingsOpen(true),
             }
           : nameError
-            ? {
-                reason: `Fix the ${lower(WORDS.graph)}'s name: ${nameError}`,
-                show: () => nameRef.current?.focus(),
-              }
+            ? { reason: `Fix the ${lower(WORDS.graph)}'s name: ${nameError}`, show: () => nameRef.current?.focus() }
             : !destination
               ? { reason: "Pick where the graph lands, in the status bar." }
               : folderError
-                ? {
-                    reason: `Rename the ${lower(WORDS.graph)}: its folder ${folderError}`,
-                    show: () => nameRef.current?.focus(),
-                  }
+                ? { reason: `Rename the ${lower(WORDS.graph)}: its folder ${folderError}`, show: () => nameRef.current?.focus() }
                 : null;
 
   // ── Saving ──────────────────────────────────────────────────────────────
@@ -344,21 +263,14 @@ function Studio({
   const writeDraft = async (): Promise<string> => {
     const s = useGraphEditorStore.getState();
     const id = draftIdRef.current;
-    const name =
-      s.name.trim() && !nameProblem(s.name) ? s.name.trim() : undefined;
+    const name = s.name.trim() && !nameProblem(s.name) ? s.name.trim() : undefined;
     const folder = s.folder ?? folderSlug(s.name);
-    const body = {
-      script: s.script,
-      documents: { ...s.documents },
-      name,
-      folder: folderProblem(folder) ? undefined : folder,
-    };
+    const body = { script: s.script, documents: { ...s.documents }, name, folder: folderProblem(folder) ? undefined : folder };
     if (id) {
       await http.PATCH("/v1/graphs/{id}", { params: { path: { id } }, body });
       return id;
     }
-    if (!s.sinkConnectionId)
-      throw new Error("Pick a destination before saving");
+    if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
     const { data: created } = await http.POST("/v1/graphs", {
       body: { ...body, sink_connection: s.sinkConnectionId },
     });
@@ -422,10 +334,7 @@ function Studio({
   // *Open in Discover* to wait for here, in the header or on the plan.
   const router = useRouter();
   const askedRef = useRef(false);
-  const createdId =
-    progress?.state === "building" || progress?.state === "done"
-      ? progress.graphId
-      : null;
+  const createdId = progress?.state === "building" || progress?.state === "done" ? progress.graphId : null;
   useEffect(() => {
     if (askedRef.current && createdId) router.push(`/graphs/${createdId}`);
   }, [createdId, router]);
@@ -434,19 +343,11 @@ function Studio({
     if (blocker) return blocker.show?.();
     askedRef.current = true;
     const output = { name, folder, sink: destination ?? undefined };
-    if (own || draftIdRef.current)
-      return build({ ...output, draft: submitDraft });
+    if (own || draftIdRef.current) return build({ ...output, draft: submitDraft });
     try {
-      build({
-        ...output,
-        conversation: await session.keep(),
-        onMade: (id) => (draftIdRef.current = id),
-      });
+      build({ ...output, conversation: await session.keep(), onMade: (id) => (draftIdRef.current = id) });
     } catch (error) {
-      toastError(
-        error,
-        "The conversation could not be saved, so the graph was not built",
-      );
+      toastError(error, "The conversation could not be saved, so the graph was not built");
     }
   };
 
@@ -465,17 +366,9 @@ function Studio({
 
   // ── Before anything is written ──────────────────────────────────────────
 
-  if (!started)
-    return (
-      <AssistantStart onWrite={() => setWriting(true)} session={session} />
-    );
+  if (!started) return <AssistantStart onWrite={() => setWriting(true)} session={session} />;
 
-  const back = draft
-    ? {
-        href: `/graphs/${draft.id}`,
-        label: `Back to the ${lower(WORDS.graph)}`,
-      }
-    : { href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` };
+  const back = draft ? { href: `/graphs/${draft.id}`, label: `Back to the ${lower(WORDS.graph)}` } : { href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` };
   const open = dock !== null;
 
   return (
@@ -508,11 +401,7 @@ function Studio({
                 role="presentation"
                 tabIndex={blocker ? 0 : undefined}
               >
-                <Button
-                  disabled={!!blocker || building}
-                  onClick={() => void buildGraph()}
-                  size="sm"
-                >
+                <Button disabled={!!blocker || building} onClick={() => void buildGraph()} size="sm">
                   <Show fallback={<Play />} when={building}>
                     <Spinner />
                   </Show>
@@ -536,10 +425,7 @@ function Studio({
         ]}
         size={open ? sizes : [100, 0]}
       >
-        <ResizablePanel
-          className="flex min-w-0 flex-col overflow-hidden"
-          id="editor"
-        >
+        <ResizablePanel className="flex min-w-0 flex-col overflow-hidden" id="editor">
           <StudioEditor
             documents={store.documents}
             files={files}
@@ -553,21 +439,12 @@ function Studio({
         <ResizableResizeTrigger hidden={!open} id="editor:dock" withHandle />
         <ResizablePanel className="flex min-h-0 min-w-0 flex-col" id="dock">
           {open && (
-            <ShellAside
-              aria-label="Assistant"
-              className="size-full min-h-0 border-s-0 bg-card"
-              side="end"
-            >
+            <ShellAside aria-label="Assistant" className="size-full min-h-0 border-s-0 bg-card" side="end">
               <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
                   <ModelStatus loading={false} />
-                  <Button
-                    aria-label="Close panel"
-                    onClick={() => setDock(null)}
-                    size="icon-sm"
-                    variant="ghost"
-                  >
+                  <Button aria-label="Close panel" onClick={() => setDock(null)} size="icon-sm" variant="ghost">
                     <XIcon />
                   </Button>
                 </div>
@@ -577,6 +454,7 @@ function Studio({
                 closed={kept.built}
                 declined={declined}
                 destination={destination ? `@${destination}/${folder}/` : null}
+                blocked={built ? null : (blocker?.reason ?? null)}
                 onBuild={() => void buildGraph()}
                 onDecline={() => setDeclined(true)}
                 session={session}
@@ -590,21 +468,10 @@ function Studio({
         <FindingsBadge
           findings={diagnostics}
           onOpenChange={setFindingsOpen}
-          onSelect={(f) =>
-            editor?.reveal(f.range.start.line, f.range.start.character)
-          }
+          onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}
         />
-        <span className="truncate">
-          {statusOf({
-            building,
-            built,
-            writing: assistant.writing,
-            saving: draftMutation.isPending,
-            saved,
-            own,
-          })}
-        </span>
+        <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
         <span className="ms-auto" />
         <StudioOutput
           connections={connections}
@@ -614,16 +481,8 @@ function Studio({
           sink={destination}
         />
         {/* Pressing the open panel's icon again collapses the dock. */}
-        <ShellDockSwitcher
-          aria-label="Panels"
-          onValueChange={setDock}
-          value={dock}
-        >
-          <ShellDockItem
-            icon={Sparkles}
-            label="Assistant (⌘I)"
-            value="assistant"
-          />
+        <ShellDockSwitcher aria-label="Panels" onValueChange={setDock} value={dock}>
+          <ShellDockItem icon={Sparkles} label="Assistant (⌘I)" value="assistant" />
         </ShellDockSwitcher>
       </div>
 
@@ -636,14 +495,7 @@ function Studio({
 }
 
 /** What the status bar says of the program: written, saved, built. */
-function statusOf(s: {
-  building: boolean;
-  built: boolean;
-  writing: boolean;
-  saving: boolean;
-  saved: boolean;
-  own: boolean;
-}): string {
+function statusOf(s: { building: boolean; built: boolean; writing: boolean; saving: boolean; saved: boolean; own: boolean }): string {
   if (s.building) return "Building the graph…";
   if (s.built) return "Built · up to date";
   if (s.writing) return "The Assistant is writing…";

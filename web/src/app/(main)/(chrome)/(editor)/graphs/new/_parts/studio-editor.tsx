@@ -71,8 +71,7 @@ export function StudioEditor({
         if (alive) setOpened(p);
       })
       .catch((cause: unknown) => {
-        if (alive)
-          onDiagnostics([uncheckedDiagnostic(checker.GRAPH_URI, cause)]);
+        if (alive) onDiagnostics([uncheckedDiagnostic(checker.GRAPH_URI, cause)]);
       });
     return () => {
       alive = false;
@@ -148,30 +147,21 @@ export function StudioEditor({
         extensions={extensions}
         lineNumbers
         onChange={onProgramChange}
-        // A placeholder, in the placeholder's ink, and gone at the first key: never text that reads as
-        // the program.
+        // A placeholder, in the placeholder's ink, and gone at the first key: never text that reads as the program.
         placeholder="Type @ to pick a file, or add files in the Assistant and it writes the program."
+
         onView={setView}
         value={program}
       />
 
       <div className="absolute end-3 top-3 z-10">
-        <Clipboard
-          className={cn(FLOATING, "w-auto")}
-          timeout={1200}
-          value={program}
-        >
+        <Clipboard className={cn(FLOATING, "w-auto")} timeout={1200} value={program}>
           <ClipboardTrigger aria-label="Copy the program" />
         </Clipboard>
       </div>
 
       <Show when={definition !== null}>
-        <div
-          className={cn(
-            FLOATING,
-            "absolute bottom-3 end-3 z-10 px-2 py-1 font-mono text-xs",
-          )}
-        >
+        <div className={cn(FLOATING, "absolute bottom-3 end-3 z-10 px-2 py-1 font-mono text-xs")}>
           defined at {definition}
         </div>
       </Show>
@@ -180,11 +170,7 @@ export function StudioEditor({
 
   return (
     <Show
-      fallback={
-        <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-          {pane}
-        </div>
-      }
+      fallback={<div className="relative flex min-h-0 flex-1 flex-col bg-background">{pane}</div>}
       when={rail !== null}
     >
       <Resizable
@@ -195,13 +181,8 @@ export function StudioEditor({
           { id: "rail", minSize: 18 },
         ]}
       >
-        <ResizablePanel
-          className="flex min-w-0 flex-col overflow-hidden"
-          id="editor"
-        >
-          <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-            {pane}
-          </div>
+        <ResizablePanel className="flex min-w-0 flex-col overflow-hidden" id="editor">
+          <div className="relative flex min-h-0 flex-1 flex-col bg-background">{pane}</div>
         </ResizablePanel>
         <ResizableResizeTrigger id="editor:rail" withHandle />
         <ResizablePanel className="flex min-h-0 min-w-0 flex-col" id="rail">

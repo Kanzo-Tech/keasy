@@ -1,6 +1,6 @@
-// Spain's provinces and municipalities with their dwellings and where they are (`make seed`: three
-// INE tables and the IGN's population nuclei, CC BY 4.0, derived into two JSON files; data/NOTICE),
-// mapped onto shapes.shex.
+// Spain's provinces and municipalities with their dwellings and where they are (`make seed`: the
+// INE's census, rent index, tourist dwellings, tenure and household income, and the IGN's population
+// nuclei, CC BY 4.0, derived into two JSON files; data/NOTICE), mapped onto shapes.shex.
 //
 // The graph keasy.github.io's housing story is drawn from: a municipality is a vertex in its
 // province, with the census's empty homes, its rent index and its tourist dwellings, so one filter
@@ -35,5 +35,8 @@ Municipalities : Municipality(MunicipalityRow.code) from MunicipalityRow
     occasional       = MunicipalityRow.occasional
     rentIndex        = MunicipalityRow.rentIndex
     touristDwellings = MunicipalityRow.touristDwellings
+    householdIncome  = MunicipalityRow.householdIncome
+    households       = MunicipalityRow.households
+    rentedHouseholds = MunicipalityRow.rentedHouseholds
     latitude         = MunicipalityRow.latitude
     longitude        = MunicipalityRow.longitude

@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DatabaseIcon, DownloadIcon } from "lucide-react";
-import { cn, InputGroupButton, ScrollArea, useLocale } from "@kanzo-tech/ui";
-import { PromptInput, PromptInputSubmit, PromptInputToolbar } from "@kanzo-tech/ai";
+import { DatabaseIcon, DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { Button, cn, Kbd, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, useLocale } from "@kanzo-tech/ui";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { PostgreSQL, sql as sqlLanguage } from "@codemirror/lang-sql";
-import { completionStatus } from "@codemirror/autocomplete";
 import { Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { DataTableContent, DataTablePagination, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
@@ -23,11 +21,15 @@ import { DockEmpty } from "./dock-empty";
  * in the dock beside the canvas rather than in a view of its own. Nothing leaves the browser and
  * nothing is written: a query is one read-only statement.
  *
- * It is laid out as Ask is, because both are a question put to the graph: the answer fills the
- * panel and the question is typed under it, in the same composer (`PromptInput`), Enter to run and
- * Shift+Enter for a new line. The field is the library's code editor, as New graph's is, with SQL's
- * grammar: PostgreSQL's dialect, the closest CodeMirror ships to DuckDB's. *What would reverse it:* readers who write long statements and lose the
- * answer under them, which would put the editor back above the answer, resizable.
+ * It is laid out as every SQL editor is — DuckDB's UI, Supabase's, BigQuery's: the statement above,
+ * where it is edited and run again, the answer under it, and a divider between that gives either the
+ * room. A chat's composer under its answer is Ask's, a question asked once; a query is rewritten
+ * and rerun, and in a composer it read as a chat that was not one. The field is the library's code
+ * editor, as New graph's is, with SQL's grammar (PostgreSQL's dialect, the closest CodeMirror ships
+ * to DuckDB's): Enter is a new line, as in any editor, and ⌘↵ runs. A type is named bare (`FROM
+ * Awards`): the graph's catalog is on the engine's search path, after the page's own. *What
+ * would reverse the layout:* a panel too short for both, which would put the answer in a view of its
+ * own.
  *
  * The query runs over the whole graph: it is a question about the graph, not about the subset on
  * screen, and a query that read the filters it also writes would filter itself. Its answer is the
@@ -121,26 +123,25 @@ function sourceOf(page: object): ClauseSource {
 }
 
 export function QueryPanel() {
-  const { graph, engine } = useAttachedGraph();
+  const { name, graph, engine } = useAttachedGraph();
   const { title } = useGraphPrefs();
   const { selection } = useMosaic();
   const vertices = useMemo(() => verticesOf(graph), [graph]);
-  const table = graph.vertexTypes[0]?.table ?? "";
+  const first = graph.vertexTypes[0]?.type ?? "";
   // One publisher for the page's life, kept across the panel closing and opening: each answer
   // replaces the last clause rather than adding one beside it.
   const source = useMemo(() => sourceOf(selection), [selection]);
-  const [text, setText] = useState(table ? `SELECT *\nFROM ${table}\nLIMIT 50` : "");
+  // A type by its bare name when SQL reads it so (`Awards`), quoted when it is not (`"Nobel prize"`).
+  const named = /^[A-Za-z_][A-Za-z0-9_]*$/.test(first) ? first : `"${first.replace(/"/g, '""')}"`;
+  const [text, setText] = useState(first ? `SELECT *\nFROM ${named}\nLIMIT 50` : "");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const running$ = useRef<AbortController | null>(null);
   const form$ = useRef<HTMLFormElement | null>(null);
-  // Enter runs, as Enter sends in Ask — unless a completion is open, which Enter takes; Shift+Enter
-  // falls through to the editor's own new line.
+  // ⌘↵ (Ctrl+Enter elsewhere) runs, as in every SQL editor; Enter is the editor's own new line.
   const extensions = useMemo(() => {
-    const submit = keymap.of([
-      { key: "Enter", run: (view) => completionStatus(view.state) === null && (form$.current?.requestSubmit(), true) },
-    ]);
+    const submit = keymap.of([{ key: "Mod-Enter", run: () => (form$.current?.requestSubmit(), true) }]);
     return [sqlLanguage({ dialect: PostgreSQL }), Prec.highest(submit)];
   }, []);
   // The whole of the last answer, not only the rows drawn: what *Export* writes.
@@ -193,6 +194,10 @@ export function QueryPanel() {
     setError(null);
     const started = performance.now();
     try {
+      // The graph's catalog on the search path, so its types read by their bare names. After the
+      // page's own (`memory`), so every other statement on this engine resolves as it did before and
+      // a table it creates still lands there: the setting is left in place, harmless to the rest.
+      await engine.query(`SET search_path = 'memory.main,"${name.replace(/"/g, '""').replace(/'/g, "''")}".main'`, { signal: controller.signal });
       const data = await engine.query(query, { signal: controller.signal });
       whole$.current = data;
       const fields = data.schema.fields.map((field) => field.name);
@@ -226,60 +231,60 @@ export function QueryPanel() {
     : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {error ? (
-        <ScrollArea className="min-h-0 flex-1">
-          <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>
-        </ScrollArea>
-      ) : answer ? (
-        <Results
-          answer={answer}
-          onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
-        />
-      ) : (
-        <DockEmpty icon={<DatabaseIcon />}>Query the graph in SQL. Nothing leaves your browser.</DockEmpty>
-      )}
-      <PromptInput
-        className="m-2 mt-0 w-auto shrink-0"
-        ref={form$}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (running) running$.current?.abort();
-          else void run();
-        }}
-      >
-        <div aria-label="SQL query" className="w-full px-3 pt-2 text-xs" role="group">
-          <CodeEditor
-            chrome={false}
-            extensions={extensions}
-            lineNumbers={false}
-            maxHeight="12rem"
-            minHeight="4rem"
-            onChange={setText}
-            placeholder="SELECT …"
-            value={text}
-          />
-        </div>
-        <PromptInputToolbar>
-          {answer && !error && (
-            <InputGroupButton
-              aria-label="Export as CSV"
-              onClick={() => whole$.current && download("query-result.csv", toCsv(whole$.current))}
-              size="icon-sm"
-              title="Export as CSV"
-            >
-              <DownloadIcon />
-            </InputGroupButton>
-          )}
-          <span className="px-1 text-muted-foreground text-xs">{said ?? "Shift+Enter for a new line"}</span>
-          <PromptInputSubmit
-            disabled={!running && !text.trim()}
-            status={running ? "streaming" : "ready"}
-            translations={{ send: "Run", stop: "Cancel" }}
-          />
-        </PromptInputToolbar>
-      </PromptInput>
-    </div>
+    <Resizable className="min-h-0 flex-col" defaultSize={[35, 65]} orientation="vertical" panels={[{ id: "sql", minSize: 15 }, { id: "answer", minSize: 20 }]}>
+      <ResizablePanel className="flex min-h-0 flex-col" id="sql">
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (running) running$.current?.abort();
+            else void run();
+          }}
+          ref={form$}
+        >
+          <div aria-label="SQL query" className="min-h-0 flex-1 overflow-auto px-3 pt-2 text-xs" role="group">
+            <CodeEditor chrome={false} extensions={extensions} lineNumbers={false} onChange={setText} placeholder="SELECT …" value={text} />
+          </div>
+          <div className="flex shrink-0 items-center gap-2 px-3 pt-1 pb-2 text-muted-foreground text-xs">
+            Whole graph
+            <Button className="ms-auto" disabled={!running && !text.trim()} size="sm" type="submit" variant={running ? "outline" : "default"}>
+              {running ? <SquareIcon /> : <PlayIcon />}
+              {running ? "Cancel" : "Run"}
+              {!running && <Kbd className="bg-transparent text-current opacity-70">⌘↵</Kbd>}
+            </Button>
+          </div>
+        </form>
+      </ResizablePanel>
+      <ResizableResizeTrigger id="sql:answer" withHandle />
+      <ResizablePanel className="flex min-h-0 flex-col" id="answer">
+        {error ? (
+          <ScrollArea className="min-h-0 flex-1">
+            <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>
+          </ScrollArea>
+        ) : answer ? (
+          <>
+            <Results
+              answer={answer}
+              onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
+            />
+            <div className="flex shrink-0 items-center gap-2 border-border border-t px-3 py-1.5 text-muted-foreground text-xs">
+              {said}
+              <Button
+                className="ms-auto"
+                onClick={() => whole$.current && download("query-result.csv", toCsv(whole$.current))}
+                size="sm"
+                variant="outline"
+              >
+                <DownloadIcon />
+                Export
+              </Button>
+            </div>
+          </>
+        ) : (
+          <DockEmpty icon={<DatabaseIcon />}>Run a query to see its rows here. Nothing leaves your browser.</DockEmpty>
+        )}
+      </ResizablePanel>
+    </Resizable>
   );
 }
 

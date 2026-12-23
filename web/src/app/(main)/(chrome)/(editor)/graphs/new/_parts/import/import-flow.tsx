@@ -34,7 +34,7 @@ import { ProblemView } from "@/components/problem-view";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { counted } from "@/lib/ui/format";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
-import { GraphOutput, type Output } from "@/components/graph-output";
+import { GraphOutput } from "@/components/graph-output";
 import { freshFolder } from "../folder";
 import { TitleInput } from "@/components/title-input";
 import { AddData } from "./add-data";
@@ -76,8 +76,9 @@ export function ImportPage() {
   const stem = files[0]?.split("/").pop()?.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") ?? "";
   const suggested = stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "Imported graph";
   const graphName = name.trim() || suggested;
-  const [chosen, setChosen] = useState<Output | null>(null);
-  const output: Output | null = chosen ?? (sinks[0] ? { connection: sinks[0].name, folder: freshFolder(graphName, () => tail) } : null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const sink = chosen ?? sinks[0]?.name ?? null;
+  const folder = freshFolder(graphName, () => tail);
 
   const toggle = useCallback(
     (reference: string, size: number) =>
@@ -112,9 +113,9 @@ export function ImportPage() {
   const build = async () => {
     setBusy("building");
     try {
-      if (!output) throw new Error("There is no connection to write the graph to. Add one under Connections.");
+      if (!sink) throw new Error("There is no connection to write the graph to. Add one under Connections.");
       const { data: draft } = await http.POST("/v1/graphs", {
-        body: { import: { files }, name: graphName, folder: output.folder, sink_connection: output.connection },
+        body: { import: { files }, name: graphName, folder, sink_connection: sink },
       });
       const id = draft!.id;
       await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: {} });
@@ -243,7 +244,7 @@ export function ImportPage() {
             </>
           )}
         </span>
-        <GraphOutput onChange={setChosen} sinks={sinks} value={output} />
+        <GraphOutput folder={folder} onSink={setChosen} sink={sink} sinks={sinks} />
       </ShellFooter>
     </div>
   );

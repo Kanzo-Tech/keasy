@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { useClauses, useMosaic } from "@kanzo-tech/analytics";
 import { Badge, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot } from "@kanzo-tech/ui";
@@ -11,17 +11,17 @@ import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useModel, useModelLoad } from "@/lib/ai";
+import { useModelLoad } from "@/lib/ai";
 import { coded } from "@/lib/errors";
 import { useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
-import { hasAsked, isHanded, useHandedQuestion } from "./ask-handoff";
+import { useHandedQuestion } from "./ask-handoff";
 import { useDashboardStore } from "./dashboard-store";
 
 /**
  * The Ask panel — `@kanzo-tech/ai/data` over the graph (`useGraphAsk`, which the assistant's chat
  * reads its preview through too): graphar's `Graph` and what it holds, each question one run of the `ask` Task on the page's engine under
- * the page's one selection (`useAskChat`), its own checked offers as the pills (`askOffers`), and each
+ * the page's one selection (`useAskChat`), questions read off its schema as the pills (`askOffers`), and each
  * answer an `AnswerCard` — the dashboard tile it is, which *Filter the page to these rows* narrows the
  * page to (when it filters at all), *Add to the dashboard* adds to the Dashboard view's saved
  * document, and *Open on the dashboard* then shows there — with `AskChips` under it, each part of
@@ -53,34 +53,21 @@ function AskEmpty() {
 
 /**
  * Questions to start from, cached per graph and per filter: a filter changed is a different question
- * to ask. Ask's own offers, each checked before it is shown, so every pill is one the chat answers. A
- * failure is drawn in their place, with a retry, and the chat works the same.
- *
- * **They yield to the person's question.** The model takes its calls in turn, so an offer being
- * generated is a wait in front of whatever the person asks: once a question is theirs — typed and sent,
- * or handed over by the assistant — none starts and the one in flight is stopped (`hasAsked`).
+ * to ask. Read off the graph's schema with no model (`askOffers`), each checked before it is shown, so
+ * every pill is one the chat answers, and they are there before the model is. A failure is drawn in
+ * their place, with a retry, and the chat works the same.
  */
-function useStarters(asked: boolean) {
+function useStarters() {
   const { name: catalog, graph, engine } = useAttachedGraph();
   const { selection } = useMosaic();
-  const model = useModel();
-  const queryClient = useQueryClient();
-  // Asked once the model is ready: offers are not worth waiting on its download for.
-  const ready = useModelLoad().state === "ready";
   // Re-rendered on every clause, so the key below is the filter as it is now.
   useClauses(selection);
-  const queryKey = [...graphKey(catalog), "starters", String(selection.predicate(null) ?? "")];
   const starters = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => askOffers({ model, graph, engine, selection, signal }),
+    queryKey: [...graphKey(catalog), "starters", String(selection.predicate(null) ?? "")],
+    queryFn: () => askOffers({ graph, engine, selection }),
     staleTime: Infinity,
     retry: false,
-    enabled: ready && !asked,
   });
-  // Disabling a query leaves its fetch running; stopping it is what hands the model to the question.
-  useEffect(() => {
-    if (asked) void queryClient.cancelQueries({ queryKey: [...graphKey(catalog), "starters"] });
-  }, [asked, catalog, queryClient]);
   return {
     proposing: starters.fetchStatus === "fetching",
     proposals: starters.isError ? [] : (starters.data ?? []),
@@ -124,10 +111,7 @@ function AskChat() {
   // The question the assistant handed over (`?q=`), asked once the model is ready.
   const { sendMessage } = chat;
   useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), load.state === "ready");
-  // Read before `useHandedQuestion` takes it off the URL: a question handed over is the person's.
-  const [handed] = useState(isHanded);
-  const asked = hasAsked({ handed, messages: chat.messages.length, status: chat.status });
-  const starters = useStarters(asked);
+  const starters = useStarters();
   const adding = useAdding();
 
   return (

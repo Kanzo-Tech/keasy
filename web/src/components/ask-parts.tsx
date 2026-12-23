@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import type { ChatDataRenderers } from "@kanzo-tech/ai";
-import { AnswerCard, askEdit, AskChips, type AskInput, type AskMessage, type AskOutput, type AskTurn } from "@kanzo-tech/ai/data";
+import { AnswerCard, askEdit, AskChips, AskSteps, type AskInput, type AskMessage, type AskOutput, type AskTurn, type AskWork } from "@kanzo-tech/ai/data";
 import { Question, QuestionChoice, QuestionChoices, QuestionPrompt } from "@kanzo-tech/ui";
 import { describeProblem } from "@/components/problem-view";
 
@@ -13,8 +13,9 @@ type Adding = Pick<ComponentProps<typeof AnswerCard>, "dashboards" | "onAdd" | "
  * How keasy draws Ask's parts, for `Chat`'s `data` renderers and for a transcript drawn by hand (the
  * assistant's preview): a `data-answer` as the `AnswerCard` it is, with its `AskChips` once it is read
  * — taking a chip asks the edited spec, no model — and a `data-ask` that holds a decision as
- * `@kanzo-tech/ui`'s `Question`, its pick sent back as `askEdit(spec, { [decision]: option })`. A
- * person's own `data-ask` part, an edit or a pick, draws nothing: their message says it.
+ * `@kanzo-tech/ui`'s `Question`, its pick sent back as `askEdit(spec, { [decision]: option })`, and a
+ * `data-steps` as `AskSteps`, the work's steps folded once it is done. A person's own `data-ask` part,
+ * an edit or a pick, draws nothing: their message says it.
  */
 export function askParts({
   over,
@@ -36,6 +37,7 @@ export function askParts({
         </div>
       );
     },
+    steps: (part) => <AskSteps steps={part.data as AskWork} />,
     ask: (part) => {
       const { spec, decision } = part.data as AskTurn;
       if (!decision) return null;

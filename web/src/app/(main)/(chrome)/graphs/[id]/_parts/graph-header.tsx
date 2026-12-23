@@ -11,8 +11,6 @@ import {
   AlertDialogHeader,
   Badge,
   Button,
-  Clipboard,
-  ClipboardTrigger,
   Menu,
   MenuContent,
   MenuItem,
@@ -53,18 +51,6 @@ const ICON = {
 /** Who runs it, as the person reading reads it. */
 export function runnerName(runner: Schemas["Actor"], me: string | undefined): string {
   return runner.id === me ? "you" : runner.name;
-}
-
-/** A value the header shows, and copies whole. */
-function Copyable({ value, shown = value, label }: { value: string; shown?: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs">
-      {shown}
-      <Clipboard className="w-auto" timeout={1200} value={value}>
-        <ClipboardTrigger aria-label={`Copy ${label}`} />
-      </Clipboard>
-    </span>
-  );
 }
 
 /** The graph's header: the same on every tab, whatever its state. */
@@ -156,6 +142,7 @@ export function GraphHeader({ id }: { id: string }) {
               {graph.name ?? graph.id.slice(0, 8)}
             </SectionTitle>
             <Badge variant={worded ? "destructive" : variant}>{worded ?? label}</Badge>
+            {graph.sink_connection && <Badge variant="secondary">Writes to @{graph.sink_connection}</Badge>}
           </div>
           <SectionDescription asChild>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -167,9 +154,6 @@ export function GraphHeader({ id }: { id: string }) {
                   </span>
                 )}
               </span>
-              {graph.output && (
-                <Copyable label={`the ${lower(WORDS.output)} location`} value={graph.output} />
-              )}
             </div>
           </SectionDescription>
           {graph.status === "running" && (

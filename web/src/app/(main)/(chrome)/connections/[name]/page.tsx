@@ -7,12 +7,6 @@ import { useSession } from "@kanzo-tech/auth";
 import {
   Badge,
   Button,
-  Clipboard,
-  ClipboardTrigger,
-  DataList,
-  DataListItem,
-  DataListItemLabel,
-  DataListItemValue,
   SectionActions,
   SectionBody,
   SectionDescription,
@@ -27,6 +21,7 @@ import {
 } from "@kanzo-tech/ui";
 import { FileInput } from "lucide-react";
 import { Blocked } from "@/components/blocked";
+import { Summary, SummaryCopy } from "@/components/summary";
 import { Provenance } from "@/components/provenance";
 import { ValidationBadge } from "@/components/validation-badge";
 import { $api } from "@/lib/api/client";
@@ -69,34 +64,10 @@ function ConnectionView({ name }: { name: string }) {
   });
 
   const details = (
-    <DataList className="grid gap-x-12 gap-y-4 sm:grid-flow-col sm:auto-cols-max" orientation="vertical">
-      <DataListItem>
-        <DataListItemLabel>Used as</DataListItemLabel>
-        <DataListItemValue>
-          {source ? <Badge variant="outline">Reads data</Badge> : <Badge variant="secondary">Writes graphs</Badge>}
-        </DataListItemValue>
-      </DataListItem>
-      {source && (
-        <DataListItem>
-          <DataListItemLabel>Uploads</DataListItemLabel>
-          <DataListItemValue>
-            <Badge variant="outline">{storage.uploads ? "Accepts uploads" : "Not accepted"}</Badge>
-          </DataListItemValue>
-        </DataListItem>
-      )}
-      <DataListItem>
-        <DataListItemLabel>Location</DataListItemLabel>
-        <DataListItemValue>
-          <Copyable label="Copy the location" value={storage.url} />
-        </DataListItemValue>
-      </DataListItem>
-      <DataListItem>
-        <DataListItemLabel>Programs name it</DataListItemLabel>
-        <DataListItemValue>
-          <Copyable label="Copy how programs name it" value={`@${connection.name}/`} />
-        </DataListItemValue>
-      </DataListItem>
-    </DataList>
+    <Summary>
+      <SummaryCopy copy="Copy the location" label="Location" value={storage.url} />
+      <SummaryCopy copy="Copy how programs name it" label="Programs name it" value={`@${connection.name}/`} />
+    </Summary>
   );
 
   return (
@@ -108,6 +79,8 @@ function ConnectionView({ name }: { name: string }) {
               {connection.name}
             </SectionTitle>
             <ValidationBadge report={connection.validation} />
+            {source ? <Badge variant="outline">Reads data</Badge> : <Badge variant="secondary">Writes graphs</Badge>}
+            {source && storage.uploads && <Badge variant="outline">Accepts uploads</Badge>}
           </div>
           <SectionDescription asChild>
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
@@ -165,16 +138,3 @@ function ConnectionView({ name }: { name: string }) {
   );
 }
 
-/** A value to paste elsewhere, as a badge with its copy button. */
-function Copyable({ value, label }: { value: string; label: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <Badge className="min-w-0 max-w-full font-mono" variant="outline">
-        <span className="truncate">{value}</span>
-      </Badge>
-      <Clipboard className="w-auto" timeout={1200} value={value}>
-        <ClipboardTrigger aria-label={label} />
-      </Clipboard>
-    </span>
-  );
-}

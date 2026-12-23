@@ -8,45 +8,53 @@ import { numbers } from "@kanzo-tech/mosaic";
 import { engine } from "@kanzo-tech/mosaic/engine";
 import { useClauses, useMosaic } from "@kanzo-tech/analytics";
 import { usePick } from "@kanzo-tech/graph";
-import type { RdfFindingGroup, RdfFindingGroups, RdfPlace, Shapes, ShapeModelJson, TermValue } from "@kanzo-tech/rudof-wasm";
+import type { RdfFindingGroup, RdfFindingGroups, RdfPlace, Shapes, ShapeModelJson, TermValue } from "@kanzo-tech/shacl-sql";
 import { type FindingSeverity, type FindingTally, tallyFindings } from "@kanzo-tech/ui";
 import { queryClient } from "@/lib/api/query-client";
 import { GRAPH_KEY, graphKey, rdfQuery, useAttachedGraph, useVertices } from "@/lib/fossil/graph";
-import { rudof } from "@/lib/fossil/rudof";
+import { shacl } from "@/lib/fossil/shacl";
 import { ClientError } from "@/lib/errors";
 
 /**
- * A graph's rules, run by rudof on the page's one DuckDB over the graph as RDF — the
+ * A graph's rules, run by shacl-sql on the page's one DuckDB over the graph as RDF — the
  * `"<graph>".triples` view over graphar's `rdf(graph).match()`, every triple of the graph as SQL over
- * its own views, nothing materialised, in the columns rudof reads ({@link triplesFor}). rudof parses
+ * its own views, nothing materialised, in the columns shacl-sql reads ({@link triplesFor}). shacl-sql parses
  * the file, validates the triples whose subjects are in the page's subset, and writes the Shape
  * Fragment of what conforms with the focus nodes that conform beside it; keasy only says which subset
- * and reads the answer back. rudof is here for SHACL alone: what the graph means as RDF is graphar's.
+ * and reads the answer back. shacl-sql is here for SHACL alone: what the graph means as RDF is graphar's.
  */
 
-/** A term's kind as rudof spells it — `I`, `B`, `L` — and its value: a blank node's label, without `_:`. */
+/** A term's kind as shacl-sql spells it — `I`, `B`, `L` — and its value: a blank node's label, without `_:`. */
 const kindOf = (term: string) => `CASE WHEN starts_with(${term}, '_:') THEN 'B' ELSE 'I' END`;
 const valueOf = (term: string) => `CASE WHEN starts_with(${term}, '_:') THEN ${term}[3:] ELSE ${term} END`;
 
 /**
  * graphar's triples (`subject, predicate, object, term_type, datatype, language`, a blank node
- * `_:label`) in the seven columns rudof's SHACL reads: `s_type, s_value, p, o_type, o_value,
- * o_datatype, o_lang`, a kind `I`, `B` or `L`, and no datatype or language as `''`.
+ * `_:label`) in the nine columns shacl-sql's SHACL reads: `s_type, s_id, s_value, p, o_type, o_id,
+ * o_value, o_datatype, o_lang`, a kind `I`, `B` or `L`, no datatype or language as `''`, and every
+ * id 0: the nodes are spelled out, with no dictionary.
  */
 export const triplesFor = (sql: string) =>
-  `SELECT ${kindOf("subject")} AS s_type, ${valueOf("subject")} AS s_value, predicate AS p, ` +
-  `CASE term_type WHEN 'IRI' THEN 'I' WHEN 'BlankNode' THEN 'B' ELSE 'L' END AS o_type, ` +
+  `SELECT ${kindOf("subject")} AS s_type, 0 AS s_id, ${valueOf("subject")} AS s_value, predicate AS p, ` +
+  `CASE term_type WHEN 'IRI' THEN 'I' WHEN 'BlankNode' THEN 'B' ELSE 'L' END AS o_type, 0 AS o_id, ` +
   `CASE WHEN term_type = 'BlankNode' THEN ${valueOf("object")} ELSE object END AS o_value, ` +
   `coalesce(datatype, '') AS o_datatype, coalesce(language, '') AS o_lang FROM (${sql})`;
 
-/** The rules file as rudof read it: the shapes it runs, and the model a reader names them by. */
+/**
+ * The base a rules file's relative IRIs resolve against, here and on the server (`RULES_BASE` in
+ * `server/src/routes/graphs/rules.rs`): a rules file is text with no address of its own, so `<#S>`
+ * needs one to be an IRI at all.
+ */
+const RULES_BASE = "string://";
+
+/** The rules file as shacl-sql read it: the shapes it runs, and the model a reader names them by. */
 export interface ReadRules {
   shapes: Shapes;
   model: ShapeModelJson;
 }
 
 /**
- * The rules file parsed — none while there is no file; a file rudof cannot read is the failure, a
+ * The rules file parsed — none while there is no file; a file shacl-sql cannot read is the failure, a
  * `ShapesError` placed by line and column.
  */
 export function useReadRules(text: string | undefined) {
@@ -54,8 +62,8 @@ export function useReadRules(text: string | undefined) {
   const read = useQuery({
     queryKey: [...graphKey(catalog), "rules", text],
     queryFn: async (): Promise<ReadRules> => {
-      const { Shapes } = await rudof();
-      const shapes = Shapes.parse(text!);
+      const { Shapes } = await shacl();
+      const shapes = Shapes.parse(text!, { base: RULES_BASE });
       return { shapes, model: shapes.model() };
     },
     enabled: text !== undefined,
@@ -68,7 +76,7 @@ export function useReadRules(text: string | undefined) {
 /** The place the rules' badge picks from: its findings and what conforms are one clause on the page. */
 const PICK = "rules";
 
-/** A group as the badge keeps it: rudof's, without its places — only how many vertices they are. */
+/** A group as the badge keeps it: shacl-sql's, without its places — only how many vertices they are. */
 export interface KeptGroup extends Omit<RdfFindingGroup, "places"> {
   places: RdfPlace[];
   /** How many vertices the group's results are at: the N of its *Show N*. */
@@ -80,7 +88,7 @@ export const groupKey = (group: Pick<RdfFindingGroup, "rule" | "severity" | "sam
   `${group.rule.id}|${group.sample[0]?.place.path ?? ""}|${group.severity}`;
 
 /**
- * One check: rudof's groups without their places, what they were checked over — the subset's
+ * One check: shacl-sql's groups without their places, what they were checked over — the subset's
  * vertices of all of them — and what was checked, so the badge can say a later filter or a replaced
  * file left it behind. The places are dropped: 17K focus nodes are not held for a Show that may
  * never be pressed, which finds them again over `subset`.
@@ -123,7 +131,7 @@ export function useRules(rules: ReadRules | undefined, text: string) {
   const predicate = pick.predicate();
   const triples = String(new TableRefNode([catalog, "triples"]));
   const subset = predicate.length
-    ? String(Query.from(vertices).select({ s_type: sql`${kindOf("subject")}`, s_value: sql`${valueOf("subject")}` }).where(predicate))
+    ? String(Query.from(vertices).select({ s_type: sql`${kindOf("subject")}`, s_id: sql`0`, s_value: sql`${valueOf("subject")}` }).where(predicate))
     : undefined;
 
   const [state, setState] = useState<{ checked?: Checked; checking: boolean; failure?: unknown }>({ checking: false });
@@ -132,7 +140,7 @@ export function useRules(rules: ReadRules | undefined, text: string) {
   useEffect(() => () => running.current?.abort(), []);
 
   /**
-   * The page's engine, the graph as triples, and the relation rudof reads the focus nodes from: rudof
+   * The page's engine, the graph as triples, and the relation shacl-sql reads the focus nodes from: shacl-sql
    * takes a relation's name, so the triples are a view over the graph's tables, and `over`'s subjects
    * a view beside them, each replaced on every read. No subset is no focus, and every target is checked.
    */
@@ -148,8 +156,8 @@ export function useRules(rules: ReadRules | undefined, text: string) {
   };
 
   /**
-   * rudof's groups over `over`, worded in the reader's languages, preferred first — of every rule,
-   * or of `shape` alone: that node shape over every target it declares (rudof-wasm 0.4.6's `shape`).
+   * shacl-sql's groups over `over`, worded in the reader's languages, preferred first — of every rule,
+   * or of `shape` alone: that node shape over every target it declares (shacl-sql's `shape`).
    */
   const validated = async (shapes: Shapes, over: string | undefined, name: string, signal: AbortSignal, shape?: string) => {
     const { attachedTo, focus } = await prepared(over, name, signal);
@@ -254,7 +262,7 @@ export function useRules(rules: ReadRules | undefined, text: string) {
       await showNodes(await nodesAgain(rule, (g) => wanted.has(groupKey(g))), label);
     },
     /**
-     * Keep what conforms: the focus nodes no rule reports anything for, as rudof names them beside
+     * Keep what conforms: the focus nodes no rule reports anything for, as shacl-sql names them beside
      * its Shape Fragment, the panel's clause. Not the fragment's subjects: a fragment holds each
      * conforming node's neighbourhood, so a `sh:class` on a route took in every airport it reaches.
      */
@@ -271,14 +279,14 @@ export function useRules(rules: ReadRules | undefined, text: string) {
 }
 
 /**
- * A rule — a node shape — and the groups of findings filed under it: rudof's groups, each a
+ * A rule — a node shape — and the groups of findings filed under it: shacl-sql's groups, each a
  * constraint of the shape at one path and one severity, the worst and largest first.
  */
 export interface Rule {
   id: string;
   name: string;
   off: boolean;
-  /** Why rudof did not check it, in rudof's words. */
+  /** Why shacl-sql did not check it, in shacl-sql's words. */
   unchecked?: string;
   groups: KeptGroup[];
   tally: FindingTally;
@@ -292,7 +300,7 @@ const shapeId = (node: TermValue) => (node.termType === "BlankNode" ? `_:${node.
 
 /**
  * The groups filed under the rules they came from. A group's `sourceShape` is the node of a node
- * shape or of one of its property shapes, so each finds its rule by that node's id. rudof's order —
+ * shape or of one of its property shapes, so each finds its rule by that node's id. shacl-sql's order —
  * worst, then largest — holds within a rule.
  */
 export function rulesOf(model: ShapeModelJson, checked: Checked["findings"]): Rule[] {

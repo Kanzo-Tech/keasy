@@ -35,7 +35,7 @@ import {
   useFileUpload,
   usePopover,
 } from "@kanzo-tech/ui";
-import type { RdfPlace } from "@kanzo-tech/rudof-wasm";
+import type { RdfPlace } from "@kanzo-tech/shacl-sql";
 import { ProblemView } from "@/components/problem-view";
 import { SavedBy } from "@/components/provenance";
 import { $api,  type Schemas } from "@/lib/api/client";
@@ -50,8 +50,8 @@ import { counted, figure } from "@/lib/ui/format";
  * The graph's rules as a badge in the filter bar — the recipe editor's findings badge, read in Graph
  * and Dashboard alike — and the work in its popover. The rules are one SHACL file the server keeps:
  * dropping a `.ttl` anywhere on the popover, or *Replace rules…* in its menu, replaces it, and a file
- * rudof cannot read is refused with its line and column while the previous one stays. rudof validates
- * the graph over the page's subset; the popover lists rudof's groups under their rule, and each
+ * shacl-sql cannot read is refused with its line and column while the previous one stays. shacl-sql validates
+ * the graph over the page's subset; the popover lists shacl-sql's groups under their rule, and each
  * *Show N* — of a rule, of one of its groups — or *Keep what conforms* puts the vertices on the page
  * as the rules' one clause. `/docs/design/findings` in kanzo-ui is the model.
  */

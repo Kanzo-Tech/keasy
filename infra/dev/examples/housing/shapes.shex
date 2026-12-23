@@ -7,6 +7,10 @@
 # towns have: its rent index (2024, 2015 = 100; the INE computes it for towns of over 10,000
 # inhabitants outside the Basque Country and Navarre) and its tourist dwellings (May 2026).
 #
+# A municipality also carries the mean net income per household in 2024 (the INE's Household Income
+# Distribution Atlas) and, where the census publishes it (provincial capitals and towns of over
+# 50,000 inhabitants, 151 of them), how many households it has and how many rent their home.
+#
 # Where each is, is schema.org's `latitude` and `longitude` (WGS 84, degrees) of the IGN's point
 # for its capital. A province always has one; a municipality has none where the IGN marks no
 # capital (26 of the published towns), so there they are optional.
@@ -39,6 +43,9 @@ hs:Municipality {
   hs:occasional            xsd:integer ;
   hs:rentIndex             xsd:double ? ;
   hs:touristDwellings      xsd:integer ;
+  hs:householdIncome       xsd:double ? ;
+  hs:households            xsd:integer ? ;
+  hs:rentedHouseholds      xsd:integer ? ;
   schema:latitude          xsd:double ? ;
   schema:longitude         xsd:double ?
 }

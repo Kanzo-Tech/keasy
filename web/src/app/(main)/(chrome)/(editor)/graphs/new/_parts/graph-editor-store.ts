@@ -35,21 +35,11 @@ interface GraphEditorState {
 }
 
 /**
- * What a new program starts as: the three lines every program has, as comments to fill in, so the
- * studio opens on the shape of a program and not on a blank page. Kept apart from an edit: a program
- * still this is not saved as a draft.
+ * What a new program starts as: one line on the two ways to begin it, so the editor does not open
+ * blank and does not explain Fossil either — the Assistant beside it writes a whole one. Kept apart
+ * from an edit: a program still this is not saved as a draft.
  */
-export const TEMPLATE = `// A graph from your files, in three steps.
-//
-// 1. The types the graph has, from a ShEx or SHACL document in a connection:
-// type { Person } := io.shex("@my-connection/shapes.shex")
-//
-// 2. The rows they are made from — type @ to pick a file:
-// PersonRow := io.csv("@my-connection/people.csv")
-//
-// 3. What each row is:
-// People : Person(PersonRow.id) from PersonRow
-//     name = PersonRow.name
+export const TEMPLATE = `// Type @ to pick a file, or add files in the Assistant and it writes the program.
 `;
 
 const EMPTY = {

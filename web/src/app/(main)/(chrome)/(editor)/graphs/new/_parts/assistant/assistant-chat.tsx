@@ -24,7 +24,7 @@ import { SourceBar, type SourceBarProps } from "./source-bar";
 import { Assumption, PlanTurn, SentTurn, TaskFailed, UnderstoodTurn, WorkingLine } from "./turns";
 import { workingOf } from "./working";
 
-const ABOUT_EXAMPLE = "e.g. Nobel prizes and the people who won them";
+const ABOUT_PLACEHOLDER = "What is this data about?";
 
 /**
  * **New graph**, before anything is written: the Assistant's composer in the middle of the page, as
@@ -98,7 +98,7 @@ export function AssistantThread({
             <Sparkles aria-hidden className="size-4" />
             Assistant
           </p>
-          <p className="text-muted-foreground text-sm">Add the files the graph is made from and say what they are about. I write the program for them in the editor.</p>
+          <p className="text-muted-foreground text-sm">Add files and I write the program for them.</p>
         </div>
         <Composer {...assistant} onSend={send} />
       </div>
@@ -222,7 +222,7 @@ function Composer({
           aria-label="What is this data about?"
           className="min-h-14"
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={ABOUT_EXAMPLE}
+          placeholder={ABOUT_PLACEHOLDER}
           value={draft}
         />
         <PromptInputToolbar className="justify-end">

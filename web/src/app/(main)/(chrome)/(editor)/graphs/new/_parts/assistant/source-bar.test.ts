@@ -77,7 +77,7 @@ describe("Add from a connection above the composer's field, and the file cards b
 
   it("is a page of ⌘K with every file of every connection, every folder's included, checked when picked", async () => {
     const { host, onPick } = mount(["nobel:awards.csv"]);
-    await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Add from a connection")!.click());
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
     expect(palette.openPalette).toHaveBeenCalledWith("add-from-a-connection");
     await settle();
     const files = [...document.querySelectorAll('[role="option"]')];

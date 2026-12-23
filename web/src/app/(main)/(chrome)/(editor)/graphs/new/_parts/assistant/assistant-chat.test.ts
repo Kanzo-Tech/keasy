@@ -26,7 +26,9 @@ vi.mock("@/components/command-palette", () => ({
   PaletteInput: () => null,
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 const award: DecisionItem = {
   decision: {
@@ -41,7 +43,12 @@ const award: DecisionItem = {
   chosen: null,
 };
 
-const nobel = { name: "nobel", url: "s3://lake/nobel/", direction: "source", uploads: false } as const;
+const nobel = {
+  name: "nobel",
+  url: "s3://lake/nobel/",
+  direction: "source",
+  uploads: false,
+} as const;
 const file = (name: string, size: number): SourceFile => ({
   id: `nobel:${name}`,
   name,
@@ -61,7 +68,14 @@ const base: Assistant = {
   reading: null,
   problems: [],
   understanding: {
-    things: [{ id: "laureates", name: "Laureates", count: 1018, holds: ["name", "gender"] }],
+    things: [
+      {
+        id: "laureates",
+        name: "Laureates",
+        count: 1018,
+        holds: ["name", "gender"],
+      },
+    ],
     relations: [],
   },
   decisions: null,
@@ -75,7 +89,12 @@ const base: Assistant = {
 };
 
 /** A session as the screen holds one: the conversation derived from what the hook answered. */
-function sessionOf(assistant: Partial<Assistant>, replies: Replies = NO_REPLIES, build: BuildProgress | null = null, more: Partial<AssistantSession> = {}): AssistantSession {
+function sessionOf(
+  assistant: Partial<Assistant>,
+  replies: Replies = NO_REPLIES,
+  build: BuildProgress | null = null,
+  more: Partial<AssistantSession> = {},
+): AssistantSession {
   const a = { ...base, ...assistant };
   return {
     assistant: a,
@@ -99,39 +118,81 @@ function mount(element: ReturnType<typeof createElement>) {
   const root = createRoot(host);
   act(() => root.render(element));
   mounted.push(root);
-  return { host, render: (next: ReturnType<typeof createElement>) => act(() => root.render(next)) };
+  return {
+    host,
+    render: (next: ReturnType<typeof createElement>) =>
+      act(() => root.render(next)),
+  };
 }
 
 type ThreadProps = Parameters<typeof AssistantThread>[0];
 const thread = (props: Partial<ThreadProps> & { session: AssistantSession }) =>
-  createElement(AssistantThread, { build: null, declined: false, destination: "@out/nobel/", closed: false, onBuild: () => {}, onDecline: () => {}, ...props });
+  createElement(AssistantThread, {
+    build: null,
+    declined: false,
+    destination: "@out/nobel/",
+    closed: false,
+    onBuild: () => {},
+    onDecline: () => {},
+    ...props,
+  });
 
-const button = (host: HTMLElement, text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-const send = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+const button = (host: HTMLElement, text: string) =>
+  [...host.querySelectorAll("button")].find(
+    (b) =>
+      b.textContent?.trim() === text || b.getAttribute("aria-label") === text,
+  );
+const send = (host: HTMLElement) =>
+  host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 const sent: Replies = { about: "Nobel prizes" };
-const picked = { selected: new Set(["nobel:laureates.csv", "nobel:awards.csv"]), files: [{ connection: "nobel", path: "laureates.csv" }, { connection: "nobel", path: "awards.csv" }] };
+const picked = {
+  selected: new Set(["nobel:laureates.csv", "nobel:awards.csv"]),
+  files: [
+    { connection: "nobel", path: "laureates.csv" },
+    { connection: "nobel", path: "awards.csv" },
+  ],
+};
 
 describe("New graph, before anything is written", () => {
   it("asks what to explore, and sends nothing until a source is picked", () => {
-    const { host } = mount(createElement(AssistantStart, { session: sessionOf({}), onWrite: () => {} }));
-    expect(host.querySelector("[data-start]")?.textContent).toContain("What would you like to explore?");
+    const { host } = mount(
+      createElement(AssistantStart, {
+        session: sessionOf({}),
+        onWrite: () => {},
+      }),
+    );
+    expect(host.querySelector("[data-start]")?.textContent).toContain(
+      "What would you like to explore?",
+    );
     expect(send(host).disabled).toBe(true);
     expect(host.querySelector("[data-file-card]")).toBeNull();
   });
 
   it("adds files from a connection through its page of ⌘K", async () => {
-    const { host } = mount(createElement(AssistantStart, { session: sessionOf({}), onWrite: () => {} }));
+    const { host } = mount(
+      createElement(AssistantStart, {
+        session: sessionOf({}),
+        onWrite: () => {},
+      }),
+    );
     await act(async () => button(host, "Add from a connection")!.click());
     expect(palette.openPalette).toHaveBeenCalledWith("add-from-a-connection");
   });
 
   it("sends the files and what they are about together", async () => {
     const session = sessionOf(picked);
-    const { host } = mount(createElement(AssistantStart, { session, onWrite: () => {} }));
-    expect([...host.querySelectorAll("[data-file-card]")].map((c) => c.textContent)).toEqual(["laureates.csv", "awards.csv"]);
+    const { host } = mount(
+      createElement(AssistantStart, { session, onWrite: () => {} }),
+    );
+    expect(
+      [...host.querySelectorAll("[data-file-card]")].map((c) => c.textContent),
+    ).toEqual(["laureates.csv", "awards.csv"]);
     const field = host.querySelector("textarea")!;
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Nobel prizes");
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )!.set!.call(field, "Nobel prizes");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => send(host).click());
@@ -140,24 +201,38 @@ describe("New graph, before anything is written", () => {
 
   it("offers the two other ways in: writing the program, and importing RDF as it is", async () => {
     const onWrite = vi.fn();
-    const { host } = mount(createElement(AssistantStart, { session: sessionOf({}), onWrite }));
+    const { host } = mount(
+      createElement(AssistantStart, { session: sessionOf({}), onWrite }),
+    );
     await act(async () => button(host, "write the program yourself")!.click());
     expect(onWrite).toHaveBeenCalledOnce();
-    expect(host.querySelector('a[href="/graphs/new/import"]')?.textContent).toBe("import RDF files as they are");
+    expect(
+      host.querySelector('a[href="/graphs/new/import"]')?.textContent,
+    ).toBe("import RDF files as they are");
   });
 });
 
 describe("the Assistant beside the editor", () => {
   it("waits for the files with its composer, when the program is written by hand", () => {
     const { host } = mount(thread({ session: sessionOf({}) }));
-    expect(host.querySelector("[data-empty]")?.textContent).toContain("I write the program for them in the editor");
+    expect(host.querySelector("[data-empty]")?.textContent).toContain(
+      "Add files and I write the program for them",
+    );
     expect(send(host).disabled).toBe(true);
   });
 
   it("says the first message as a chip above what it is about, and one line while the files are read", () => {
-    const { host } = mount(thread({ session: sessionOf({ ...picked, reading: { done: 0, total: 2 } }, sent) }));
-    expect([...host.querySelectorAll("[data-reply]")].map((r) => r.textContent)).toEqual(["@nobel · 2 filesNobel prizes"]);
-    expect(host.querySelector("[data-working]")?.textContent).toBe("Reading 2 files");
+    const { host } = mount(
+      thread({
+        session: sessionOf({ ...picked, reading: { done: 0, total: 2 } }, sent),
+      }),
+    );
+    expect(
+      [...host.querySelectorAll("[data-reply]")].map((r) => r.textContent),
+    ).toEqual(["@nobel · 2 filesNobel prizes"]);
+    expect(host.querySelector("[data-working]")?.textContent).toBe(
+      "Reading 2 files",
+    );
     // No composer once it is sent: the person answers on the turns.
     expect(host.querySelector("textarea")).toBeNull();
   });
@@ -165,16 +240,25 @@ describe("the Assistant beside the editor", () => {
   it("says what was found and each decision as what was assumed, changed behind Change", async () => {
     const session = sessionOf({ ...picked, decisions: [award] }, sent);
     const { host } = mount(thread({ session }));
-    expect(host.textContent).toContain("I found Laureates, and wrote the program for them beside this.");
-    expect(host.querySelector('[data-assumption="award-key"]')?.textContent).toContain("Two, one per person");
+    expect(host.textContent).toContain(
+      "I found Laureates, and wrote the program for them beside this.",
+    );
+    expect(
+      host.querySelector('[data-assumption="award-key"]')?.textContent,
+    ).toContain("Two, one per person");
     await act(async () => button(host, "Change")!.click());
-    expect(host.querySelector('[data-decision="award-key"]')?.textContent).toContain("One, shared");
+    expect(
+      host.querySelector('[data-decision="award-key"]')?.textContent,
+    ).toContain("One, shared");
   });
 
   it("asks for approval to build once the program is written: Build, or Not now", async () => {
     const onBuild = vi.fn();
     const onDecline = vi.fn();
-    const session = sessionOf({ ...picked, decisions: [], mapped: scriptOnly("program") }, sent);
+    const session = sessionOf(
+      { ...picked, decisions: [], mapped: scriptOnly("program") },
+      sent,
+    );
     const { host, render } = mount(thread({ session, onBuild, onDecline }));
     const plan = host.querySelector('[data-slot="tool"]')!;
     expect(plan.getAttribute("data-state")).toBe("approval-requested");
@@ -187,32 +271,66 @@ describe("the Assistant beside the editor", () => {
     await act(async () => button(host, "Not now")!.click());
     expect(onDecline).toHaveBeenCalledOnce();
     render(thread({ session, declined: true }));
-    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("Not now");
+    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain(
+      "Not now",
+    );
     expect(button(host, "Build")).toBeUndefined();
   });
 
   it("says how the build goes on the plan: building, built, or why it failed", () => {
-    const session = sessionOf({ ...picked, decisions: [], mapped: scriptOnly("program") }, sent);
-    const { host, render } = mount(thread({ session, build: { state: "building", graphId: "g1" } }));
-    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("Building");
-    expect(host.querySelector("[data-working]")?.textContent).toBe("Building the graph from every row");
+    const session = sessionOf(
+      { ...picked, decisions: [], mapped: scriptOnly("program") },
+      sent,
+    );
+    const { host, render } = mount(
+      thread({ session, build: { state: "building", graphId: "g1" } }),
+    );
+    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain(
+      "Building",
+    );
+    expect(host.querySelector("[data-working]")?.textContent).toBe(
+      "Building the graph from every row",
+    );
     render(thread({ session, build: { state: "done", graphId: "g1" } }));
-    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("Built");
-    render(thread({ session, build: { state: "failed", problem: new Error("over budget") } }));
-    expect(host.querySelector('[data-slot="tool"]')?.getAttribute("data-state")).toBe("output-error");
+    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain(
+      "Built",
+    );
+    render(
+      thread({
+        session,
+        build: { state: "failed", problem: new Error("over budget") },
+      }),
+    );
+    expect(
+      host.querySelector('[data-slot="tool"]')?.getAttribute("data-state"),
+    ).toBe("output-error");
   });
 
   it("reads a conversation a graph was built from as it was built, with the way to a new graph", () => {
-    const session = sessionOf({ ...picked, decisions: [], mapped: scriptOnly("program") }, sent);
+    const session = sessionOf(
+      { ...picked, decisions: [], mapped: scriptOnly("program") },
+      sent,
+    );
     const { host } = mount(thread({ session, closed: true }));
     expect(host.querySelector('[data-slot="tool"]')).toBeNull();
-    expect(host.querySelector("[data-closed]")?.textContent).toContain("This conversation built nobel");
+    expect(host.querySelector("[data-closed]")?.textContent).toContain(
+      "This conversation built nobel",
+    );
   });
 
   it("says a step that failed where the conversation stopped, with a retry", () => {
     const retry = vi.fn();
-    const session = sessionOf({ ...picked, decisions: [], failures: [{ task: "mapping", problem: new Error("no"), retry }] }, sent);
+    const session = sessionOf(
+      {
+        ...picked,
+        decisions: [],
+        failures: [{ task: "mapping", problem: new Error("no"), retry }],
+      },
+      sent,
+    );
     const { host } = mount(thread({ session }));
-    expect(host.querySelector('[data-task="mapping"]')?.textContent).toBe("I could not write how these files become your graph.");
+    expect(host.querySelector('[data-task="mapping"]')?.textContent).toBe(
+      "I could not write how these files become your graph.",
+    );
   });
 });

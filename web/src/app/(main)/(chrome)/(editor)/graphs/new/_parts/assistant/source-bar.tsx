@@ -19,6 +19,9 @@ import {
   InputGroupButton,
   Kbd,
   Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@kanzo-tech/ui";
 import { closePalette, openPalette, PaletteInput, PalettePage } from "@/components/command-palette";
 import { connectionNode, type SourceBranch, type SourceFile } from "../sources";
@@ -131,10 +134,15 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
   }, [opened]);
   return (
     <>
-      <InputGroupButton onClick={() => openPalette(PAGE)} size="sm" variant="ghost">
-        <Plus />
-        Add from a connection
-      </InputGroupButton>
+      {/* A + alone, named by its tooltip, as Claude's composer: the field says the rest. */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <InputGroupButton aria-label="Add from a connection" onClick={() => openPalette(PAGE)} size="icon-sm" variant="ghost">
+            <Plus />
+          </InputGroupButton>
+        </TooltipTrigger>
+        <TooltipContent>Add from a connection</TooltipContent>
+      </Tooltip>
       <PalettePage id={PAGE} title="Add from a connection">
         <Suspense
           fallback={

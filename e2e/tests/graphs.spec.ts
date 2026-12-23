@@ -88,3 +88,12 @@ test("22 a draft that does not exist opens as graph/not-found, and nothing autos
   await page.waitForTimeout(3_000);
   expect(saves).toBe(0);
 });
+
+test("a conversation that is gone opens as not found, and New graph opens a clean one", async ({ page }) => {
+  // A link kept from before the workspace was seeded again: no such conversation.
+  await page.goto(`/graphs/new?conversation=${MISSING}`);
+  await expect(page.getByRole("heading", { name: "Conversation not found" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "New graph" }).click();
+  await expect(page).toHaveURL(/\/graphs\/new$/);
+  await expect(page.getByRole("button", { name: "write the program yourself" })).toBeVisible();
+});

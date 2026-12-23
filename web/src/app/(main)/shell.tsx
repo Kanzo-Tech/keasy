@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSession } from "@kanzo-tech/auth";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronsUpDown, GalleryVerticalEnd, Loader2, LogOut, Search, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, GalleryVerticalEnd, Loader2, LogOut, Search, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   AlertDialog,
@@ -70,12 +70,6 @@ function workspaceUrl(slug: string, current: string) {
 }
 
 /**
- * Pages that are one task from start to end, as Claude's conversation is: the rail is folded away
- * behind *← Graphs* so the page has the width (docs/design/assistant.md, *A shell of its own*).
- */
-const FOCUSED = ["/graphs/new/assistant"];
-
-/**
  * The app frame, arranged as the kanzo-ui `app-shell` showcase: workspace switcher, nav and user
  * menu in the rail; trigger and breadcrumbs in the header. Reads `useSidebar()`, so it renders
  * below the provider.
@@ -94,7 +88,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const routes = getSidebarRoutes();
   const crumbs = generateBreadcrumbs(pathname);
   const collapsed = state === "collapsed" && !isMobile;
-  const focused = FOCUSED.some((path) => isActivePath(pathname, path));
   const closeMobile = () => setOpenMobile(false);
 
   const userName = session?.user.name ?? session?.user.email ?? "";
@@ -102,8 +95,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Show when={!focused}>
-        <Sidebar collapsible="icon">
+      <Sidebar collapsible="icon">
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
@@ -214,22 +206,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>
-      </Show>
 
       <CommandPalette hotkey={!discovering} />
 
       <SidebarInset className="overflow-hidden">
         <ShellHeader className="h-12 min-w-0 flex-row items-center gap-2 px-3">
-          {focused ? (
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/graphs">
-                <ArrowLeft />
-                Graphs
-              </Link>
-            </Button>
-          ) : (
-            <SidebarTrigger />
-          )}
+          <SidebarTrigger />
           <Separator className="h-4" orientation="vertical" />
           <Suspense fallback={<Trail crumbs={crumbs} />}>
             <SearchTrail pathname={pathname} />

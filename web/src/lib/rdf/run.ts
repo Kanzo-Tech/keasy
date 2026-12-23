@@ -83,20 +83,18 @@ export async function readImport(spec: GraphImport, { host, engine, signal }: { 
 
 /**
  * Import `spec` into `into`, as a run of a program would be written: read, structured, and written as
- * GraphAr with its mapping and the ShEx it conforms to. Into memory, it answers the files by their
- * path in the graph.
+ * GraphAr with its mapping and the ShEx it conforms to.
  */
 export async function importInto(
   spec: GraphImport,
   { host, engine, into, signal }: { host: Host; engine: Engine; into: Into; signal: AbortSignal },
-): Promise<Map<string, Uint8Array>> {
+): Promise<void> {
   const table = tableFor();
   try {
     await loadTriples(engine, table, await readFiles(spec.files, { host, engine, signal }), signal);
     const structure = await structureOf(engine, table, signal, { names: spec.names ?? {} });
-    const { put, files } = await putInto(host, into, signal);
+    const put = await putInto(host, into, signal);
     await write(engine, put, { shapes: { syntax: "shexc", text: shexOf(structure) }, tables: tablesOf(structure, table) }, { name: GRAPH_NAME, signal });
-    return files;
   } finally {
     await dropTables(engine, table);
   }

@@ -66,7 +66,7 @@ export default function ConnectionsPage() {
         cell: ({ row }) => (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="block max-w-48 truncate font-mono text-muted-foreground text-xs xl:max-w-80">{row.original.target.url}</span>
+              <span className="block max-w-32 truncate font-mono text-muted-foreground text-xs xl:max-w-80">{row.original.target.url}</span>
             </TooltipTrigger>
             <TooltipContent>{row.original.target.url}</TooltipContent>
           </Tooltip>

@@ -298,7 +298,8 @@ function kindOf(answer: Answer, at: number): "node" | "integer" | "decimal" | "d
  * header every keasy table has (`sortableHeader`), scrolled rather than paged, since an answer is at most
  * `MAX_ROWS` rows already read. Not `DetailTable` itself: that one reads a relation under the page's
  * crossfilter, and an answer filtered by the clause it publishes would shrink to the pick the moment
- * one is made. A column's kind is a muted line under its name, and a figure hugs the end.
+ * one is made. The table is the panel's whole body, flush to its edges (`flush`), and a column's
+ * kind is muted beside its name, on the header's one line; a figure hugs the end.
  */
 function Results({ answer, onPick }: { answer: Answer; onPick: (iri: string) => void }) {
   const { locale } = useLocale();
@@ -313,9 +314,9 @@ function Results({ answer, onPick }: { answer: Answer; onPick: (iri: string) => 
           accessorFn: (row) => row[at],
           meta: { label: name },
           header: sortableHeader(
-            <span className="flex flex-col leading-tight">
-              <span>{name}</span>
-              <span className="font-normal text-muted-foreground text-xs">{kind}</span>
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-foreground">{name}</span>
+              <span className="font-normal text-xs">{kind}</span>
             </span>,
             { align: end ? "end" : "start" },
           ),
@@ -332,8 +333,8 @@ function Results({ answer, onPick }: { answer: Answer; onPick: (iri: string) => 
   // pinned header, filling the panel whatever height the divider leaves it.
   const table = useDataTable<unknown[]>({ columns, data: answer.rows, pageSize: MAX_ROWS });
   return (
-    <DataTableRoot className={cn(PAGE_TABLE.root, "p-3")} table={table}>
-      <DataTableContent className={PAGE_TABLE.content} empty="No rows." maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
+    <DataTableRoot className={PAGE_TABLE.root} table={table}>
+      <DataTableContent className={PAGE_TABLE.content} empty="No rows." flush maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
     </DataTableRoot>
   );
 }

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DatabaseIcon, DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Button, cn, Kbd, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, useLocale } from "@kanzo-tech/ui";
+import { Button, cn, DownloadTrigger, Kbd, KbdGroup, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, useLocale } from "@kanzo-tech/ui";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { PostgreSQL, sql as sqlLanguage } from "@codemirror/lang-sql";
 import { Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
-import { DataTableContent, DataTablePagination, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
+import { DataTableContent, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { clauseSemiJoin, column, isIn, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
 import { useMosaic } from "@kanzo-tech/analytics";
@@ -101,16 +101,6 @@ function toCsv(answer: Arrow): string {
   for (let i = 0; i < answer.numRows; i++) lines.push(names.map((n) => text(answer.getChild(n)?.get(i))).join(","));
   // The BOM makes Excel read accented characters correctly.
   return `\uFEFF${lines.join("\r\n")}`;
-}
-
-/** Downloads `text` as a CSV file named `name`. */
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 const SOURCES = new WeakMap<object, ClauseSource>();
@@ -247,10 +237,13 @@ export function QueryPanel() {
           </div>
           <div className="flex shrink-0 items-center gap-2 px-3 pt-1 pb-2 text-muted-foreground text-xs">
             Whole graph
-            <Button className="ms-auto" disabled={!running && !text.trim()} size="sm" type="submit" variant={running ? "outline" : "default"}>
+            <KbdGroup className="ms-auto">
+              <Kbd>⌘</Kbd>
+              <Kbd>↵</Kbd>
+            </KbdGroup>
+            <Button disabled={!running && !text.trim()} size="sm" type="submit" variant={running ? "outline" : "default"}>
               {running ? <SquareIcon /> : <PlayIcon />}
               {running ? "Cancel" : "Run"}
-              {!running && <Kbd className="bg-transparent text-current opacity-70">⌘↵</Kbd>}
             </Button>
           </div>
         </form>
@@ -269,15 +262,16 @@ export function QueryPanel() {
             />
             <div className="flex shrink-0 items-center gap-2 border-border border-t px-3 py-1.5 text-muted-foreground text-xs">
               {said}
-              <Button
-                className="ms-auto"
-                onClick={() => whole$.current && download("query-result.csv", toCsv(whole$.current))}
-                size="sm"
-                variant="outline"
+              <DownloadTrigger
+                asChild
+                data={() => (whole$.current ? toCsv(whole$.current) : "")}
+                fileName="query-result.csv"
+                mimeType="text/csv;charset=utf-8"
               >
-                <DownloadIcon />
-                Export
-              </Button>
+                <Button aria-label="Export as CSV" className="ms-auto" size="icon-sm" title="Export as CSV" variant="ghost">
+                  <DownloadIcon />
+                </Button>
+              </DownloadTrigger>
             </div>
           </>
         ) : (
@@ -301,7 +295,7 @@ function kindOf(answer: Answer, at: number): "node" | "integer" | "decimal" | "d
 
 /**
  * The answer as the library's table: the same `DataTable` parts `DetailTable` draws with, and the
- * header every keasy table has (`sortableHeader`), paged in the browser, since an answer is at most
+ * header every keasy table has (`sortableHeader`), scrolled rather than paged, since an answer is at most
  * `MAX_ROWS` rows already read. Not `DetailTable` itself: that one reads a relation under the page's
  * crossfilter, and an answer filtered by the clause it publishes would shrink to the pick the moment
  * one is made. A column's kind is a muted line under its name, and a figure hugs the end.
@@ -334,11 +328,12 @@ function Results({ answer, onPick }: { answer: Answer; onPick: (iri: string) => 
       }),
     [answer, figure, onPick],
   );
-  const table = useDataTable<unknown[]>({ columns, data: answer.rows, pageSize: 25 });
+  // One page of every row: an answer is at most `MAX_ROWS`, which the table scrolls through under its
+  // pinned header, filling the panel whatever height the divider leaves it.
+  const table = useDataTable<unknown[]>({ columns, data: answer.rows, pageSize: MAX_ROWS });
   return (
     <DataTableRoot className={cn(PAGE_TABLE.root, "p-3")} table={table}>
       <DataTableContent className={PAGE_TABLE.content} empty="No rows." maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
-      <DataTablePagination />
     </DataTableRoot>
   );
 }

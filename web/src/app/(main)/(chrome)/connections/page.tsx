@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Database } from "lucide-react";
-import { Badge, MenuItem, SectionBody, SectionRoot, toast } from "@kanzo-tech/ui";
+import { Badge, MenuItem, SectionBody, SectionRoot, Tooltip, TooltipContent, TooltipTrigger, toast } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, sortableHeader } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { BlockedMenuItem } from "@/components/blocked";
@@ -49,18 +49,28 @@ export default function ConnectionsPage() {
       {
         id: "use",
         header: "Used as",
-        cell: ({ row }) =>
-          row.original.target.direction === "sink" ? <Badge variant="secondary">Writes graphs</Badge> : <Badge variant="outline">Reads data</Badge>,
-      },
-      {
-        id: "uploads",
-        header: "Uploads",
-        cell: ({ row }) => row.original.target.uploads && <Badge variant="outline">Accepts uploads</Badge>,
+        cell: ({ row }) => (
+          <span className="flex flex-wrap gap-1">
+            {row.original.target.direction === "sink" ? (
+              <Badge variant="secondary">Writes graphs</Badge>
+            ) : (
+              <Badge variant="outline">Reads data</Badge>
+            )}
+            {row.original.target.uploads && <Badge variant="outline">Accepts uploads</Badge>}
+          </span>
+        ),
       },
       {
         id: "target",
         header: "Location",
-        cell: ({ row }) => <span className="font-mono text-muted-foreground text-xs">{row.original.target.url}</span>,
+        cell: ({ row }) => (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="block max-w-48 truncate font-mono text-muted-foreground text-xs xl:max-w-80">{row.original.target.url}</span>
+            </TooltipTrigger>
+            <TooltipContent>{row.original.target.url}</TooltipContent>
+          </Tooltip>
+        ),
       },
       {
         id: "status",

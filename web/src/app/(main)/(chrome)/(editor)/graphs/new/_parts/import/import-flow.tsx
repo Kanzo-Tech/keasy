@@ -34,6 +34,7 @@ import { ProblemView } from "@/components/problem-view";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { counted } from "@/lib/ui/format";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
+import { GraphOutput, type Output } from "@/components/graph-output";
 import { freshFolder } from "../folder";
 import { TitleInput } from "@/components/title-input";
 import { AddData } from "./add-data";
@@ -55,7 +56,7 @@ export function ImportPage() {
   const all = settled($api.useSuspenseQuery("get", "/v1/connections"));
   const connections = useMemo(() => storageConnections(all), [all]);
   const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
-  const sink = connections.find((c) => c.direction === "sink");
+  const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
   // Arrived from a connection just made: Add from a connection opens on its files.
   const opening = useSearchParams().get("connection") ?? undefined;
 
@@ -75,7 +76,8 @@ export function ImportPage() {
   const stem = files[0]?.split("/").pop()?.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") ?? "";
   const suggested = stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "Imported graph";
   const graphName = name.trim() || suggested;
-  const folder = freshFolder(graphName, () => tail);
+  const [chosen, setChosen] = useState<Output | null>(null);
+  const output: Output | null = chosen ?? (sinks[0] ? { connection: sinks[0].name, folder: freshFolder(graphName, () => tail) } : null);
 
   const toggle = useCallback(
     (reference: string, size: number) =>
@@ -110,9 +112,9 @@ export function ImportPage() {
   const build = async () => {
     setBusy("building");
     try {
-      if (!sink) throw new Error("There is no sink connection to write the graph to. Add one under Connections.");
+      if (!output) throw new Error("There is no connection to write the graph to. Add one under Connections.");
       const { data: draft } = await http.POST("/v1/graphs", {
-        body: { import: { files }, name: graphName, folder, sink_connection: sink.name },
+        body: { import: { files }, name: graphName, folder: output.folder, sink_connection: output.connection },
       });
       const id = draft!.id;
       await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: {} });
@@ -180,7 +182,7 @@ export function ImportPage() {
         </Button>
       </div>
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
-        <SectionRoot fill={false}>
+        <SectionRoot className="gap-4" fill={false}>
           <SectionHeader>
             <SectionTitleGroup>
               <SectionTitle>RDF files</SectionTitle>
@@ -241,7 +243,7 @@ export function ImportPage() {
             </>
           )}
         </span>
-        <span className="truncate font-mono">{sink ? `→ @${sink.name}/${folder}/` : "No sink connection to write to"}</span>
+        <GraphOutput onChange={setChosen} sinks={sinks} value={output} />
       </ShellFooter>
     </div>
   );

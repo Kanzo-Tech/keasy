@@ -191,8 +191,8 @@ function Files({ connections, list, selected, onPick, initial }: AddFilesProps &
       on && !file.vocabulary ? files.filter((f) => f.vocabulary && split(f.id).connection === connection && !selected.has(f.id)) : [];
     onPick([file, ...brought], on);
   };
-  // No file anywhere and nothing asked: the field alone says so, with no list and no foot under it.
-  const bare = files.length === 0 && !text;
+  // No file anywhere: the field alone says so, with no list and no foot under it.
+  const bare = files.length === 0;
   return (
     <Command
       collection={collection}

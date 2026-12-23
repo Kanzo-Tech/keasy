@@ -87,28 +87,28 @@ function Sinks({ sinks, sink, onSelect }: { sinks: readonly StorageConnection[];
         if (value) onSelect(value);
       }}
     >
-      <PaletteInput placeholder="Search the connections a graph can be written to…" />
-      <CommandContent>
-        <CommandEmpty>
-          {sinks.length === 0
-            ? "No workspace storage yet. Ask an admin to set it up in Settings → Workspace storage."
-            : `No connection matches “${text}”.`}
-        </CommandEmpty>
-        <CommandList>
-          {found.map((c) => (
-            <CommandItem item={c} key={c.name}>
-              {c.name === sink ? <Check aria-label="Chosen" className="text-primary" /> : <Database aria-hidden />}
-              <span className="shrink-0 font-mono text-xs">@{c.name}</span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{c.url}</span>
-            </CommandItem>
-          ))}
-        </CommandList>
-      </CommandContent>
-      <CommandFooter>
-        <span className="flex items-center gap-1.5">
-          <Kbd>↵</Kbd> to write the graph there
-        </span>
-      </CommandFooter>
+      <PaletteInput placeholder={sinks.length > 0 ? "Search the connections a graph can be written to…" : "No workspace storage yet"} />
+      {sinks.length > 0 && (
+        <CommandContent>
+          <CommandEmpty>No results found.</CommandEmpty>
+          <CommandList>
+            {found.map((c) => (
+              <CommandItem item={c} key={c.name}>
+                {c.name === sink ? <Check aria-label="Chosen" className="text-primary" /> : <Database aria-hidden />}
+                <span className="shrink-0 font-mono text-xs">@{c.name}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{c.url}</span>
+              </CommandItem>
+            ))}
+          </CommandList>
+        </CommandContent>
+      )}
+      {sinks.length > 0 && (
+        <CommandFooter>
+          <span className="flex items-center gap-1.5">
+            <Kbd>↵</Kbd> to write the graph there
+          </span>
+        </CommandFooter>
+      )}
     </Command>
   );
 }

@@ -39,6 +39,7 @@ const award: DecisionItem = {
   },
   assumed: "two",
   chosen: null,
+  about: "awards",
   why: "Each row of awards names one laureate.",
 };
 

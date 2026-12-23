@@ -53,6 +53,11 @@ export interface DecisionItem {
   assumed: string;
   /** The option the person picked, which wins over `assumed`. */
   chosen: string | null;
+  /**
+   * What it is about, in the files' own words — `laureates · country` — so two assumptions alike in
+   * their answer are told apart.
+   */
+  about: string;
   /** Why `assumed` was taken, from the evidence fossil weighed: one line, under the assumption. */
   why: string;
 }

@@ -17,6 +17,7 @@ const award: DecisionItem = {
   },
   assumed: "two",
   chosen: null,
+  about: "awards",
   why: "Each row of awards names one laureate.",
 };
 
@@ -32,6 +33,7 @@ const assumed: DecisionItem = {
   },
   assumed: "fraction",
   chosen: null,
+  about: "awards · share",
   why: "Its values bunch up in one corner of the laureates'.",
 };
 

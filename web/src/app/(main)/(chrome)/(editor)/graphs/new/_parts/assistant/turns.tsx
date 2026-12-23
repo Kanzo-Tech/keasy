@@ -141,7 +141,7 @@ export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (
       <p className="flex items-start gap-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
         <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          I assumed: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
+          I assumed for {item.about}: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
           <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
             Change
           </Button>

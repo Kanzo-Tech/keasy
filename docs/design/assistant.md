@@ -349,7 +349,8 @@ the rest in the background, the way fossil's profile already splits.
   year, and which of two columns keeps a name. Each is assumed at its first candidate and none
   blocks. Under it, in grey, is why, said from the candidate's features (*the name laureate id points
   to laureates, but its values bunch up in one corner of theirs*), so an assumption is never a black
-  box. A settled decision is not said. The person's answer is declared to `infer` (`declaredOf`):
+  box. Each names the file and column it is about (*I assumed for laureates · country: One of the
+  countries*), because two with the same answer read as one said twice. A settled decision is not said. The person's answer is declared to `infer` (`declaredOf`):
   `infer` is asked once with nothing declared, which raises every question, and once with the
   answers, which is the schema — so an answered decision stays on screen at the person's pick.
   Decided 2026-12-23, replacing `Ambiguity` and `choices`, which named a default and gave no reason

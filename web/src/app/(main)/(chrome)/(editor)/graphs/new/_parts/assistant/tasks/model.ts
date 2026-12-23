@@ -129,7 +129,8 @@ export function decisionItems(asked: readonly Inferred[], answered: readonly Inf
   const open = [...asked, ...answered.filter((d) => !asked.some((a) => decisionId(a) === decisionId(d)))].filter((d) => !d.settled);
   return open.map((d) => {
     const { why, ...decision } = decisionOf(d, profiled);
-    return { decision, why, assumed: optionId(d.candidates[0]!), chosen: chosen[decisionId(d)] ?? null };
+    const about = [d.table, ...(d.column === undefined ? [] : [d.column])].map(splitWords).join(" · ");
+    return { decision, about, why, assumed: optionId(d.candidates[0]!), chosen: chosen[decisionId(d)] ?? null };
   });
 }
 

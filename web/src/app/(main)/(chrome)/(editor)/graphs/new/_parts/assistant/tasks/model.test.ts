@@ -26,6 +26,7 @@ describe("the decisions, as the chat asks them", () => {
       decision: { question: "Is year a year, or a number?", options: [{ label: "A year", detail: "e.g. 1903" }, { label: "A number" }] },
       assumed: '["http://www.w3.org/2001/XMLSchema#gYear"]',
       chosen: null,
+      about: "awards · year",
       why: "Every value is a whole number from 1903 to 1921, and the name says year.",
     });
   });
@@ -53,6 +54,12 @@ describe("the decisions, as the chat asks them", () => {
       decision: { question: "Is laureate id of the awards one of the laureates, or a value of its own?", options: [{ label: "One of the laureates" }, { label: "A value of its own" }] },
       why: "The name laureate id points to laureates, and its values spread over theirs as references do.",
     });
+  });
+
+  it("say which file and column each is about, so two alike in their answer are told apart", () => {
+    const [a, b] = ["awards", "affiliations"].map((table) => inferred.decisions.find((d) => d.table === table && d.facet === "references")!);
+    const items = decisionItems([{ ...a!, settled: false }, { ...b!, settled: false }], [], NOBEL, {});
+    expect(items.map((i) => i.about)).toEqual(["awards · laureate id", "affiliations · laureate id"]);
   });
 });
 

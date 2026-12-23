@@ -9,8 +9,8 @@ import { settled } from "@/lib/api/settled";
 import { conversationQuery, decisionsOf, labelOf, toStored } from "@/lib/assistant-conversation";
 
 /**
- * What the assistant decided about this graph, as a short list: each question, the option taken —
- * *Assumed* when it was a safe default nobody was asked about. A record, with no way to change it: a
+ * What the assistant decided about this graph, as a short list: each option taken, its question on
+ * hover — *Assumed* when it was a safe default nobody was asked about. A record, with no way to change it: a
  * built graph is written once (docs/design/assistant.md, *a built graph is written once*). The decisions are data parts of that conversation's messages
  * (`lib/assistant-conversation.ts`). Nothing for a graph the assistant did not build, nor while the
  * conversation is read: the list is a footnote, never a wait.
@@ -22,21 +22,20 @@ export function GraphAssumptions() {
   const read = useQuery({ ...conversationQuery(conversation ?? ""), enabled: conversation !== null, staleTime: Infinity });
   const decisions = read.data ? decisionsOf(toStored(read.data.messages)) : [];
   if (conversation === null || decisions.length === 0) return null;
+  // One line each: the option taken, the question it answered on hover. Under the panel's empty
+  // state, at its foot, a footnote rather than a second heading.
   return (
-    <section aria-label="Assumptions" className="mb-3 flex flex-col gap-1.5">
+    <section aria-label="Assumptions" className="m-3 mt-0 flex shrink-0 flex-col gap-1.5 rounded-lg border border-border p-3">
       <h3 className="font-medium text-muted-foreground text-xs">What I decided</h3>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1.5">
         {decisions.map((taken) => (
-          <li className="flex min-w-0 flex-col text-sm" key={taken.decision.id}>
-            <span className="text-muted-foreground text-xs">{taken.decision.question}</span>
-            <span className="flex items-center gap-1.5">
-              {labelOf(taken)}
-              {taken.assumed && (
-                <Badge pill variant="outline">
-                  Assumed
-                </Badge>
-              )}
-            </span>
+          <li className="flex min-w-0 items-center justify-between gap-2 text-xs" key={taken.decision.id} title={taken.decision.question}>
+            <span className="min-w-0">{labelOf(taken)}</span>
+            {taken.assumed && (
+              <Badge className="shrink-0" pill variant="outline">
+                Assumed
+              </Badge>
+            )}
           </li>
         ))}
       </ul>

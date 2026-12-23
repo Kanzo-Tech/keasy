@@ -2,8 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DatabaseIcon, DownloadIcon } from "lucide-react";
-import { cn, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot, InputGroupButton, ScrollArea, useLocale } from "@kanzo-tech/ui";
-import { PromptInput, PromptInputSubmit, PromptInputTextarea, PromptInputToolbar } from "@kanzo-tech/ai";
+import { cn, InputGroupButton, ScrollArea, useLocale } from "@kanzo-tech/ui";
+import { PromptInput, PromptInputSubmit, PromptInputToolbar } from "@kanzo-tech/ai";
+import { CodeEditor } from "@kanzo-tech/ui/editor";
+import { PostgreSQL, sql as sqlLanguage } from "@codemirror/lang-sql";
+import { completionStatus } from "@codemirror/autocomplete";
+import { Prec } from "@codemirror/state";
+import { keymap } from "@codemirror/view";
 import { DataTableContent, DataTablePagination, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { clauseSemiJoin, column, isIn, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
@@ -11,6 +16,7 @@ import { useMosaic } from "@kanzo-tech/analytics";
 import { useGraphPrefs, verticesOf } from "@kanzo-tech/graph";
 import { GRAPH_KEY, useAttachedGraph } from "@/lib/fossil/graph";
 import { PAGE_TABLE } from "@/lib/ui/table-heights";
+import { DockEmpty } from "./dock-empty";
 
 /**
  * **The Query panel** — SQL typed by the reader, run on the page's one DuckDB over the attached graph,
@@ -19,7 +25,8 @@ import { PAGE_TABLE } from "@/lib/ui/table-heights";
  *
  * It is laid out as Ask is, because both are a question put to the graph: the answer fills the
  * panel and the question is typed under it, in the same composer (`PromptInput`), Enter to run and
- * Shift+Enter for a new line. *What would reverse it:* readers who write long statements and lose the
+ * Shift+Enter for a new line. The field is the library's code editor, as New graph's is, with SQL's
+ * grammar: PostgreSQL's dialect, the closest CodeMirror ships to DuckDB's. *What would reverse it:* readers who write long statements and lose the
  * answer under them, which would put the editor back above the answer, resizable.
  *
  * The query runs over the whole graph: it is a question about the graph, not about the subset on
@@ -127,6 +134,15 @@ export function QueryPanel() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const running$ = useRef<AbortController | null>(null);
+  const form$ = useRef<HTMLFormElement | null>(null);
+  // Enter runs, as Enter sends in Ask — unless a completion is open, which Enter takes; Shift+Enter
+  // falls through to the editor's own new line.
+  const extensions = useMemo(() => {
+    const submit = keymap.of([
+      { key: "Enter", run: (view) => completionStatus(view.state) === null && (form$.current?.requestSubmit(), true) },
+    ]);
+    return [sqlLanguage({ dialect: PostgreSQL }), Prec.highest(submit)];
+  }, []);
   // The whole of the last answer, not only the rows drawn: what *Export* writes.
   const whole$ = useRef<Arrow | null>(null);
 
@@ -221,31 +237,29 @@ export function QueryPanel() {
           onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
         />
       ) : (
-        <EmptyRoot className="min-h-0 flex-1">
-          <EmptyHeader>
-            <EmptyIndicator>
-              <DatabaseIcon />
-            </EmptyIndicator>
-            <EmptyDescription className="text-xs">Query the graph in SQL. Nothing leaves your browser.</EmptyDescription>
-          </EmptyHeader>
-        </EmptyRoot>
+        <DockEmpty icon={<DatabaseIcon />}>Query the graph in SQL. Nothing leaves your browser.</DockEmpty>
       )}
       <PromptInput
         className="m-2 mt-0 w-auto shrink-0"
+        ref={form$}
         onSubmit={(event) => {
           event.preventDefault();
           if (running) running$.current?.abort();
           else void run();
         }}
       >
-        <PromptInputTextarea
-          aria-label="SQL query"
-          className="font-mono text-xs"
-          onChange={(e) => setText(e.target.value)}
-          placeholder="SELECT …"
-          spellCheck={false}
-          value={text}
-        />
+        <div aria-label="SQL query" className="w-full px-3 pt-2 text-xs" role="group">
+          <CodeEditor
+            chrome={false}
+            extensions={extensions}
+            lineNumbers={false}
+            maxHeight="12rem"
+            minHeight="4rem"
+            onChange={setText}
+            placeholder="SELECT …"
+            value={text}
+          />
+        </div>
         <PromptInputToolbar>
           {answer && !error && (
             <InputGroupButton

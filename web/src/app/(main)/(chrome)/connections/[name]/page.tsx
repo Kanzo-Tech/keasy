@@ -1,7 +1,8 @@
 "use client";
 
 import { use } from "react";
-import { Link } from "@kanzo-tech/navigation/next";
+import { useSearchParams } from "next/navigation";
+import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
 import {
   Button,
@@ -18,6 +19,10 @@ import {
   SectionRoot,
   SectionTitle,
   SectionTitleGroup,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@kanzo-tech/ui";
 import { FileInput } from "lucide-react";
 import { Blocked } from "@/components/blocked";
@@ -28,6 +33,8 @@ import { blocked } from "@/lib/permissions";
 import { Boundary, Loading } from "@/components/boundary";
 import { HeaderSkeleton } from "@/components/skeletons";
 import { settled } from "@/lib/api/settled";
+import { filesHref } from "@/lib/uploads";
+import { FilesTab } from "./_parts/files";
 
 export default function ConnectionPage({ params }: { params: Promise<{ name: string }> }) {
   const name = decodeURIComponent(use(params).name);
@@ -50,13 +57,43 @@ export default function ConnectionPage({ params }: { params: Promise<{ name: str
 
 function ConnectionView({ name }: { name: string }) {
   const path = { params: { path: { name } } };
+  const router = useRouter();
   const editor = useSession().can("editor");
+  const tab = useSearchParams().get("tab") === "files" ? "files" : "overview";
   const connection = settled($api.useSuspenseQuery("get", "/v1/connections/{name}", path));
   const storage = connection.target;
   const source = storage.direction !== "sink";
   const validate = $api.useMutation("post", "/v1/connections/{name}/validate", {
     meta: { failure: "Failed to validate", invalidates: ["/v1/connections"] },
   });
+
+  const details = (
+    <DataList className="grid gap-x-12 gap-y-4 sm:grid-cols-3" orientation="vertical">
+      <DataListItem>
+        <DataListItemLabel>Location</DataListItemLabel>
+        <DataListItemValue className="flex min-w-0 items-center gap-1 font-mono text-xs">
+          <span className="break-all">{storage.url}</span>
+          <Clipboard className="w-auto" timeout={1200} value={storage.url}>
+            <ClipboardTrigger aria-label="Copy the location" />
+          </Clipboard>
+        </DataListItemValue>
+      </DataListItem>
+      <DataListItem>
+        <DataListItemLabel>Used as</DataListItemLabel>
+        <DataListItemValue>{source ? "Source · graphs read from it" : "Destination · graphs land in it"}</DataListItemValue>
+      </DataListItem>
+      <DataListItem>
+        <DataListItemLabel>Programs name it</DataListItemLabel>
+        <DataListItemValue className="font-mono text-xs">@{connection.name}/…</DataListItemValue>
+      </DataListItem>
+      {source && (
+        <DataListItem>
+          <DataListItemLabel>Uploads</DataListItemLabel>
+          <DataListItemValue>{storage.uploads ? "Accepted · up to 5 GB a file, in Files" : "Not accepted"}</DataListItemValue>
+        </DataListItem>
+      )}
+    </DataList>
+  );
 
   return (
     <SectionRoot>
@@ -99,26 +136,26 @@ function ConnectionView({ name }: { name: string }) {
           )}
         </SectionActions>
       </SectionHeader>
-      <SectionBody scale="page">
-        <DataList className="grid gap-x-12 gap-y-4 sm:grid-cols-3" orientation="vertical">
-          <DataListItem>
-            <DataListItemLabel>Location</DataListItemLabel>
-            <DataListItemValue className="flex min-w-0 items-center gap-1 font-mono text-xs">
-              <span className="break-all">{storage.url}</span>
-              <Clipboard className="w-auto" timeout={1200} value={storage.url}>
-                <ClipboardTrigger aria-label="Copy the location" />
-              </Clipboard>
-            </DataListItemValue>
-          </DataListItem>
-          <DataListItem>
-            <DataListItemLabel>Used as</DataListItemLabel>
-            <DataListItemValue>{source ? "Source · graphs read from it" : "Destination · graphs land in it"}</DataListItemValue>
-          </DataListItem>
-          <DataListItem>
-            <DataListItemLabel>Programs name it</DataListItemLabel>
-            <DataListItemValue className="font-mono text-xs">@{connection.name}/…</DataListItemValue>
-          </DataListItem>
-        </DataList>
+      <SectionBody className="flex min-h-0 flex-col" scale="page">
+        {/* What lies under a source is listed for an editor, who may be vended a credential to read it. */}
+        {editor && source ? (
+          <Tabs
+            className="flex min-h-0 flex-1 flex-col"
+            onValueChange={(d) => router.replace(d.value === "files" ? filesHref(name) : `/connections/${encodeURIComponent(name)}`)}
+            value={tab}
+          >
+            <TabsList>
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="files">Files</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview">{details}</TabsContent>
+            <TabsContent className="flex min-h-0 flex-1 flex-col" value="files">
+              <FilesTab connection={connection} />
+            </TabsContent>
+          </Tabs>
+        ) : (
+          details
+        )}
       </SectionBody>
     </SectionRoot>
   );

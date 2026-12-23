@@ -13,7 +13,7 @@ test("an RDF file imports as a graph: read, named, built as GraphAr, and opened"
   await page.getByRole("combobox").fill(`@${RDF}/shop`);
   await page.getByRole("option", { name: /shop\.ttl/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();
-  await expect(page.getByRole("cell", { name: "shop.ttl" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "shop.ttl", exact: true })).toBeVisible();
 
   // Read in the page, which is what lets Build graph go.
   await expect(page.getByText("1 file read")).toBeVisible({ timeout: 60_000 });

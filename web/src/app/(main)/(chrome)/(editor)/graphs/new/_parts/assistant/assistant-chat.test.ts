@@ -192,11 +192,11 @@ describe("the Assistant beside the editor", () => {
     expect(button(host, "Build")).toBeUndefined();
   });
 
-  it("holds Build on the plan while the header's is held, and says why", () => {
+  it("holds Build on the plan while the header's is held, saying why only where the header does", () => {
     const session = sessionOf({ ...picked, decisions: [], mapped: scriptOnly("program") }, sent);
     const { host } = mount(thread({ session, blocked: "Rename the graph: its folder is where another graph writes already." }));
     expect(button(host, "Build")?.disabled).toBe(true);
-    expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("its folder is where another graph writes already");
+    expect(host.querySelector('[data-slot="tool"]')?.textContent).not.toContain("its folder is where another graph writes already");
   });
 
   it("says how the build goes on the plan: building, built, or why it failed", () => {

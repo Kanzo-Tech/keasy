@@ -218,17 +218,15 @@ export function PlanTurn({
         </dl>
         {build?.state === "failed" && <ProblemView error={build.problem} onRetry={onBuild} />}
         {build === null && !declined && (
-          <div className="flex flex-col gap-2">
-            {/* The header's Build graph and this one are one action: held up, both say why. */}
-            {blocked && <p className="text-destructive text-sm">{blocked}</p>}
-            <div className="flex gap-2">
-              <Button disabled={!!blocked} onClick={onBuild} size="sm">
-                Build
-              </Button>
-              <Button onClick={onDecline} size="sm" variant="outline">
-                Not now
-              </Button>
-            </div>
+          // The header's Build graph and this one are one action: held up, both are off, and the
+          // header's tooltip and the fields marked in red say why — not a sentence here too.
+          <div className="flex gap-2">
+            <Button disabled={!!blocked} onClick={onBuild} size="sm" title={blocked ?? undefined}>
+              Build
+            </Button>
+            <Button onClick={onDecline} size="sm" variant="outline">
+              Not now
+            </Button>
           </div>
         )}
       </div>

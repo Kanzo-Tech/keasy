@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { initSync, Shapes } from "@kanzo-tech/rudof-wasm";
+import { initSync, Shapes } from "@kanzo-tech/shacl-sql";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Checked, groupKey, type KeptGroup, nodesOf, rulesOf, tallyOf } from "./rules-validation";
 
 beforeAll(() => {
-  const wasm = createRequire(import.meta.url).resolve("@kanzo-tech/rudof-wasm").replace(/rudof_wasm\.js$/, "rudof_wasm_bg.wasm");
+  const wasm = createRequire(import.meta.url).resolve("@kanzo-tech/shacl-sql").replace(/shacl_sql_wasm\.js$/, "shacl_sql_wasm_bg.wasm");
   initSync({ module: readFileSync(wasm) });
 });
 
@@ -23,7 +23,7 @@ ex:CommentRule a sh:NodeShape ; sh:targetClass ex:Comment ; sh:deactivated true 
 
 const iri = (value: string) => ({ termType: "NamedNode", value });
 
-/** A group as rudof's `validateGroups` answers it: `count` results at `places`, filed by `sourceShape`. */
+/** A group as shacl-sql's `validateGroups` answers it: `count` results at `places`, filed by `sourceShape`. */
 const group = (shape: { termType: string; value: string }, severity: KeptGroup["severity"], focus: string[], count = focus.length): KeptGroup => {
   const rule = { id: `${shape.value}|MinCount`, label: "email · MinCount" };
   const places = focus.map((node) => ({ focus: iri(node), path: "<https://example.org/email>" }));
@@ -40,7 +40,7 @@ const group = (shape: { termType: string; value: string }, severity: KeptGroup["
   };
 };
 
-describe("rudof's groups, filed under the rules of the file", () => {
+describe("shacl-sql's groups, filed under the rules of the file", () => {
   it("files a property shape's groups under the node shape that holds it, and tallies each rule by its results", () => {
     const model = Shapes.parse(RULES).model();
     const checked: Checked["findings"] = {

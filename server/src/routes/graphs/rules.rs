@@ -3,10 +3,10 @@
 
 use axum::Json;
 use axum::extract::{Path, State};
-use rudof_rdf::backend::{OxigraphInMemoryError, ReaderMode};
-use rudof_rdf::{RDFFormat, STRING_BASE};
+use rudof_rdf::rdf_core::RDFFormat;
+use rudof_rdf::rdf_impl::ReaderMode;
 use serde::Deserialize;
-use shacl::ir::{IRError, IRSchema};
+use shacl::ir::IRSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -105,27 +105,34 @@ fn named(name: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// The base a rules file's relative IRIs resolve against, here and in the
+/// browser (`RULES_BASE` in the web's `rules-validation.ts`): a rules file is
+/// text with no address of its own, so `<#S>` needs one to be an IRI at all.
+const RULES_BASE: &str = "string://";
+
 /// Refuse what rudof would: the shapes graph is read as the browser reads it
-/// (Turtle, relative IRIs against rudof's base for a string) and compiled, so
-/// a document every reader of the graph would fail on is never saved.
+/// (Turtle, relative IRIs against [`RULES_BASE`]) and compiled, so a document
+/// every reader of the graph would fail on is never saved.
 fn read(shapes: &str) -> Result<(), Refusal> {
     let Err(error) = IRSchema::from_str(
         shapes,
         &RDFFormat::Turtle,
-        Some(STRING_BASE),
+        Some(RULES_BASE),
         &ReaderMode::Strict,
     ) else {
         return Ok(());
     };
-    let at = match &error {
-        IRError::OxigraphInMemoryError(e) => match &**e {
-            OxigraphInMemoryError::Syntax { error, .. } => error.location().map(|at| at.start),
-            _ => None,
-        },
-        _ => None,
+    // rudof's error carries no position: the Turtle is read once more, leniently
+    // (what is an IRI is rudof's to judge), only to place a syntax error.
+    let syntax = oxttl::TurtleParser::new()
+        .lenient()
+        .for_slice(shapes.as_bytes())
+        .find_map(Result::err);
+    let mut refusal = match &syntax {
+        Some(syntax) => Refusal::field(ServerCode::RulesRefused, "shapes", syntax.to_string()),
+        None => Refusal::field(ServerCode::RulesRefused, "shapes", error.to_string()),
     };
-    let mut refusal = Refusal::field(ServerCode::RulesRefused, "shapes", error.to_string());
-    if let Some(at) = at {
+    if let Some(at) = syntax.map(|s| s.location().start) {
         refusal.body.data.line = Some(at.line + 1);
         refusal.body.data.column = Some(at.column + 1);
     }

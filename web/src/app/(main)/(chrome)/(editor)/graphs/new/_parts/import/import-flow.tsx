@@ -67,6 +67,8 @@ export function ImportPage() {
   const [busy, setBusy] = useState<"reading" | "building" | null>(null);
   const [tail] = useState(Math.random);
   const reading = useRef<AbortController | null>(null);
+  // The draft a refused submit left behind, for a retry to submit again rather than make another.
+  const made = useRef<{ id: string; for: string } | null>(null);
 
   const files = useMemo(() => picked.map((p) => p.reference), [picked]);
   const key = files.join("\n");
@@ -114,10 +116,15 @@ export function ImportPage() {
     setBusy("building");
     try {
       if (!sink) throw new Error("There is no connection to write the graph to. Add one under Connections.");
-      const { data: draft } = await http.POST("/v1/graphs", {
-        body: { import: { files }, name: graphName, folder, sink_connection: sink },
-      });
-      const id = draft!.id;
+      const asked = JSON.stringify([key, graphName, folder, sink]);
+      let id = made.current?.for === asked ? made.current.id : undefined;
+      if (!id) {
+        const { data: draft } = await http.POST("/v1/graphs", {
+          body: { import: { files }, name: graphName, folder, sink_connection: sink },
+        });
+        id = draft!.id;
+        made.current = { id, for: asked };
+      }
       await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: {} });
       const { data: running } = await http.POST("/v1/graphs/{id}/run", { params: { path: { id } } });
       await invalidate("/v1/graphs");

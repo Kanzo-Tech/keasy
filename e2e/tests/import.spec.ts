@@ -8,8 +8,8 @@ test("an RDF file imports as a graph: read, named, written as GraphAr, and opene
   await page.getByRole("menuitem", { name: "Import RDF" }).click();
   await expect(page).toHaveURL(/\/graphs\/new\/import$/);
 
-  // Add data: one search over every connection's RDF files.
-  await page.getByRole("button", { name: "Add data" }).click();
+  // Add from a connection: a page of ⌘K, one search over every connection's RDF files.
+  await page.getByRole("button", { name: "Add from a connection" }).click();
   await page.getByRole("combobox").fill(`@${RDF}/shop`);
   await page.getByRole("option", { name: /shop\.ttl/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();

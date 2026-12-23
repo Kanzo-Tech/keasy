@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetch the housing example's data: three INE tables and the IGN's population nuclei (both CC BY
+# Fetch the housing example's data: the INE's tables and the IGN's population nuclei (both CC BY
 # 4.0; data/NOTICE) through their JSON APIs, joined by the municipality code into two files under
 # data/ (gitignored), which the compose `s3-init` service uploads. A second run is a no-op.
 #
@@ -40,12 +40,18 @@ census="257e77982c106b7e12ca8c643c708d726bd25fc433e1df4f3183e8eac3ab6168"
 rent="2229fe811e7e39c02f39f25aef9102ca3ea9bc95b64b10cdb524871e38aa22a1"
 # Tourist dwellings in Spain (experimental), May 2026.
 tourist="4586120b83d329c1fb527b68e5fd34cbcc47544d3f03861bfeefef8fbd881bb5"
+# Census 2021: households by tenure (owned, rented, other), in provincial capitals and towns of over
+# 50,000 inhabitants only.
+tenure="754a83a63de976f1f69b3ac761206a9bf73c01bf21b0c7c3bb04f34b6bd27a62"
+# Household Income Distribution Atlas, 2024: one table per province, pinned in income.sha256. They
+# are large (some 200 MB together) because each carries every census section; only the municipal
+# rows are kept.
 # IGN, population nuclei (OGC API Features, collection `nuc`), without their outlines: a point per
 # nucleus, its INE code and whether it is the capital of its municipality or province.
 nuclei="https://api-features.ign.es/collections/nuc/items?f=json&skipGeometry=true&limit=10000"
 # What the derivation below writes from those four: 52 provinces, 3,139 municipalities.
 provinces_json="86356a7819f75c252fdbf9f40a6308545e02e326874dcbb4013ae1ed7f46ae8e"
-municipalities_json="2919c6cc1c224e0cfd524dad6b22911789922cb2dc21f3c5e30e1bc0da9dd504"
+municipalities_json="dec39f186615c78512a8942e07df122a2eda63d9aa6517b7cf67d280548b10e2"
 out="$here/data"
 stamp="$provinces_json $municipalities_json"
 
@@ -58,6 +64,10 @@ mkdir -p "$cache"
 fetch "$api/59531?nult=1&tip=AM" "$census" "$cache/ine-59531.json"
 fetch "$api/59060?nult=12&tip=AM" "$rent" "$cache/ine-59060.json"
 fetch "$api/39363?nult=1&tip=AM" "$tourist" "$cache/ine-39363.json"
+fetch "$api/59529?nult=1&tip=AM" "$tenure" "$cache/ine-59529.json"
+grep -v '^#' "$here/income.sha256" | while read -r table digest; do
+  fetch "$api/$table?nult=1&tip=AM" "$digest" "$cache/ine-adrh-$table.json"
+done
 # The nuclei come in pages of 10,000; the last one is short.
 offset=0
 while :; do
@@ -81,13 +91,16 @@ rm -f "$out/provinces.json" "$out/municipalities.json" "$out/.sha256"
 #
 # - provinces.json: code, name, dwellings, vacant, occasional, latitude, longitude.
 # - municipalities.json: the same, its province's code, the rent index in 2024 where the INE
-#   computes one (none in the Basque Country and Navarre), and the tourist dwellings of May 2026.
+#   computes one (none in the Basque Country and Navarre), the tourist dwellings of May 2026, the
+#   mean net income per household in 2024 (`householdIncome`), and, in the 151 towns the census
+#   publishes it for, its households and the rented ones (`households`, `rentedHouseholds`).
 #   `name` keeps the INE's spelling without the code, and `ineAsterisk` says whether the INE wrote
 #   an asterisk after it, which nobody here has explained yet.
-python3 - "$cache/ine-59531.json" "$cache/ine-59060.json" "$cache/ine-39363.json" "$out" "$cache"/ign-nuc-*.json <<'PY'
-import json, re, sys
+python3 - "$cache/ine-59531.json" "$cache/ine-59060.json" "$cache/ine-39363.json" "$cache/ine-59529.json" "$out" "$cache" <<'PY'
+import glob, json, re, sys
 
-census, rent, tourist, out, *nuclei = sys.argv[1:]
+census, rent, tourist, tenure, out, cache = sys.argv[1:]
+nuclei = sorted(glob.glob(f"{cache}/ign-nuc-*.json"))
 
 def meta(series, variable):
     return next((m for m in series["MetaData"] if m["T3_Variable"] == variable), None)
@@ -108,6 +121,26 @@ for s in json.load(open(rent, encoding="utf-8")):
         for d in s["Data"]:
             if d["Anyo"] == 2024:
                 index[town["Codigo"]] = d["Valor"]
+
+# Households by tenure, where the census publishes it: all of them and the rented ones.
+households = {}
+for s in json.load(open(tenure, encoding="utf-8")):
+    town, kind = meta(s, "Municipios"), meta(s, "Régimen de tenencia de la vivienda")
+    if town and s["Data"] and kind["Nombre"] in ("Total (régimen de tenencia)", "En alquiler"):
+        key = "households" if kind["Nombre"].startswith("Total") else "rentedHouseholds"
+        households.setdefault(town["Codigo"], {})[key] = int(s["Data"][0]["Valor"])
+
+# Mean net income per household, 2024, by municipality: the atlas's tables also carry districts and
+# census sections, whose series name those too, so a municipal row is one that names nothing finer.
+income = {}
+for page in sorted(glob.glob(f"{cache}/ine-adrh-*.json")):
+    for s in json.load(open(page, encoding="utf-8")):
+        variables = {m["T3_Variable"] for m in s["MetaData"]}
+        if "Distritos" in variables or "Secciones" in variables or "Renta neta media por hogar" not in s["Nombre"]:
+            continue
+        town = meta(s, "Municipios")
+        if town and s["Data"] and s["Data"][0]["Valor"] is not None:
+            income[town["Codigo"]] = s["Data"][0]["Valor"]
 
 flats = {}
 for s in json.load(open(tourist, encoding="utf-8")):
@@ -146,7 +179,9 @@ for (level, code), r in sorted(areas.items()):
         continue
     m = {"code": code, "name": name(r["label"]), "ineAsterisk": r["label"].endswith("*"),
          "province": code[:2], **stock(r), "touristDwellings": flats.get(code, 0),
-         **place("municipality", code)}
+         **place("municipality", code), **households.get(code, {})}
+    if code in income:
+        m["householdIncome"] = income[code]
     if code in index:
         m["rentIndex"] = index[code]
     municipalities.append(m)

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, FileText, Import, Upload, X } from "lucide-react";
+import { ArrowLeft, FileText, Import, X } from "lucide-react";
 import {
   Button,
   FormatNumber,
@@ -15,7 +15,6 @@ import {
   SectionTitle,
   SectionTitleGroup,
   Spinner,
-  toast,
 } from "@kanzo-tech/ui";
 import { engine } from "@kanzo-tech/mosaic/engine";
 import { $api, connectionsQuery, http, invalidate } from "@/lib/api/client";
@@ -33,7 +32,6 @@ import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-g
 import { freshFolder } from "../folder";
 import { TitleInput } from "@/components/title-input";
 import { AddData } from "./add-data";
-import { rdfOf, upload, uploadsOf } from "./upload";
 
 /**
  * *Import RDF*: a graph from RDF files as they are, with no program (`lib/rdf/import.ts`). The person
@@ -47,7 +45,7 @@ export function ImportPage() {
   const all = settled($api.useSuspenseQuery("get", "/v1/connections"));
   const connections = useMemo(() => storageConnections(all), [all]);
   const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
-  // Arrived from a connection just made: Add data opens on its files.
+  // Arrived from a connection just made: Add from a connection opens on its files.
   const opening = useSearchParams().get("connection") ?? undefined;
 
   const [name, setName] = useState("");
@@ -60,51 +58,6 @@ export function ImportPage() {
   // Unnamed, the graph is named for its first file: `shop.ttl` makes *Shop*.
   const stem = files[0]?.split("/").pop()?.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") ?? "";
   const suggested = stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "Imported graph";
-  const uploads = useMemo(() => uploadsOf(sources)?.name, [sources]);
-  const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(0);
-  const depth = useRef(0);
-
-  // A file dragged from the desktop anywhere on the page: put in the uploads source, and added as a file of the graph.
-  const drop = async (into: string, dropped: File[]) => {
-    const { rdf, other } = rdfOf(dropped);
-    if (other.length > 0) {
-      toast.create({ title: "Not RDF", description: `${other.map((f) => f.name).join(", ")}: Turtle, N-Triples, N-Quads or TriG only.`, type: "error" });
-    }
-    if (rdf.length === 0) return;
-    setUploading((n) => n + rdf.length);
-    try {
-      const added = await upload(into, rdf);
-      setFiles((held) => [...held, ...added.filter((f) => !held.includes(f))]);
-      await invalidate(`/v1/connections/{name}/files`);
-    } catch (err) {
-      toastError(err, `Could not upload ${counted(rdf.length, "file")}`);
-    } finally {
-      setUploading((n) => n - rdf.length);
-    }
-  };
-  const dragHandlers = uploads
-    ? {
-        onDragEnter: (e: React.DragEvent) => {
-          if (!e.dataTransfer.types.includes("Files")) return;
-          depth.current += 1;
-          setDragging(true);
-        },
-        onDragLeave: () => {
-          depth.current = Math.max(0, depth.current - 1);
-          if (depth.current === 0) setDragging(false);
-        },
-        onDragOver: (e: React.DragEvent) => {
-          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-        },
-        onDrop: (e: React.DragEvent) => {
-          e.preventDefault();
-          depth.current = 0;
-          setDragging(false);
-          void drop(uploads, [...e.dataTransfer.files]);
-        },
-      }
-    : {};
 
   const toggle = (file: string) => setFiles((held) => (held.includes(file) ? held.filter((f) => f !== file) : [...held, file]));
 
@@ -158,16 +111,7 @@ export function ImportPage() {
   }, [files]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" {...dragHandlers}>
-      {dragging && (
-        <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-xl border-2 border-primary border-dashed bg-background/85 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <Upload className="size-8 text-primary" />
-            <p className="font-medium">Drop your RDF files</p>
-            <p className="text-muted-foreground text-sm">They are kept in @{uploads} and read at once.</p>
-          </div>
-        </div>
-      )}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3">
         <Button aria-label="Back" onClick={() => router.push("/graphs")} size="icon-sm" variant="ghost">
           <ArrowLeft />
@@ -185,13 +129,12 @@ export function ImportPage() {
               <SectionTitleGroup>
                 <SectionTitle>RDF files</SectionTitle>
                 <SectionDescription>
-                  Turtle, N-Triples, N-Quads or TriG, from a connection{uploads ? " or your computer" : ""}.
+                  Turtle, N-Triples, N-Quads or TriG, from a connection.
                 </SectionDescription>
               </SectionTitleGroup>
               <SectionActions>
                 <AddData
                   onToggle={toggle}
-                  onUpload={uploads ? (chosen) => void drop(uploads, chosen) : undefined}
                   opening={sources.some((c) => c.name === opening) ? opening : undefined}
                   picked={files}
                   sources={sources}
@@ -199,9 +142,10 @@ export function ImportPage() {
               </SectionActions>
             </SectionHeader>
             <SectionBody>
-              {files.length === 0 && uploading === 0 ? (
+              {files.length === 0 ? (
                 <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm">
-                  {uploads ? "Add data, or drop RDF files anywhere on this page." : "Add the files the graph is made of."}
+                  Add the files the graph is made of from a connection. Files from your computer are uploaded first, in a
+                  connection&apos;s Files tab.
                 </p>
               ) : (
                 <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
@@ -214,12 +158,6 @@ export function ImportPage() {
                       </Button>
                     </li>
                   ))}
-                  {uploading > 0 && (
-                    <li className="flex items-center gap-2 px-3 py-1.5 text-muted-foreground text-sm">
-                      <Spinner />
-                      Uploading {counted(uploading, "file")}…
-                    </li>
-                  )}
                 </ul>
               )}
             </SectionBody>

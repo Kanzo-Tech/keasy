@@ -41,6 +41,7 @@ import {
   ShellDockItem,
   ShellDockSwitcher,
   ShellFooter,
+  ShellHeader,
   ShellMain,
   Show,
   SidebarIntent,
@@ -339,9 +340,9 @@ function Workspace({ id }: { id: string }) {
                   Graph view. A strip of its own, so the brush never covers the legend; with no
                   column chosen there is no strip, and the canvas takes its height. */}
               {timeline && (
-                <div className="shrink-0 border-t" hidden={view !== "graph"} style={{ minHeight: 44 }}>
+                <ShellFooter hidden={view !== "graph"} style={{ minHeight: 44 }}>
                   <ChartTimeline field={timeline} relation={verticesOf(graph)} title={`Timeline: ${timeline}`} />
-                </div>
+                </ShellFooter>
               )}
             </ShellMain>
           </ResizablePanel>
@@ -353,7 +354,7 @@ function Workspace({ id }: { id: string }) {
                 className="size-full min-h-0 border-s-0 bg-card"
                 side="end"
               >
-                <div className="flex min-h-9 shrink-0 items-center gap-2 border-b border-border px-3 py-1">
+                <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                   <span className="shrink-0 font-medium text-sm">{activeLabel}</span>
                   <Button
                     aria-label="Close panel"
@@ -364,7 +365,7 @@ function Workspace({ id }: { id: string }) {
                   >
                     <XIcon />
                   </Button>
-                </div>
+                </ShellHeader>
                 <div className="min-h-0 flex-1">
                   {/* Keyed by panel, so a failed panel does not stay failed under the next one. */}
                   <Boundary className="p-3" fallback={<Skeleton className="m-3 h-40" />} key={panel}>

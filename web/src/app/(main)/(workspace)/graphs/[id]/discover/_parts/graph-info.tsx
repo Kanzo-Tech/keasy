@@ -1,7 +1,7 @@
 "use client";
 
 import { InfoIcon } from "lucide-react";
-import { ScrollArea } from "@kanzo-tech/ui";
+import { ScrollArea, ShellHeader } from "@kanzo-tech/ui";
 import { GraphInspector, GraphSearch, useGraphState } from "@kanzo-tech/graph";
 import { DockEmpty } from "./dock-empty";
 
@@ -19,9 +19,9 @@ export function GraphInfo() {
   const focused = useGraphState((s) => s.focus !== null);
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 border-b border-border p-2">
+      <ShellHeader className="p-2">
         <GraphSearch translations={{ placeholder: "Find anything in the graph…" }} />
-      </div>
+      </ShellHeader>
       {focused ? (
         // The padding inside the scroll, as in Settings: on the area it would cut off a tile's focus ring.
         <ScrollArea className="min-h-0 flex-1" orientation="vertical">

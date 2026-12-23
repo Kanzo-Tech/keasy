@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DatabaseIcon, DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Button, cn, DownloadTrigger, Kbd, KbdGroup, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, useLocale } from "@kanzo-tech/ui";
+import { Button, cn, DownloadTrigger, Kbd, KbdGroup, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, ShellFooter, useLocale } from "@kanzo-tech/ui";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { PostgreSQL, sql as sqlLanguage } from "@codemirror/lang-sql";
 import { Prec } from "@codemirror/state";
@@ -260,7 +260,7 @@ export function QueryPanel() {
               answer={answer}
               onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
             />
-            <div className="flex shrink-0 items-center gap-2 border-border border-t px-3 py-1.5 text-muted-foreground text-xs">
+            <ShellFooter className="flex-row items-center gap-2 px-3 py-1.5 text-muted-foreground text-xs">
               {said}
               <DownloadTrigger
                 asChild
@@ -272,7 +272,7 @@ export function QueryPanel() {
                   <DownloadIcon />
                 </Button>
               </DownloadTrigger>
-            </div>
+            </ShellFooter>
           </>
         ) : (
           <DockEmpty icon={<DatabaseIcon />}>Run a query to see its rows here. Nothing leaves your browser.</DockEmpty>
@@ -353,9 +353,9 @@ function Value({
   if (value === null || value === undefined) return null;
   if (typeof value === "string" && IRI.test(value)) {
     return (
-      <button className="text-primary underline-offset-2 hover:underline" onClick={() => onPick(value)} title={value} type="button">
+      <Button className="h-auto p-0 text-xs" onClick={() => onPick(value)} size="sm" title={value} variant="link">
         {names.get(value) ?? localName(value)}
-      </button>
+      </Button>
     );
   }
   const text = typeof value === "number" || typeof value === "bigint" ? figure.format(value) : textOf(value);

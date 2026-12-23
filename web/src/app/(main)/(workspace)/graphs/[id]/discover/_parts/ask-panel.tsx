@@ -154,7 +154,7 @@ function AskChat() {
         notice={load.state === "ready" ? starters.failure : undefined}
         proposing={starters.proposing}
         proposals={starters.proposals}
-        translations={{ placeholder: "Ask about your data…" }}
+        translations={{ placeholder: "Ask in English about your data…" }}
       />
     </div>
   );

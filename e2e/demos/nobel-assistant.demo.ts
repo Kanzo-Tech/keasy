@@ -114,15 +114,16 @@ demo(
           plan(page)
             .getByRole("button", { name: "Build", exact: true })
             .click(),
+        // The graph exists, and the page goes on to its summary while it runs.
         check: () =>
-          expect(
-            plan(page).getByRole("link", { name: "Open in Discover" }),
-          ).toBeVisible({ timeout: 120_000 }),
+          expect(page).toHaveURL(/\/graphs\/[^/]+$/, { timeout: 60_000 }),
       },
       {
         subtitle: "Ask your data, in Discover",
         action: () =>
-          plan(page).getByRole("link", { name: "Open in Discover" }).click(),
+          page
+            .getByRole("button", { name: "Explore", exact: true })
+            .click({ timeout: 120_000 }),
         async check() {
           await expect(page).toHaveURL(/\/graphs\/[^/]+\/discover/);
           await env.getHarness(AskPanel);

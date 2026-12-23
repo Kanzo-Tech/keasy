@@ -84,7 +84,9 @@ there to read and change, and nothing is a second view of it.
   graph*: the types, where they come from, where they land — with **Build** and **Not now**, as an
   approval a tool call asks for (AI SDK's `approval-requested`, drawn with `@kanzo-tech/ai`'s `Tool`).
   **Build graph** is also the editor's header action, its primary one, and is off once the graph is
-  built and the program unchanged; **Open in Discover** follows it.
+  built and the program unchanged. Once the graph exists, the page goes on to its summary
+  (`/graphs/<id>`), which shows it running in this tab and then what it wrote; there is no
+  *Open in Discover* on this screen.
 - **The editor keeps working with no model.** The dock says what is wrong with the model and links to
   its settings; the editor, its checker and the build need none.
 - **The output is a chip in the status bar** (*→ @sink/folder/*), whose ⌘K page lists the
@@ -260,8 +262,9 @@ does, as the plan already does.
 ### Building closes the conversation
 
 **Built 2026-10-14, redrawn 2026-12-23.** **Build**, on the plan or as the header's **Build graph**,
-saves the conversation and creates the graph under it, then the plan reads *Building*, *Built* with
-**Open in Discover**, or the build's problem with **Retry**. The composer is replaced by *This
+saves the conversation and creates the graph under it; the plan reads *Building*, and the page goes
+on to the graph's summary as soon as the graph exists, or the plan says the build's problem with
+**Retry**. The composer is replaced by *This
 conversation built a graph and stays as it was built · Start a new graph*, which opens *New graph*,
 clean. A conversation opened after its build, by its id, is the same thread read to its end under the
 same bar, with nothing to answer, choose or save. A program changed by hand in the editor is the

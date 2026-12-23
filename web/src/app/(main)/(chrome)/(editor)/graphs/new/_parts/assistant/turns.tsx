@@ -2,7 +2,6 @@
 
 import { Lightbulb } from "lucide-react";
 import { useId, useState } from "react";
-import { Link } from "@kanzo-tech/navigation/next";
 import { Message, MessageContent, Tool, ToolHeader, type ToolPart, Working } from "@kanzo-tech/ai";
 import {
   Badge,
@@ -172,7 +171,7 @@ function planPart(build: BuildProgress | null, declined: boolean): ToolPart {
  * The plan, once the program is written: *Build graph* as a call waiting on the person's approval,
  * as Claude asks before it acts — what the graph will hold, what it reads and where it lands, with
  * **Build** and **Not now**. **Build** is the header's *Build graph*; **Not now** leaves it there.
- * Building, it says so; built, **Open in Discover**; failed, why, with a retry.
+ * Building, it says so, and the page goes on to the graph's summary; failed, why, with a retry.
  */
 export function PlanTurn({
   build,
@@ -222,13 +221,6 @@ export function PlanTurn({
             </Button>
             <Button onClick={onDecline} size="sm" variant="outline">
               Not now
-            </Button>
-          </div>
-        )}
-        {build?.state === "done" && (
-          <div className="flex gap-2">
-            <Button asChild size="sm">
-              <Link href={`/graphs/${build.graphId}/discover`}>Open in Discover</Link>
             </Button>
           </div>
         )}

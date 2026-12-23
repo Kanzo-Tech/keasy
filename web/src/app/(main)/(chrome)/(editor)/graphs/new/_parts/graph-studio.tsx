@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
   useHotkey,
 } from "@kanzo-tech/ui";
-import { Link } from "@kanzo-tech/navigation/next";
+import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import type { Diagnostic, Format } from "@fossil-lang/types";
 import { $api, http, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
@@ -322,8 +322,19 @@ function Studio({
 
   // The draft becomes the graph, in place and under its id (Linear's draft becoming the issue), and
   // is run here; a program only the Assistant wrote becomes a graph that names its conversation.
+  // A build asked for here goes on to the graph's summary as soon as the graph exists: the run is this
+  // tab's and outlives the page, and the summary shows it running, then what it wrote. There is no
+  // *Open in Discover* to wait for here, in the header or on the plan.
+  const router = useRouter();
+  const askedRef = useRef(false);
+  const createdId = progress?.state === "building" || progress?.state === "done" ? progress.graphId : null;
+  useEffect(() => {
+    if (askedRef.current && createdId) router.push(`/graphs/${createdId}`);
+  }, [createdId, router]);
+
   const buildGraph = async () => {
     if (blocker) return blocker.show?.();
+    askedRef.current = true;
     const output = { name, folder, sink: destination ?? undefined };
     if (own || draftIdRef.current) return build({ ...output, draft: submitDraft });
     try {
@@ -383,7 +394,7 @@ function Studio({
                 role="presentation"
                 tabIndex={blocker ? 0 : undefined}
               >
-                <Button disabled={!!blocker || building} onClick={() => void buildGraph()} size="sm" variant={built ? "outline" : "default"}>
+                <Button disabled={!!blocker || building} onClick={() => void buildGraph()} size="sm">
                   <Show fallback={<Play />} when={building}>
                     <Spinner />
                   </Show>
@@ -393,12 +404,6 @@ function Studio({
             </TooltipTrigger>
             <TooltipContent>{blocker?.reason}</TooltipContent>
           </Tooltip>
-          {/* Built, what it was built for is the last action. */}
-          {progress?.state === "done" && (
-            <Button asChild size="sm">
-              <Link href={`/graphs/${progress.graphId}/discover`}>Open in Discover</Link>
-            </Button>
-          )}
         </div>
       </div>
 

@@ -59,7 +59,11 @@ demo(
               },
             )
             .toBe("completed");
-          await page.getByRole("link", { name: "Open in Discover" }).click();
+          // The build went on to the graph's summary as soon as the graph existed.
+          await expect(page).toHaveURL(new RegExp(`/graphs/${id}$`));
+          await page
+            .getByRole("button", { name: "Explore", exact: true })
+            .click();
           await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`));
         },
       },

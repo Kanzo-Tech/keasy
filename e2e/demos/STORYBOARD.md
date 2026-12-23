@@ -401,8 +401,8 @@ from awards aw where aw.lat is not null;
 | 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the first message holds the sentence |
 | 3 | The program is written in the editor, beside the conversation | — | the plan *Build graph* in the dock · **poster** |
 | 4 | What has no single answer is assumed, and can be changed | — | *I assumed: Only a link: awards → institutions* |
-| 5 | It asks before it builds | **Build** on the plan | **Open in Discover** on the plan |
-| 6 | Ask your data, in Discover | **Open in Discover** | Discover, the Ask panel docked |
+| 5 | It asks before it builds | **Build** on the plan | the graph's summary, `/graphs/<id>`, while it runs |
+| 6 | Ask your data, in Discover | *Explore*, once the run completes | Discover, the Ask panel docked |
 
 **Numbers** (`nobel/data`, as fossil's profile reads them)
 
@@ -432,7 +432,7 @@ from awards aw where aw.lat is not null;
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three INE tables, mapped by one fossil program | — (the editor is read: the program, its imports of the three files) | *Build graph* is enabled: the program has no finding |
-| 2 | Build it — the graph is written in your browser | click *Build graph* | `GET /v1/graphs/{id}` → `completed`; click *Open in Discover*; the URL is `/graphs/<id>/discover` |
+| 2 | Build it — the graph is written in your browser | click *Build graph* | the summary, `/graphs/<id>`; `GET /v1/graphs/{id}` → `completed`; click *Explore*; the URL is `/graphs/<id>/discover` |
 | 3 | 52 provinces and 3,139 towns, each in its province | `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
 | 4 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
 

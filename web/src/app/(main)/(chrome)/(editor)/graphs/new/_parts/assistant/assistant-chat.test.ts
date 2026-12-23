@@ -191,14 +191,13 @@ describe("the Assistant beside the editor", () => {
     expect(button(host, "Build")).toBeUndefined();
   });
 
-  it("says how the build goes on the plan: building, then Open in Discover, or why it failed", () => {
+  it("says how the build goes on the plan: building, built, or why it failed", () => {
     const session = sessionOf({ ...picked, decisions: [], mapped: scriptOnly("program") }, sent);
     const { host, render } = mount(thread({ session, build: { state: "building", graphId: "g1" } }));
     expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("Building");
     expect(host.querySelector("[data-working]")?.textContent).toBe("Building the graph from every row");
     render(thread({ session, build: { state: "done", graphId: "g1" } }));
     expect(host.querySelector('[data-slot="tool"]')?.textContent).toContain("Built");
-    expect(host.querySelector('a[href="/graphs/g1/discover"]')?.textContent).toBe("Open in Discover");
     render(thread({ session, build: { state: "failed", problem: new Error("over budget") } }));
     expect(host.querySelector('[data-slot="tool"]')?.getAttribute("data-state")).toBe("output-error");
   });

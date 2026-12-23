@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { Database } from "lucide-react";
-import { SectionBody, SectionRoot, toast } from "@kanzo-tech/ui";
+import { useRouter } from "@kanzo-tech/navigation/next";
+import { Database, Upload } from "lucide-react";
+import { Badge, MenuItem, SectionBody, SectionRoot, toast } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, sortableHeader } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { BlockedMenuItem } from "@/components/blocked";
@@ -16,12 +17,16 @@ import { blocked } from "@/lib/permissions";
 const CHANGES = ["/v1/connections"] as const;
 
 /**
- * The storage connections a program reads from. A connection is a location and nothing more: what a
+ * The storage connections: those a program reads from, and the one graphs are written to, which an
+ * admin edits on Workspace storage. A connection is a location and nothing more: what a
  * file in it is — data or a vocabulary — its format says (docs/design/assistant.md, *A dataset's
  * vocabulary is a file beside it*).
  */
 export default function ConnectionsPage() {
-  const editor = useSession().can("editor");
+  const { can } = useSession();
+  const editor = can("editor");
+  const admin = can("admin");
+  const router = useRouter();
 
   const { mutate: remove } = $api.useMutation("delete", "/v1/connections/{name}", {
     meta: { success: "Connection deleted", failure: "Failed to delete connection", invalidates: CHANGES },
@@ -42,8 +47,26 @@ export default function ConnectionsPage() {
         cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
       },
       {
+        id: "use",
+        header: "Used as",
+        cell: ({ row }) =>
+          row.original.target.direction === "sink" ? <Badge variant="secondary">Writes graphs</Badge> : <Badge variant="outline">Reads data</Badge>,
+      },
+      {
+        id: "uploads",
+        header: "Uploads",
+        cell: ({ row }) =>
+          row.original.target.uploads ? (
+            <span className="inline-flex items-center gap-1.5 text-xs">
+              <Upload aria-hidden className="size-3.5" /> Accepts uploads
+            </span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
+      {
         id: "target",
-        header: "URL",
+        header: "Location",
         cell: ({ row }) => <span className="font-mono text-muted-foreground text-xs">{row.original.target.url}</span>,
       },
       {
@@ -61,7 +84,13 @@ export default function ConnectionsPage() {
         // A reader is offered nothing here. An editor tests any connection — testing operates it,
         // as on a seeded one — and is shown Delete disabled, with who may, on one they do not manage.
         menu: (row) =>
-          editor ? (
+          row.original.target.direction === "sink" ? (
+            admin ? (
+              <MenuItem onSelect={() => router.push("/settings/storage")} value="storage">
+                Edit in Workspace storage
+              </MenuItem>
+            ) : null
+          ) : editor ? (
             <>
               <BlockedMenuItem
                 onSelect={() => validate({ params: { path: { name: row.original.name } } })}
@@ -82,7 +111,7 @@ export default function ConnectionsPage() {
           ) : null,
       }),
     ],
-    [editor, remove, validate],
+    [admin, editor, remove, router, validate],
   );
 
   return (
@@ -98,11 +127,7 @@ export default function ConnectionsPage() {
           }}
           href={(c) => `/connections/${encodeURIComponent(c.name)}`}
           noun="connections"
-          query={{
-            ...connectionsQuery,
-            // The sink is the admin's, on Workspace storage.
-            select: (all) => all.filter((c) => c.target.direction === "source"),
-          }}
+          query={connectionsQuery}
         />
       </SectionBody>
     </SectionRoot>

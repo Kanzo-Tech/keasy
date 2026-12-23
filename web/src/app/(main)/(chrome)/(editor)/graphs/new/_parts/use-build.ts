@@ -23,6 +23,11 @@ export interface BuildOutput {
    */
   conversation?: string;
   /**
+   * Told the id of the draft made here, as soon as it is made: a build refused after it (a folder
+   * taken) is asked again as that draft, since the conversation it names is closed to a second one.
+   */
+  onMade?: (id: string) => void;
+  /**
    * The draft the editor keeps, saved now with everything typed into it: its id. The graph is that
    * draft, submitted, rather than one made here.
    */
@@ -51,6 +56,7 @@ export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"
       const name = output.name?.trim() || UNNAMED;
       const folder = output.folder ?? freshFolder(name);
       const id = output.draft ? await output.draft() : await made({ script, documents }, name, folder, output);
+      if (!output.draft) output.onMade?.(id);
       await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: { name, folder } });
       const { data: running } = await http.POST("/v1/graphs/{id}/run", { params: { path: { id } } });
       await invalidate("/v1/graphs");

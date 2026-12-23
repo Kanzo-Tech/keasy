@@ -31,6 +31,7 @@ import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, useAssistantConversation } from "@/lib/assistant-conversation";
 import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
+import { folderHolder } from "@/lib/graphs";
 import { type FieldProblem, fieldProblem, toastError } from "@/lib/errors";
 import * as checker from "@/lib/fossil/checker";
 import { type Program, programKey } from "@/lib/fossil/program";
@@ -133,6 +134,8 @@ function Studio({
 }: Workspace & { draft?: Schemas["Graph"]; kept: AssistantConversation; seed: Restored }) {
   // The model the Assistant answers with starts downloading as the screen opens.
   usePreloadModel();
+  // Every graph the workspace lists, for the folder one of them writes to already.
+  const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
   const store = useGraphEditorStore();
   const program = useMemo<Program>(() => ({ script: store.script, documents: store.documents }), [store.script, store.documents]);
   const { progress, build } = useBuild(program);
@@ -220,9 +223,11 @@ function Studio({
   const refusedOn = (field: string, value: string) =>
     refused?.field === field && refused.value === value ? refused.message : null;
   const nameError = (name ? nameProblem(name) : null) ?? refusedOn("name", name);
-  // A folder another graph holds is said by Build's own refusal (409, `data.field` "folder"): there
-  // is no asking ahead, which would only race the answer that counts.
-  const folderError = folderProblem(folder) ?? refusedOn("folder", folder);
+  // A folder another graph holds is said before Build, from the graphs already listed
+  // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
+  const holder = destination ? folderHolder(graphs, destination, folder, draftIdRef.current ?? undefined) : undefined;
+  const folderError =
+    folderProblem(folder) ?? (holder ? `is where "${holder.name ?? holder.id}" writes already.` : null) ?? refusedOn("folder", folder);
 
   const errors = diagnostics.filter((d) => d.severity === 1).length;
   const building = progress?.state === "building";
@@ -338,7 +343,7 @@ function Studio({
     const output = { name, folder, sink: destination ?? undefined };
     if (own || draftIdRef.current) return build({ ...output, draft: submitDraft });
     try {
-      build({ ...output, conversation: await session.keep() });
+      build({ ...output, conversation: await session.keep(), onMade: (id) => (draftIdRef.current = id) });
     } catch (error) {
       toastError(error, "The conversation could not be saved, so the graph was not built");
     }
@@ -374,7 +379,7 @@ function Studio({
         </Button>
         <TitleInput
           aria-label="Name"
-          invalid={!!nameError || !!refusedOn("folder", folder)}
+          invalid={!!nameError || !!folderError}
           onChange={(e) => store.setName(e.target.value)}
           placeholder={suggested || `Unnamed ${lower(WORDS.graph)}`}
           ref={nameRef}

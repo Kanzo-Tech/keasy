@@ -1,11 +1,15 @@
 # Spain's provinces and municipalities with their dwellings, as shapes: the input vocabulary of
-# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE, see its NOTICE).
+# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE and IGN, see its NOTICE).
 #
 # A municipality is in its province (schema.org's `containedInPlace`), and each carries the
 # census's count of its dwellings, the empty ones and the ones used now and then, as the INE
 # measures them: by the electricity meter, on 1 January 2021. A municipality adds what only the
 # towns have: its rent index (2024, 2015 = 100; the INE computes it for towns of over 10,000
 # inhabitants outside the Basque Country and Navarre) and its tourist dwellings (May 2026).
+#
+# Where each is, is schema.org's `latitude` and `longitude` (WGS 84, degrees) of the IGN's point
+# for its capital. A province always has one; a municipality has none where the IGN marks no
+# capital (26 of the published towns), so there they are optional.
 #
 # The INE publishes no vocabulary for these, so they are the example's own, under `hs:` — a
 # `.example` namespace (RFC 2606). `hs:code` is the INE's code, kept as text: a province's two
@@ -20,7 +24,9 @@ hs:Province {
   hs:code        xsd:string ;
   hs:dwellings   xsd:integer ;
   hs:vacant      xsd:integer ;
-  hs:occasional  xsd:integer
+  hs:occasional  xsd:integer ;
+  schema:latitude   xsd:double ;
+  schema:longitude  xsd:double
 }
 
 hs:Municipality {
@@ -32,5 +38,7 @@ hs:Municipality {
   hs:vacant                xsd:integer ;
   hs:occasional            xsd:integer ;
   hs:rentIndex             xsd:double ? ;
-  hs:touristDwellings      xsd:integer
+  hs:touristDwellings      xsd:integer ;
+  schema:latitude          xsd:double ? ;
+  schema:longitude         xsd:double ?
 }

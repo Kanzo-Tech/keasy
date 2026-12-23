@@ -1,10 +1,11 @@
-// Spain's provinces and municipalities with their dwellings (`make seed`: three INE tables, CC BY
-// 4.0, derived into two JSON files; data/NOTICE), mapped onto shapes.shex.
+// Spain's provinces and municipalities with their dwellings and where they are (`make seed`: three
+// INE tables and the IGN's population nuclei, CC BY 4.0, derived into two JSON files; data/NOTICE),
+// mapped onto shapes.shex.
 //
 // The graph keasy.github.io's housing story is drawn from: a municipality is a vertex in its
 // province, with the census's empty homes, its rent index and its tourist dwellings, so one filter
 // on a chart narrows the graph and the other charts with it. The provinces are not the sum of
-// their municipalities: the INE publishes towns of 375 dwellings or more only, and the provinces
+// their municipalities: the INE publishes towns of over 1,000 inhabitants only, and the provinces
 // add up to Spain.
 
 type { Province, Municipality } := io.shex("@Spanish housing/shapes/shapes.shex")
@@ -21,6 +22,8 @@ Provinces : Province(ProvinceRow.code) from ProvinceRow
     dwellings  = ProvinceRow.dwellings
     vacant     = ProvinceRow.vacant
     occasional = ProvinceRow.occasional
+    latitude   = ProvinceRow.latitude
+    longitude  = ProvinceRow.longitude
 
 Municipalities : Municipality(MunicipalityRow.code) from MunicipalityRow
     name             = MunicipalityRow.name
@@ -32,3 +35,5 @@ Municipalities : Municipality(MunicipalityRow.code) from MunicipalityRow
     occasional       = MunicipalityRow.occasional
     rentIndex        = MunicipalityRow.rentIndex
     touristDwellings = MunicipalityRow.touristDwellings
+    latitude         = MunicipalityRow.latitude
+    longitude        = MunicipalityRow.longitude

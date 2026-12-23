@@ -128,14 +128,15 @@ export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (
   const options = useId();
   return (
     <div aria-label={item.decision.question} className="flex flex-col gap-3" data-decision={item.decision.id} role="group">
-      <p className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
-        <Lightbulb aria-hidden className="size-4" />
+      {/* The icon beside the sentence, not above it: in a narrow dock the sentence wraps under itself. */}
+      <p className="flex items-start gap-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
+        <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          I assumed: <span className="font-semibold text-foreground">{takenLabel(item)}</span>
+          I assumed: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
+          <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
+            Change
+          </Button>
         </span>
-        <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
-          Change
-        </Button>
       </p>
       <div hidden={!open} id={options}>
         {open && <DecisionChoice item={item} onChoose={onChoose} />}
@@ -204,7 +205,8 @@ export function PlanTurn({
           <dt className="text-muted-foreground">From</dt>
           <dd className="flex flex-wrap gap-1.5">
             {sources.map((source) => (
-              <Badge key={source.connection} variant="secondary">
+              // Wraps rather than run past the dock's edge.
+              <Badge className="h-auto whitespace-normal" key={source.connection} variant="secondary">
                 {chipOf(source)}
               </Badge>
             ))}

@@ -158,6 +158,11 @@ export interface Property {
   readonly many: boolean;
   /** Some subject has none. */
   readonly optional: boolean;
+  /**
+   * A tagged text's languages, in lower case: graphar (alpha.10) stores a column per language its
+   * shape lists, and refuses a tagged text whose shape lists none.
+   */
+  readonly languages?: readonly string[];
   /** The subjects that have it. */
   readonly subjects: number;
 }
@@ -359,6 +364,19 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
         sql = "VARCHAR";
       }
     }
+    const languages =
+      datatype === RDF_LANG_STRING
+        ? strings(
+            (
+              await rows(
+                engine,
+                `SELECT list(DISTINCT lower(t.l) ORDER BY lower(t.l)) AS ls FROM ${t} t JOIN ${vt} v USING (s) WHERE v.type = ${lit(type)} AND t.p = ${lit(String(r.p))} AND t.k = 'L'`,
+                signal,
+                ["ls"],
+              )
+            )[0]?.ls,
+          )
+        : undefined;
     const names = columns.get(type) ?? columns.set(type, new Set(["subject", "kind", CLASS_COLUMN])).get(type)!;
     properties.set(type, [
       ...(properties.get(type) ?? []),
@@ -370,6 +388,7 @@ export async function structureOf(engine: ImportEngine, table: string, signal: A
         many: Number(r.most) > 1,
         optional: Number(r.subjects) < (counts.get(type) ?? 0),
         subjects: Number(r.subjects),
+        ...(languages ? { languages } : {}),
       },
     ]);
   }
@@ -472,7 +491,7 @@ export function shexOf(structure: Structure): string {
   for (const type of structure.types) {
     const constraints: string[] = [];
     if (type.class) constraints.push(`  a [<${type.class}>]`);
-    for (const p of type.properties) constraints.push(`  <${p.iri}> ${p.datatype === RDF_LANG_STRING ? "rdf:langString" : `<${p.datatype}>`} ${p.many ? (p.optional ? "*" : "+") : p.optional ? "?" : ""}`.trimEnd());
+    for (const p of type.properties) constraints.push(`  <${p.iri}> ${p.datatype === RDF_LANG_STRING ? `[${(p.languages ?? []).map((l) => `@${l}`).join(" ")}]` : `<${p.datatype}>`} ${p.many ? (p.optional ? "*" : "+") : p.optional ? "?" : ""}`.trimEnd());
     if (type.classes.length > 1) constraints.push(`  <${KIND}> IRI +`);
     for (const e of structure.edges.filter((e) => e.source === type.label)) constraints.push(`  <${e.iri}> @s:${e.destination} *`);
     out.push(`s:${type.label} {`, constraints.join(" ;\n"), "}", "");

@@ -2,9 +2,15 @@ Contains data from the Instituto Nacional de Estadística (INE, https://www.ine.
 Creative Commons Attribution 4.0 (CC BY 4.0) by its legal notice: https://www.ine.es/aviso_legal
 Source: INE. No endorsement by the INE is implied.
 
+It also contains data from the Instituto Geográfico Nacional (IGN, https://www.ign.es): CC BY 4.0
+ign.es, by the IGN's terms of use (Orden FOM/2807/2015). Source: IGN, Nomenclátor Geográfico de
+Municipios y Entidades de Población, population nuclei (api-features.ign.es, collection `nuc`).
+No endorsement by the IGN is implied.
+
 The two JSON files in this folder are derived from three INE tables, read through its JSON API
 (servicios.ine.es/wstempus): 59531 (Census 2021, dwellings by electricity use), 59060 (Rental
 Housing Price Index, municipalities of over 10,000 inhabitants) and 39363 (Tourist dwellings in
-Spain, experimental statistics). They are not committed: infra/dev/examples/housing/fetch.sh
+Spain, experimental statistics), with each place's latitude and longitude from the IGN's point for
+its capital. They are not committed: infra/dev/examples/housing/fetch.sh
 derives them, and it is the full description of how: a projection of the tables' values, joined
 by the INE's municipality code, nothing altered.

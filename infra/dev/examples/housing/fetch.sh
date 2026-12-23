@@ -1,11 +1,14 @@
 #!/bin/sh
-# Fetch the housing example's data: three INE tables (CC BY 4.0; data/NOTICE) through its JSON
-# API, joined by the municipality code into two files under data/ (gitignored), which the compose
-# `s3-init` service uploads. A second run is a no-op.
+# Fetch the housing example's data: three INE tables and the IGN's population nuclei (both CC BY
+# 4.0; data/NOTICE) through their JSON APIs, joined by the municipality code into two files under
+# data/ (gitignored), which the compose `s3-init` service uploads. A second run is a no-op.
 #
 # The INE answers its latest release at these URLs, so the three answers are pinned to their
 # digests: a new release is a failure here, read and re-pinned on purpose, not a different dev
 # graph. keasy.github.io's housing story reads the same three answers (data/stories/housing there).
+#
+# The IGN's answer is not pinned as bytes: it stamps every answer with the time it was served. The
+# derivation below is pinned instead, so a change in the IGN's points fails here all the same.
 #
 # Downloads land in infra/dev/.cache/ (gitignored) and are checked against the digests pinned here.
 set -eu
@@ -37,9 +40,12 @@ census="257e77982c106b7e12ca8c643c708d726bd25fc433e1df4f3183e8eac3ab6168"
 rent="2229fe811e7e39c02f39f25aef9102ca3ea9bc95b64b10cdb524871e38aa22a1"
 # Tourist dwellings in Spain (experimental), May 2026.
 tourist="4586120b83d329c1fb527b68e5fd34cbcc47544d3f03861bfeefef8fbd881bb5"
-# What the derivation below writes from those three: 52 provinces, 3,139 municipalities.
-provinces_json="51f845f38d5b681dad0ff0367d73183186df4f38f427406c6b4c359f062eec59"
-municipalities_json="dee4d76e2f80be19ed05401a8baf026b5e3adf98e69458952769897a053239b2"
+# IGN, population nuclei (OGC API Features, collection `nuc`), without their outlines: a point per
+# nucleus, its INE code and whether it is the capital of its municipality or province.
+nuclei="https://api-features.ign.es/collections/nuc/items?f=json&skipGeometry=true&limit=10000"
+# What the derivation below writes from those four: 52 provinces, 3,139 municipalities.
+provinces_json="86356a7819f75c252fdbf9f40a6308545e02e326874dcbb4013ae1ed7f46ae8e"
+municipalities_json="2919c6cc1c224e0cfd524dad6b22911789922cb2dc21f3c5e30e1bc0da9dd504"
 out="$here/data"
 stamp="$provinces_json $municipalities_json"
 
@@ -52,21 +58,36 @@ mkdir -p "$cache"
 fetch "$api/59531?nult=1&tip=AM" "$census" "$cache/ine-59531.json"
 fetch "$api/59060?nult=12&tip=AM" "$rent" "$cache/ine-59060.json"
 fetch "$api/39363?nult=1&tip=AM" "$tourist" "$cache/ine-39363.json"
+# The nuclei come in pages of 10,000; the last one is short.
+offset=0
+while :; do
+  page="$cache/ign-nuc-$offset.json"
+  curl -fsSL --retry 5 --retry-all-errors -o "$page" "$nuclei&offset=$offset"
+  [ "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["features"]))' "$page")" = 10000 ] || break
+  offset=$((offset + 10000))
+done
 
 rm -f "$out/provinces.json" "$out/municipalities.json" "$out/.sha256"
 # Each INE answer is a list of series: the area and the measure are in its MetaData, the value in
-# its one Data point. The census publishes municipalities of 375 dwellings or more only, so the
-# municipalities do not add up to their province; the provinces add up to Spain.
+# its one Data point. The census publishes municipalities of over 1,000 inhabitants only (its press
+# release of 30 June 2023), so the municipalities do not add up to their province; the provinces add
+# up to Spain.
 #
-# - provinces.json: code, name, dwellings, vacant, occasional.
+# Where a place is, is the IGN's point for its capital: a municipality's is the nucleus the IGN marks
+# as capital of the municipality, a province's the one it marks as capital of the province, and
+# Ceuta's and Melilla's, each one municipality, their own. Where the IGN marks two, the more populous
+# stands (Galdakao, Erandio); where it marks none (26 of the published towns), the town has no
+# latitude or longitude, and a map leaves it out rather than guess.
+#
+# - provinces.json: code, name, dwellings, vacant, occasional, latitude, longitude.
 # - municipalities.json: the same, its province's code, the rent index in 2024 where the INE
 #   computes one (none in the Basque Country and Navarre), and the tourist dwellings of May 2026.
 #   `name` keeps the INE's spelling without the code, and `ineAsterisk` says whether the INE wrote
 #   an asterisk after it, which nobody here has explained yet.
-python3 - "$cache/ine-59531.json" "$cache/ine-59060.json" "$cache/ine-39363.json" "$out" <<'PY'
+python3 - "$cache/ine-59531.json" "$cache/ine-59060.json" "$cache/ine-39363.json" "$out" "$cache"/ign-nuc-*.json <<'PY'
 import json, re, sys
 
-census, rent, tourist, out = sys.argv[1:]
+census, rent, tourist, out, *nuclei = sys.argv[1:]
 
 def meta(series, variable):
     return next((m for m in series["MetaData"] if m["T3_Variable"] == variable), None)
@@ -94,20 +115,38 @@ for s in json.load(open(tourist, encoding="utf-8")):
     if town and meta(s, "Concepto turístico")["Nombre"] == "Viviendas turísticas" and s["Data"]:
         flats[town["Codigo"]] = int(s["Data"][0]["Valor"])
 
+# `capital` is six flags; the fourth marks the capital of a municipality, the third of a province.
+capitals = {"municipality": {}, "province": {}}
+for page in nuclei:
+    for feature in json.load(open(page, encoding="utf-8"))["features"]:
+        n = feature["properties"]
+        for flag, level, code in ((3, "municipality", n["codine"][:5]), (2, "province", n["codine"][:2])):
+            if n["capital"][flag] == "1":
+                best = capitals[level].get(code)
+                if best is None or (n["habitantes"] or 0) > (best["habitantes"] or 0):
+                    capitals[level][code] = n
+for city in ("51", "52"):
+    capitals["province"][city] = capitals["municipality"][city + "001"]
+
+def place(level, code):
+    n = capitals[level].get(code)
+    return {"latitude": n["latitud"], "longitude": n["longitud"]} if n else {}
+
 def name(label):
     return re.sub(r"\s*\*$", "", re.sub(r"^\d+\s+", "", label)).strip()
 
 def stock(row):
     return {"dwellings": row["viviendastotales"], "vacant": row["viviendasvacias"], "occasional": row["viviendasdeusoesporadico"]}
 
-provinces = [{"code": code, "name": name(r["label"]), **stock(r)}
+provinces = [{"code": code, "name": name(r["label"]), **stock(r), **place("province", code)}
              for (level, code), r in sorted(areas.items()) if level == "Provincias"]
 municipalities = []
 for (level, code), r in sorted(areas.items()):
     if level != "Municipios":
         continue
     m = {"code": code, "name": name(r["label"]), "ineAsterisk": r["label"].endswith("*"),
-         "province": code[:2], **stock(r), "touristDwellings": flats.get(code, 0)}
+         "province": code[:2], **stock(r), "touristDwellings": flats.get(code, 0),
+         **place("municipality", code)}
     if code in index:
         m["rentIndex"] = index[code]
     municipalities.append(m)

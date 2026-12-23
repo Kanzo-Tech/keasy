@@ -58,6 +58,23 @@ demo("housing-build", "Three INE tables become a graph of Spain's empty homes", 
       },
       // 52 + 3,139 vertices, 3,139 edges: `checks.sql` in keasy.github.io's data/stories/housing.
       check: async () => expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/^3\.2K nodes · 3\.1K edges/),
+    },
+    {
+      subtitle: "On the map: every town at the IGN's point for its capital",
+      // The story draws the graph this way. Longitude across and latitude up are the vertices' own
+      // columns; the 26 towns the IGN marks no capital for have no position, so 3,165 of 3,191 are
+      // placed (`checks.sql`'s map check).
+      async action() {
+        const discover = await env.getHarness(DiscoverPage);
+        const graph = await discover.graph();
+        await graph.pause();
+        const settings = await discover.settings();
+        await settings.placement("Map", { x: "longitude", y: "latitude" });
+        await discover.panel("Info");
+        await graph.frame();
+      },
+      check: async () =>
+        expect.poll(async () => (await env.getHarness(DiscoverPage)).counts()).toMatch(/\b(3,165|3\.2K) of (3,191|3\.2K) (nodes )?placed\b/),
       poster: true,
     },
     {

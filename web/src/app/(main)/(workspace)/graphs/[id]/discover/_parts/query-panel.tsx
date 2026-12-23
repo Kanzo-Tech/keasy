@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Button, cn, ScrollArea, Textarea, useLocale } from "@kanzo-tech/ui";
+import { DatabaseIcon, DownloadIcon } from "lucide-react";
+import { cn, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot, InputGroupButton, ScrollArea, useLocale } from "@kanzo-tech/ui";
+import { PromptInput, PromptInputSubmit, PromptInputTextarea, PromptInputToolbar } from "@kanzo-tech/ai";
 import { DataTableContent, DataTablePagination, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { clauseSemiJoin, column, isIn, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
@@ -15,6 +16,11 @@ import { PAGE_TABLE } from "@/lib/ui/table-heights";
  * **The Query panel** — SQL typed by the reader, run on the page's one DuckDB over the attached graph,
  * in the dock beside the canvas rather than in a view of its own. Nothing leaves the browser and
  * nothing is written: a query is one read-only statement.
+ *
+ * It is laid out as Ask is, because both are a question put to the graph: the answer fills the
+ * panel and the question is typed under it, in the same composer (`PromptInput`), Enter to run and
+ * Shift+Enter for a new line. *What would reverse it:* readers who write long statements and lose the
+ * answer under them, which would put the editor back above the answer, resizable.
  *
  * The query runs over the whole graph: it is a question about the graph, not about the subset on
  * screen, and a query that read the filters it also writes would filter itself. Its answer is the
@@ -199,57 +205,66 @@ export function QueryPanel() {
     }
   }
 
+  const said = answer
+    ? `${answer.total} ${answer.total === 1 ? "result" : "results"}${answer.total > MAX_ROWS ? `, first ${MAX_ROWS} shown` : ""} · ${Math.round(answer.ms)} ms`
+    : null;
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border p-2">
-        <Textarea
-          aria-label="SQL query"
-          className="h-28 resize-y font-mono text-xs"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              void run();
-            }
-          }}
-          spellCheck={false}
-          value={text}
-        />
-        <div className="flex items-center gap-2">
-          <Button disabled={running || !text.trim()} onClick={() => void run()} size="sm">
-            <PlayIcon />
-            Run
-          </Button>
-          {running && (
-            <Button onClick={() => running$.current?.abort()} size="sm" variant="ghost">
-              <SquareIcon />
-              Cancel
-            </Button>
-          )}
-          <span className="text-muted-foreground text-xs">
-            {answer
-              ? `${answer.total} ${answer.total === 1 ? "result" : "results"}${answer.total > MAX_ROWS ? `, first ${MAX_ROWS} shown` : ""} · ${Math.round(answer.ms)} ms`
-              : "Ctrl/Cmd + Enter to run"}
-          </span>
-          {answer && !error && (
-            <Button className="ms-auto" onClick={() => whole$.current && download("query-result.csv", toCsv(whole$.current))} size="sm" variant="outline">
-              <DownloadIcon />
-              Export
-            </Button>
-          )}
-        </div>
-      </div>
-      {error && (
+    <div className="flex h-full min-h-0 flex-col">
+      {error ? (
         <ScrollArea className="min-h-0 flex-1">
           <pre className="whitespace-pre-wrap p-3 text-destructive text-xs">{error}</pre>
         </ScrollArea>
-      )}
-      {answer && !error && (
+      ) : answer ? (
         <Results
           answer={answer}
           onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
         />
+      ) : (
+        <EmptyRoot className="min-h-0 flex-1">
+          <EmptyHeader>
+            <EmptyIndicator>
+              <DatabaseIcon />
+            </EmptyIndicator>
+            <EmptyDescription className="text-xs">Query the graph in SQL. Nothing leaves your browser.</EmptyDescription>
+          </EmptyHeader>
+        </EmptyRoot>
       )}
+      <PromptInput
+        className="m-2 mt-0 w-auto shrink-0"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (running) running$.current?.abort();
+          else void run();
+        }}
+      >
+        <PromptInputTextarea
+          aria-label="SQL query"
+          className="font-mono text-xs"
+          onChange={(e) => setText(e.target.value)}
+          placeholder="SELECT …"
+          spellCheck={false}
+          value={text}
+        />
+        <PromptInputToolbar>
+          {answer && !error && (
+            <InputGroupButton
+              aria-label="Export as CSV"
+              onClick={() => whole$.current && download("query-result.csv", toCsv(whole$.current))}
+              size="icon-sm"
+              title="Export as CSV"
+            >
+              <DownloadIcon />
+            </InputGroupButton>
+          )}
+          <span className="px-1 text-muted-foreground text-xs">{said ?? "Shift+Enter for a new line"}</span>
+          <PromptInputSubmit
+            disabled={!running && !text.trim()}
+            status={running ? "streaming" : "ready"}
+            translations={{ send: "Run", stop: "Cancel" }}
+          />
+        </PromptInputToolbar>
+      </PromptInput>
     </div>
   );
 }

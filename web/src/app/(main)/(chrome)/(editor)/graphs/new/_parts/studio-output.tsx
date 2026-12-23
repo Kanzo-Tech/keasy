@@ -1,144 +1,111 @@
 "use client";
 
-import { useMemo } from "react";
-import { FolderDown } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, Database } from "lucide-react";
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  Input,
-  Popover,
-  PopoverBody,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Show,
+  Command,
+  CommandContent,
+  CommandEmpty,
+  CommandFooter,
+  CommandItem,
+  CommandList,
   createListCollection,
+  Kbd,
 } from "@kanzo-tech/ui";
+import { closePalette, openPalette, PaletteInput, PalettePage } from "@/components/command-palette";
 import type { StorageConnection } from "@/lib/connections";
-import { folderProblem } from "./folder";
 
-export interface OutputValues {
-  sinkConnectionId: string | null;
-  /** The output's folder under the sink, as the server will receive it. */
-  folder: string;
-}
-
-/** The sink's base URL without its trailing slash. */
-const sinkBase = (sink: StorageConnection | undefined) => sink?.url.replace(/\/+$/, "");
+/** The ⌘K page *Graph output* is. */
+const PAGE = "graph-output";
 
 /**
  * Where the graph's output is written — a sink, and a folder under it — said quietly in the status
- * bar, as an editor's footer says a file's path, and changed in a popover from there.
+ * bar, as an editor's footer says a file's path: `→ @Workspace output/nobel/`. Pressed, it opens the
+ * ⌘K page *Graph output*, the writable connections to pick one of. The folder follows the graph's
+ * name. `invalid` marks it when Build is held up by where it lands.
  */
 export function StudioOutput({
-  open,
-  onOpenChange,
-  values,
-  onChange,
-  folderRefused,
   connections,
+  sink,
+  folder,
+  invalid,
+  onSink,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  values: OutputValues;
-  onChange: (patch: Partial<OutputValues>) => void;
-  /** What the server said about this folder when Create sent it: another graph's, or misspelled. */
-  folderRefused: string | null;
-  connections: StorageConnection[];
+  connections: readonly StorageConnection[];
+  /** The sink chosen, by name, or `null` while none is. */
+  sink: string | null;
+  folder: string;
+  invalid: boolean;
+  onSink: (sink: string) => void;
 }) {
   // Only a writable connection can hold output: keasy models that as `direction: "sink"`.
   const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
-  const destinations = useMemo(
-    () =>
-      createListCollection({
-        items: sinks.map((c) => ({
-          label: `@${c.name}`,
-          value: c.name,
-          url: c.url,
-        })),
-      }),
-    [sinks],
-  );
-
-  const destination = sinks.find((c) => c.name === values.sinkConnectionId);
-  const folderError = folderProblem(values.folder) ?? folderRefused;
-
+  const chosen = sinks.find((c) => c.name === sink);
   return (
-    <Popover onOpenChange={(d) => onOpenChange(d.open)} open={open} positioning={{ placement: "top-start" }}>
-      <PopoverTrigger asChild>
-        <button
-          className="flex min-w-0 items-center gap-1.5 rounded px-1 text-muted-foreground text-xs hover:text-foreground data-[invalid]:text-destructive"
-          data-invalid={!destination || !!folderError ? "" : undefined}
-          type="button"
-        >
-          <FolderDown className="size-3.5 shrink-0" />
-          <span className="truncate">
-            {destination ? (
-              <>
-                Lands in <span className="font-mono">@{destination.name}/{values.folder}/</span>
-              </>
-            ) : (
-              "Pick where it lands"
-            )}
-          </span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-96">
-        <PopoverHeader title="Where it lands" />
-        <PopoverBody className="flex flex-col gap-5">
-          <Field invalid={!destination}>
-            <FieldLabel>Destination</FieldLabel>
-            <Select
-              collection={destinations}
-              onValueChange={(d) => onChange({ sinkConnectionId: d.value[0] ?? null })}
-              value={values.sinkConnectionId ? [values.sinkConnectionId] : []}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Where the graph lands…" />
-              </SelectTrigger>
-              <SelectContent>
-                {destinations.items.map((item) => (
-                  <SelectItem item={item} key={item.value}>
-                    <span className="font-mono">{item.label}</span>
-                    <span className="ms-2 truncate text-muted-foreground text-xs">{item.url}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldError>
-              {sinks.length === 0
-                ? "No workspace storage yet. Ask an admin to set it up in Settings → Workspace storage."
-                : "Pick where the graph lands."}
-            </FieldError>
-          </Field>
+    <>
+      <button
+        className="flex min-w-0 items-center gap-1.5 rounded border px-1.5 font-mono text-foreground text-xs hover:bg-accent data-[invalid]:border-destructive data-[invalid]:text-destructive"
+        data-invalid={invalid || !chosen ? "" : undefined}
+        onClick={() => openPalette(PAGE)}
+        title="Where the graph lands"
+        type="button"
+      >
+        <span className="truncate">{chosen ? `→ @${chosen.name}/${folder}/` : "→ Pick where it lands"}</span>
+      </button>
+      <PalettePage id={PAGE} title="Graph output">
+        <Sinks
+          onSelect={(name) => {
+            onSink(name);
+            closePalette();
+          }}
+          sink={sink}
+          sinks={sinks}
+        />
+      </PalettePage>
+    </>
+  );
+}
 
-          <Field invalid={!!folderError}>
-            <FieldLabel>Folder</FieldLabel>
-            <Input
-              className="font-mono"
-              onChange={(e) => onChange({ folder: e.target.value })}
-              spellCheck={false}
-              value={values.folder}
-            />
-            <FieldError>{folderError}</FieldError>
-            <Show when={!!destination && !folderError}>
-              <FieldDescription className="break-all">
-                Writes to{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                  {sinkBase(destination)}/{values.folder}/
-                </code>
-              </FieldDescription>
-            </Show>
-          </Field>
-        </PopoverBody>
-      </PopoverContent>
-    </Popover>
+/** The page's list: the writable connections, the chosen one checked. */
+function Sinks({ sinks, sink, onSelect }: { sinks: readonly StorageConnection[]; sink: string | null; onSelect: (sink: string) => void }) {
+  const [text, setText] = useState("");
+  const found = useMemo(() => sinks.filter((c) => `${c.name} ${c.url}`.toLowerCase().includes(text.toLowerCase().trim())), [sinks, text]);
+  const collection = useMemo(
+    () => createListCollection({ items: found, itemToValue: (c) => c.name, itemToString: (c) => c.name }),
+    [found],
+  );
+  return (
+    <Command
+      collection={collection}
+      inputValue={text}
+      onInputValueChange={(d) => setText(d.inputValue)}
+      onValueChange={(d) => {
+        const value = d.value[0];
+        if (value) onSelect(value);
+      }}
+    >
+      <PaletteInput placeholder="Search the connections a graph can be written to…" />
+      <CommandContent>
+        <CommandEmpty>
+          {sinks.length === 0
+            ? "No workspace storage yet. Ask an admin to set it up in Settings → Workspace storage."
+            : `No connection matches “${text}”.`}
+        </CommandEmpty>
+        <CommandList>
+          {found.map((c) => (
+            <CommandItem item={c} key={c.name}>
+              {c.name === sink ? <Check aria-label="Chosen" className="text-primary" /> : <Database aria-hidden />}
+              <span className="shrink-0 font-mono text-xs">@{c.name}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{c.url}</span>
+            </CommandItem>
+          ))}
+        </CommandList>
+      </CommandContent>
+      <CommandFooter>
+        <span className="flex items-center gap-1.5">
+          <Kbd>↵</Kbd> to write the graph there
+        </span>
+      </CommandFooter>
+    </Command>
   );
 }

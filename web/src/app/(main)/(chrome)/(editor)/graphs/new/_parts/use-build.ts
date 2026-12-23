@@ -14,11 +14,19 @@ export interface BuildOutput {
   sink?: string;
   /** The graph's name. */
   name?: string;
+  /** The output's folder under the sink; a fresh one for the name when absent. */
+  folder?: string;
   /**
    * The assistant's conversation the graph is built from (`lib/assistant-conversation.ts`): what was
-   * decided travels with the graph there, and Discover lists it.
+   * decided travels with the graph there, and Discover lists it. Only a graph made here carries it: a
+   * draft already saved was made without it, since a conversation a graph names is closed.
    */
   conversation?: string;
+  /**
+   * The draft the editor keeps, saved now with everything typed into it: its id. The graph is that
+   * draft, submitted, rather than one made here.
+   */
+  draft?: () => Promise<string>;
 }
 
 const UNNAMED = "New graph";
@@ -33,27 +41,17 @@ async function sinkOf(named: string | undefined): Promise<string> {
 }
 
 /**
- * keasy's steps of a build (`lib/fossil/build.ts`): the graph made as the studio makes one — a draft,
- * submitted, then run with this tab as its runner — with the conversation it was built from, and run
- * here, in the run's worker, under the graph's lease (`startRun`), its graph written under its job.
+ * keasy's steps of a build (`lib/fossil/build.ts`): the graph is a draft — the editor's own, or one
+ * made here with the conversation it was built from — submitted, then run with this tab as its
+ * runner, in the run's worker, under the graph's lease (`startRun`), its graph written under its job.
  */
 export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"]> {
   return {
     async create({ script, documents }) {
       const name = output.name?.trim() || UNNAMED;
-      const sink_connection = await sinkOf(output.sink);
-      const { data: draft } = await http.POST("/v1/graphs", {
-        body: {
-          script,
-          documents,
-          name,
-          folder: freshFolder(name),
-          sink_connection,
-          ...(output.conversation ? { conversation: output.conversation } : {}),
-        },
-      });
-      const id = draft!.id;
-      await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: {} });
+      const folder = output.folder ?? freshFolder(name);
+      const id = output.draft ? await output.draft() : await made({ script, documents }, name, folder, output);
+      await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: { name, folder } });
       const { data: running } = await http.POST("/v1/graphs/{id}/run", { params: { path: { id } } });
       await invalidate("/v1/graphs");
       return running!;
@@ -66,18 +64,27 @@ export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"
   };
 }
 
+/** A draft of `program` made in the sink, with the conversation it was built from. */
+async function made({ script, documents }: Program, name: string, folder: string, output: BuildOutput): Promise<string> {
+  const sink_connection = await sinkOf(output.sink);
+  const { data: draft } = await http.POST("/v1/graphs", {
+    body: { script, documents, name, folder, sink_connection, ...(output.conversation ? { conversation: output.conversation } : {}) },
+  });
+  return draft!.id;
+}
+
 /**
- * The whole graph `program` builds, on request: `progress` is `null` until `build()` is called — the
- * assistant's *Build the graph* — then the build's. One build per program, which outlives the
- * page, so the person can go to Discover while it runs. Save the conversation first: once a graph is
- * built from it, it is that graph's record.
+ * The whole graph `program` builds, on request: `progress` is `null` until `build(output)` is called
+ * — *Build graph*, in the header or on the Assistant's plan — then the build's. What the graph is
+ * called and where it lands are the caller's when it asks. One build per program, which outlives the
+ * page, so the person can go to Discover while it runs.
  */
-export function useBuild(
-  program: Program | null,
-  { sink, name, conversation }: BuildOutput = {},
-): { progress: BuildProgress | null; build: () => void } {
-  const build = useCallback(() => {
-    if (program !== null) startBuild(program, keasySteps({ sink, name, conversation }));
-  }, [program, sink, name, conversation]);
+export function useBuild(program: Program | null): { progress: BuildProgress | null; build: (output: BuildOutput) => void } {
+  const build = useCallback(
+    (output: BuildOutput) => {
+      if (program !== null) startBuild(program, keasySteps(output));
+    },
+    [program],
+  );
   return { progress: useProgramBuild(program), build };
 }

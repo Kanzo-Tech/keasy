@@ -382,33 +382,27 @@ from awards aw where aw.lat is not null;
 - **Stat line:** *From six files to a graph you can ask — in a conversation*
 - **Example / seed:** `nobel`'s six files in the store, as `make seed` uploads them — no graph seeded:
   the demo builds its own
-- **The model is a double** (`support/model.ts`), as `nobel-ask`'s is: the assistant is three Tasks
-  and a mapping held to fossil's grammar, and a small model proposing other types on another take
-  would be another film. The double answers each call by the words of its prompt — the `model` Task's
-  types, the `requirements` Task's chips, the `mapping` Task's program (its subjects under the page's
-  origin, read in `arrange`), and Ask's specs per question. Everything else is the stack's: fossil's
-  profile of the files, fossil's checker, the preview and the build on the page's engine, the answers
-  read from the graph. The script was held against fossil's checker over the real Nobel profile when
-  it was written: one attempt, no diagnostic.
+- **The model is a double** (`support/model.ts`), as `nobel-ask`'s is, and nothing on camera asks it:
+  the names and the program are written from fossil's profile, with no model. Everything else is the
+  stack's: fossil's profile of the files, fossil's checker, the build on the page's engine, and Ask's
+  answers in Discover read from the graph.
 
 **Arrange (off camera)**
 
-1. `page.goto("/graphs")`, its origin read; `useModelDouble(page, { rules: script(origin) })`.
-2. `page.goto("/graphs/new/assistant")`; the composer's *Sources* bar has the `@Nobel laureates` pill.
+1. `page.goto("/graphs")`; the model double at a model's pace.
+2. `page.goto("/graphs/new")`; *New graph* opens on its start, **Add from a connection** above the
+   composer's field.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Pick the files on the composer | the composer's +, `Nobel laureates`, *Select all*; Escape | the last file card reads *+3 more files* |
+| 1 | Add the files from a connection | **Add from a connection**, each of the six files searched and taken (↵), *Done · 6* | the last file card reads *+3 more files* |
 | 2 | Say what it is about, and send | type the sentence in *What is this data about?*, Enter | the first message holds the sentence |
-| 3 | What is in your data, beside the conversation | the panel *Your graph*'s *Data* tab (it turns to *Preview* once the preview answers) | six things, one per file |
-| 4 | The first question is answered on its own | — | the first question kept is *Which category has the most awards?* |
-| 5 | Take another it suggests | the chip *Which laureate has the most awards?* | two questions kept |
-| 6 | Each question answered over the first 200 rows | the checkpoint shows | two answer cards, none being replaced · **poster** |
-| 7 | What has no single answer is assumed, and can be changed | — | *I assumed: Only a link: awards → institutions* · *Build the graph* enabled |
-| 8 | Build the graph | *Build the graph* | *Your graph is ready to explore.* |
-| 9 | Ask your data, in Discover | *Ask your data* | Discover, the Ask panel docked |
+| 3 | The program is written in the editor, beside the conversation | — | the plan *Build graph* in the dock · **poster** |
+| 4 | What has no single answer is assumed, and can be changed | — | *I assumed: Only a link: awards → institutions* |
+| 5 | It asks before it builds | **Build** on the plan | **Open in Discover** on the plan |
+| 6 | Ask your data, in Discover | **Open in Discover** | Discover, the Ask panel docked |
 
 **Numbers** (`nobel/data`, as fossil's profile reads them)
 
@@ -418,9 +412,6 @@ from awards aw where aw.lat is not null;
 | Candidate keys | laureates `id`, `name` · awards `id` · categories `id`, `name` · institutions `id` · affiliations none · countries `id`, `name` |
 | Inclusions | `awards.laureate → laureates.id`, `awards.category → categories.id`, `affiliations.award → awards.id`, `affiliations.institution → institutions.id`, `laureates.country → countries.id`, `institutions.country → countries.id` (and `awards.share → laureates.id`, which the draft does not use) |
 
-No subtitle names a figure of the preview: over the first 200 rows of each file, its counts are a
-sample's.
-
 ---
 
 ## 8. How the housing story was built — `housing-build`
@@ -428,23 +419,22 @@ sample's.
 - **Not a hero tab:** it plays on keasy.github.io's housing data story, `/stories/housing`, under
   *How it was built*.
 - **Example / seed:** `housing` · `createGraph(page, { draft: true, name: "Demo · Spanish housing", script: mapping("housing") })`:
-  a draft, so the editor, the creation and the run are on camera.
+  a draft, so the editor and the build are on camera.
 - **The story:** the three INE tables the story reads, mapped by one fossil program, run in the
   browser, and opened as the graph the story's page attaches.
 
 **Arrange (off camera)**
 
-1. Create the draft; `page.goto(/graphs/new?draft=<id>)`, its *Create* enabled.
+1. Create the draft; `page.goto(/graphs/new?draft=<id>)`, its *Build graph* enabled.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Three INE tables, mapped by one fossil program | — (the editor is read: the program, its imports of the three files) | *Create* is enabled: the program has no finding |
-| 2 | Create the graph | click *Create* | the URL is `/graphs/<id>`; *Run* is enabled |
-| 3 | Run it — the graph is written in your browser | click *Run* | `GET /v1/graphs/{id}` → `completed`; *Explore* enabled |
-| 4 | 52 provinces and 3,139 towns, each in its province | click *Explore*; `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
-| 5 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
+| 1 | Three INE tables, mapped by one fossil program | — (the editor is read: the program, its imports of the three files) | *Build graph* is enabled: the program has no finding |
+| 2 | Build it — the graph is written in your browser | click *Build graph* | `GET /v1/graphs/{id}` → `completed`; click *Open in Discover*; the URL is `/graphs/<id>/discover` |
+| 3 | 52 provinces and 3,139 towns, each in its province | `discover.graph()`: `ready()`, then `frame()` so the poster is the graph | `discover.counts()` → `/^3\.2K nodes · 3\.1K edges/` · **poster** |
+| 4 | Find Ourense, the province with most homes empty | open *Find anything in the graph*, type `name:Ourense`, and leave the palette open on its answer | the palette's footer reads `2 matches`: the province and its capital (see Risks) |
 
 **Numbers** (the GraphAr the run writes; keasy.github.io's `data/stories/housing/checks.sql` runs the same over the copy the site serves)
 
@@ -459,13 +449,13 @@ sample's.
 
 - Step 1 holds on the editor for the subtitle's reading time only; a viewer reads the program's
   shape, not every line.
-- Step 3 waits on the run, about 20 s on a laptop: the take holds the page while it runs.
+- Step 2 waits on the build, about 20 s on a laptop: the take holds the page while it runs.
 - A vertex's free text is its title, and Discover titles a vertex by its IRI
   (`https://housing.example/province/32`), so a bare `Ourense` finds nothing and the canvas labels
-  read as IRIs: step 5 searches `name:Ourense`. With `name` as the title, step 5 could search the
+  read as IRIs: step 4 searches `name:Ourense`. With `name` as the title, step 4 could search the
   bare word.
 - In the first takes, closing the palette after `name:Ourense` left no filter on the page (the count
-  stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 5
+  stayed 3,191), where `flights-map`'s `country:Spain` keeps one. Until that is understood, step 4
   ends on the open palette, its answer held through the tail.
 
 ---

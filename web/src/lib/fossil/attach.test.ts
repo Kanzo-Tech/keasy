@@ -33,10 +33,9 @@ vi.mock("@/lib/errors", () => ({
 const mount = vi.fn();
 vi.mock("@fossil-lang/storage", () => ({ mount }));
 
-const { attachFiles, attachJob, GRAPH_ENTRY } = await import("./attach");
+const { attachJob, GRAPH_ENTRY } = await import("./attach");
 
 const signal = new AbortController().signal;
-const text = (s: string) => new TextEncoder().encode(s);
 
 /** An engine that records the files registered with it. */
 function engine() {
@@ -53,56 +52,6 @@ beforeEach(() => {
   attach.mockReset();
   mount.mockReset();
   attach.mockResolvedValue({ detach: vi.fn(async () => {}) });
-});
-
-describe("a run's files, attached from memory", () => {
-  const files = new Map([
-    [GRAPH_ENTRY, text("name: graph")],
-    ["vertex/Person/vertex_count", text("1")],
-  ]);
-
-  it("registers each file the attach asks for under a prefix of its own, and gives them back on detach", async () => {
-    const e = engine();
-    const graph = await attachFiles("preview-1", { engine: e as never, files, signal });
-    expect(attach).toHaveBeenCalledWith(e, "preview-1", expect.any(Function), expect.objectContaining({ entry: GRAPH_ENTRY }));
-    const resolve = attach.mock.calls[0]![2] as (paths: string[]) => Promise<string[]>;
-    const [named] = await resolve([GRAPH_ENTRY]);
-    expect(named).toMatch(/^fossil-memory\/\d+\/graph\.graph\.yml$/);
-    expect(await resolve([GRAPH_ENTRY])).toEqual([named]);
-    expect(e.registered).toEqual([named]);
-    await graph.detach();
-    await graph.detach();
-    expect(e.registered).toEqual([]);
-    expect(e.dropFiles).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not take the files of the attachment it replaces: a second attach under one name has a prefix of its own", async () => {
-    const e = engine();
-    await attachFiles("preview-1", { engine: e as never, files });
-    await attachFiles("preview-1", { engine: e as never, files });
-    const [one, two] = attach.mock.calls.map(([, , resolve]) => resolve as (paths: string[]) => Promise<string[]>);
-    expect((await one!([GRAPH_ENTRY]))[0]).not.toBe((await two!([GRAPH_ENTRY]))[0]);
-  });
-
-  it("says which file the run did not write", async () => {
-    await attachFiles("preview-1", { engine: engine() as never, files });
-    const resolve = attach.mock.calls[0]![2] as (paths: string[]) => Promise<string[]>;
-    await expect(resolve(["edge/knows/adj_list/chunk0"])).rejects.toThrow("edge/knows/adj_list/chunk0");
-  });
-
-  it("is a graph/unreadable when the files do not read as GraphAr, and gives back what it registered", async () => {
-    attach.mockImplementationOnce(async (_e, _name, resolve: (paths: string[]) => Promise<string[]>) => {
-      await resolve([GRAPH_ENTRY]);
-      throw new GraphArError("invalid", "graph.graph.yml: a version other than gar/v1");
-    });
-    const e = engine();
-    await expect(attachFiles("preview-1", { engine: e as never, files, signal })).rejects.toMatchObject({
-      code: "graph/unreadable",
-      message: "graph.graph.yml: a version other than gar/v1",
-      cause: expect.any(GraphArError),
-    });
-    expect(e.registered).toEqual([]);
-  });
 });
 
 describe("a job's graph, attached under its credential", () => {

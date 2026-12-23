@@ -11,7 +11,6 @@ import {
   Network,
   Plus,
   Settings2,
-  Sparkles,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -198,7 +197,6 @@ function useEntries(): Entry[] {
       ...(editor
         ? [
             { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", href: "/graphs/new", icon: Plus },
-            { value: "new:assistant", label: `New ${lower(WORDS.graph)} with the assistant`, group: "Create", href: "/graphs/new/assistant", icon: Sparkles },
             { value: "new:import", label: "Import RDF", group: "Create", href: "/graphs/new/import", icon: FileInput },
             { value: "new:connection", label: "New connection", group: "Create", href: "/connections/new", icon: Plus },
           ]

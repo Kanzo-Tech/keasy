@@ -8,16 +8,7 @@ import { create } from "zustand";
 
 import type { Program } from "@/lib/fossil/program";
 
-/**
- * How the graph is made: its program written in the studio, or by the assistant's guided chat, or no
- * program at all — RDF imported as it is. The assistant and the import are pages of their own.
- */
-export type CreationMode = "studio" | "assistant";
-
 interface GraphEditorState {
-  /** `null` until the editor has chosen how to write the program. */
-  creationMode: CreationMode | null;
-
   script: string;
   /** The documents kept beside the program (`Program.documents`): the assistant's types, or none. */
   documents: Program["documents"];
@@ -27,9 +18,8 @@ interface GraphEditorState {
   /** The output's folder under the sink; `null` follows the name's slug. */
   folder: string | null;
 
-  setCreationMode: (mode: CreationMode | null) => void;
   setScript: (script: string) => void;
-  /** A program and its documents, as the assistant hands one over. */
+  /** A program and its documents, as the Assistant writes one. */
   setProgram: (program: Program) => void;
   setName: (name: string) => void;
   setSinkConnectionId: (id: string | null) => void;
@@ -63,7 +53,6 @@ export const TEMPLATE = `// A graph from your files, in three steps.
 `;
 
 const EMPTY = {
-  creationMode: null,
   script: TEMPLATE,
   documents: {},
   name: "",
@@ -74,7 +63,6 @@ const EMPTY = {
 export const useGraphEditorStore = create<GraphEditorState>((set) => ({
   ...EMPTY,
 
-  setCreationMode: (creationMode) => set({ creationMode }),
   setScript: (script) => set({ script }),
   setProgram: ({ script, documents }) => set({ script, documents }),
   setName: (name) => set({ name }),
@@ -82,6 +70,6 @@ export const useGraphEditorStore = create<GraphEditorState>((set) => ({
   setFolder: (folder) => set({ folder }),
 
   restoreDraft: ({ script, documents }, name, sinkConnectionId, folder) =>
-    set({ script, documents, name, sinkConnectionId, folder, creationMode: "studio" }),
+    set({ script, documents, name, sinkConnectionId, folder }),
   reset: () => set(EMPTY),
 }));

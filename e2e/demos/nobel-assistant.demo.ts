@@ -6,129 +6,128 @@ import { demo } from "./record";
 
 /** The Nobel example's connection, as the dev stack names it, and its six files. */
 const CONNECTION = "Nobel laureates";
-const FILES = ["laureates", "awards", "categories", "institutions", "affiliations", "countries"];
+const FILES = [
+  "laureates",
+  "awards",
+  "categories",
+  "institutions",
+  "affiliations",
+  "countries",
+];
 
 const ABOUT = "Nobel prizes: who won them, in what, and where they worked";
 
 /** The option fossil chooses for the one ambiguity, taken as an assumption: the build waits on nothing. */
 const ONE = "Only a link: awards → institutions";
 
-/**
- * Two of the questions on offer, written from fossil's profile as Ask's specs: asked with no model. The
- * first is asked on its own as soon as the preview can answer, so the panel never opens empty.
- */
-const BY_CATEGORY = "Which category has the most awards?";
-const BY_LAUREATE = "Which laureate has the most awards?";
-
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
 
-/** The composer's +, which lists the connections and then a connection's files. */
-const plus = (page: Page) => page.getByRole("button", { name: "Add files" });
+/** Above the composer's field: a page of ⌘K with every file of every connection. */
+const add = (page: Page) =>
+  page.getByRole("button", { name: "Add from a connection" });
 
-/** The preview's answers, once each kept question has its card and none is being replaced. */
-async function answered(page: Page): Promise<number> {
-  const answers = page.locator("[data-preview-answers]");
-  if ((await page.locator("[data-stale]").count()) > 0) return -1;
-  return answers.locator('[data-slot="answer-card"]').count();
-}
+/** The Assistant's plan in the conversation, which asks before it builds. */
+const plan = (page: Page) => page.locator("[data-plan]");
 
 /**
- * The guided assistant over the Nobel example, as one thread, from the files to Ask: the files picked on
- * the composer's + (*Select all* in the connection's files), what they are about typed and sent with them,
- * what is in them under the panel's *Data*, the first question on offer answered under its *Preview* on
- * its own and a second taken, both over the first 200 rows, the one ambiguity taken as an assumption that
- * blocks nothing, then the whole graph built (*Build the graph*) and asked in Discover.
+ * New graph with the Nobel example, described: the files added from ⌘K's *Add from a connection*, what
+ * they are about sent with them, the program written in the editor while the Assistant docks beside it,
+ * the one ambiguity taken as an assumption, the plan approved in the conversation (**Build**), and the
+ * graph opened in Discover and asked.
  *
- * The model is a double (`support/model.ts`), as the e2e suite's is, and nothing here asks it: the
- * names, the program and the questions on offer are written from fossil's profile, and a question
- * taken from the offer is asked as its spec. Everything else is
- * the stack's: the profile is fossil's over the files in the store, the program is checked by fossil,
- * the preview and the build are runs on the page's engine, and every answer is read from the graph.
+ * The model is a double (`support/model.ts`), as the e2e suite's is, and nothing here asks it: the names
+ * and the program are written from fossil's profile. Everything else is the stack's: the profile is
+ * fossil's over the files in the store, the program is checked by fossil, and the build is a run on the
+ * page's engine.
  *
- * Written against `web/…/assistant/` (`source-bar.tsx`, `turns.tsx`, `panel.tsx`) without a browser to
- * run it in: the selectors below are read from those components, not observed.
+ * Written against `web/…/graphs/new/` (`graph-studio.tsx`, `assistant/source-bar.tsx`,
+ * `assistant/turns.tsx`) without a browser to run it in: the selectors below are read from those
+ * components, not observed.
  */
-demo("nobel-assistant", "The guided assistant: the Nobel files to a preview in the chat, a graph built, then Ask", {
-  // The composer is at the bottom of the chat.
-  subtitles: "top",
-  async arrange({ page }) {
-    // The double goes on the next load.
-    await page.goto("/graphs");
-    // At a model's pace, so each turn arrives on camera rather than all at once.
-    await scriptModel(page, { turns: [], pace: PACE });
-    await page.goto("/graphs/new/assistant");
-    // The composer's +, before anything is picked.
-    await expect(plus(page)).toBeVisible();
-    return { page };
-  },
+demo(
+  "nobel-assistant",
+  "New graph, described: the Nobel files to a program in the editor, built on approval, then Ask",
+  {
+    // The composer is in the middle of the start, and at the bottom of the dock.
+    subtitles: "top",
+    async arrange({ page }) {
+      // The double goes on the next load.
+      await page.goto("/graphs");
+      // At a model's pace, so each turn arrives on camera rather than all at once.
+      await scriptModel(page, { turns: [], pace: PACE });
+      await page.goto("/graphs/new");
+      await expect(add(page)).toBeVisible();
+      return { page };
+    },
 
-  steps: ({ page }, { env }) => [
-    {
-      subtitle: "Pick the files on the composer",
-      async action() {
-        // The + lists the connections; the connection opens to its files, and stays open while they are picked.
-        await plus(page).click();
-        await page.getByRole("menuitem", { name: CONNECTION, exact: true }).click();
-        await page.getByRole("menuitemcheckbox", { name: "Select all" }).click();
-        await page.keyboard.press("Escape");
+    steps: ({ page }, { env }) => [
+      {
+        subtitle: "Add the files from a connection",
+        async action() {
+          await add(page).click();
+          const search = page.getByPlaceholder(
+            "Search the files in every connection…",
+          );
+          await search.fill(`@${CONNECTION}/`);
+          for (const file of FILES) {
+            await search.fill(`@${CONNECTION}/ ${file}`);
+            await search.press("Enter");
+          }
+          await page
+            .getByRole("button", { name: `Done · ${FILES.length}` })
+            .click();
+        },
+        // Three cards, then the rest of the connection as one.
+        check: () =>
+          expect(page.locator("[data-file-card]").last()).toContainText(
+            `+${FILES.length - 3} more files`,
+          ),
       },
-      // Three cards, then the rest of the connection as one.
-      check: () => expect(page.locator("[data-file-card]").last()).toContainText(`+${FILES.length - 3} more files`),
-    },
-    {
-      subtitle: "Say what it is about, and send",
-      async action() {
-        const about = page.getByRole("textbox", { name: "What is this data about?" });
-        await about.pressSequentially(ABOUT, { delay: 25 });
-        await about.press("Enter");
+      {
+        subtitle: "Say what it is about, and send",
+        async action() {
+          const about = page.getByRole("textbox", {
+            name: "What is this data about?",
+          });
+          await about.pressSequentially(ABOUT, { delay: 25 });
+          await about.press("Enter");
+        },
+        // The editor opens with the Assistant docked beside it, and the first message is the files and what they are about.
+        check: () =>
+          expect(page.locator("[data-reply]").first()).toContainText(ABOUT),
       },
-      // The first message is the files and what they are about; the panel opens beside it.
-      check: () => expect(page.locator("[data-reply]").first()).toContainText(ABOUT),
-    },
-    {
-      subtitle: "What is in your data, beside the conversation",
-      // The panel turns to Preview once the preview is ready, which may be before this step: what the
-      // files hold is under Data.
-      async action() {
-        const panel = page.getByRole("complementary", { name: "Your graph" });
-        await expect(panel).toBeVisible();
-        await panel.getByRole("tab", { name: "Data" }).click();
+      {
+        subtitle:
+          "The program is written in the editor, beside the conversation",
+        check: () => expect(plan(page)).toBeVisible({ timeout: 60_000 }),
+        poster: true,
       },
-      check: () => expect(page.locator("[data-things] > li")).toHaveCount(FILES.length, { timeout: 60_000 }),
-    },
-    {
-      subtitle: "The first question is answered on its own",
-      check: () => expect(page.locator("[data-question]").first()).toHaveText(BY_CATEGORY, { timeout: 60_000 }),
-    },
-    {
-      subtitle: "Take another it suggests",
-      action: () => page.getByRole("button", { name: BY_LAUREATE }).click(),
-      check: () => expect(page.locator("[data-question]")).toHaveCount(2),
-    },
-    {
-      subtitle: "Each question answered over the first 200 rows",
-      action: () => expect(page.locator("[data-checkpoint]")).toBeVisible({ timeout: 60_000 }),
-      check: () => expect.poll(() => answered(page), { timeout: 60_000 }).toBe(2),
-      poster: true,
-    },
-    {
-      subtitle: "What has no single answer is assumed, and can be changed",
-      action: () => expect(page.locator("[data-assumption]").first()).toContainText(ONE),
-      check: () => expect(page.getByRole("button", { name: "Build the graph" })).toBeEnabled(),
-    },
-    {
-      subtitle: "Build the graph",
-      action: () => page.getByRole("button", { name: "Build the graph" }).click(),
-      check: () => expect(page.getByText("Your graph is ready to explore.")).toBeVisible({ timeout: 120_000 }),
-    },
-    {
-      subtitle: "Ask your data, in Discover",
-      action: () => page.getByRole("link", { name: "Ask your data" }).click(),
-      async check() {
-        await expect(page).toHaveURL(/\/graphs\/[^/]+\/discover/);
-        await env.getHarness(AskPanel);
+      {
+        subtitle: "What has no single answer is assumed, and can be changed",
+        check: () =>
+          expect(page.locator("[data-assumption]").first()).toContainText(ONE),
       },
-    },
-  ],
-});
+      {
+        subtitle: "It asks before it builds",
+        action: () =>
+          plan(page)
+            .getByRole("button", { name: "Build", exact: true })
+            .click(),
+        check: () =>
+          expect(
+            plan(page).getByRole("link", { name: "Open in Discover" }),
+          ).toBeVisible({ timeout: 120_000 }),
+      },
+      {
+        subtitle: "Ask your data, in Discover",
+        action: () =>
+          plan(page).getByRole("link", { name: "Open in Discover" }).click(),
+        async check() {
+          await expect(page).toHaveURL(/\/graphs\/[^/]+\/discover/);
+          await env.getHarness(AskPanel);
+        },
+      },
+    ],
+  },
+);

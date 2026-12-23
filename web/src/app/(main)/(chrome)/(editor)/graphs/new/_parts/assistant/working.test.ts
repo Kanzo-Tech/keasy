@@ -10,7 +10,6 @@ const read: WorkingFacts = {
   failures: [],
   program: scriptOnly("program"),
   writing: false,
-  preview: "ready",
   build: null,
 };
 
@@ -21,7 +20,6 @@ describe("the line while the assistant works", () => {
     expect(workingOf({ ...read, decisions: null })).toBe("Naming the kinds of thing");
     expect(workingOf({ ...read, program: null })).toBe("Writing the program");
     expect(workingOf({ ...read, writing: true })).toBe("Writing the program");
-    expect(workingOf({ ...read, preview: "running" })).toBe("Running the preview");
     expect(workingOf({ ...read, build: { state: "building", graphId: "g" } })).toBe("Building the graph from every row");
   });
 

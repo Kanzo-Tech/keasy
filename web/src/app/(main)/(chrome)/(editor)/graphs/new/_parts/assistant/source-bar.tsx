@@ -1,24 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookMarked, Database, FileText, Plus, X } from "lucide-react";
+import { useSuspenseQueries } from "@tanstack/react-query";
+import { BookMarked, Check, FileText, Plus, X } from "lucide-react";
 import { PromptInputHeader } from "@kanzo-tech/ai";
 import {
+  Button,
+  Command,
+  CommandContent,
+  CommandEmpty,
+  CommandFooter,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+  createListCollection,
   FormatByte,
   InputGroupButton,
-  Menu,
-  MenuCheckboxItem,
-  MenuContent,
-  MenuGroup,
-  MenuSeparator,
-  MenuSub,
-  MenuSubContent,
-  MenuSubTrigger,
-  MenuTrigger,
+  Kbd,
+  Spinner,
 } from "@kanzo-tech/ui";
-import { ProblemView } from "@/components/problem-view";
-import type { StorageConnection } from "@/lib/connections";
+import { closePalette, openPalette, PaletteInput, PalettePage } from "@/components/command-palette";
 import { connectionNode, type SourceBranch, type SourceFile } from "../sources";
 import type { AssistantData } from "./model";
 
@@ -39,8 +41,8 @@ const split = (id: string) => {
 };
 
 /**
- * Above the composer's field, on the left: one **+** (`AddFiles`), as Claude's composer has, and what
- * is picked beside it as **file cards** — *awards.csv*, then *+4 more files · Nobel laureates* — each
+ * Above the composer's field, on the left: **Add from a connection** (`AddFiles`), a page of ⌘K, and
+ * what is picked beside it as **file cards** — *awards.csv*, then *+4 more files · Nobel laureates* — each
  * with a cross (docs/design/assistant.md, *One +, as Claude's*). A connection's vocabulary comes with
  * its data, as a card of its own (*Vocabulary · comes with Nobel laureates*), which the person may
  * remove.
@@ -110,86 +112,122 @@ async function filesUnder(node: SourceBranch, list: SourceBarProps["list"]): Pro
 
 export type AddFilesProps = Pick<SourceBarProps, "connections" | "list" | "selected" | "onPick">;
 
+/** The ⌘K page *Add from a connection* is: the same page Import RDF opens, over the files fossil reads. */
+const PAGE = "add-from-a-connection";
+
 /**
- * The **+**: a menu, as Claude's is — *From a connection*, each connection a submenu of its files,
- * every folder's included, each checked when picked. It stays open as files are checked.
+ * **Add from a connection**: a page of ⌘K with every file the workspace's sources hold that fossil
+ * reads — data and vocabularies — in one search, grouped by connection, each checked when picked. The
+ * page stays open as files are picked; **Done** closes it. Data picked brings its connection's
+ * vocabulary with it: the two are one dataset.
  */
 export function AddFiles({ connections, list, selected, onPick }: AddFilesProps) {
-  // Arrived from a connection just made (`?connection=`): the menu opens on its files. Outside the
+  // Arrived from a connection just made (`?connection=`): the page opens on its files. Outside the
   // router (a test) there are no params.
-  const opening = useSearchParams()?.get("connection");
+  const opening = useSearchParams()?.get("connection") ?? null;
   const opened = connections.some((c) => c.name === opening);
+  useEffect(() => {
+    if (opened) openPalette(PAGE);
+  }, [opened]);
   return (
-    <Menu closeOnSelect={false} defaultOpen={opened} positioning={{ placement: "top-start" }}>
-      <MenuTrigger asChild>
-        <InputGroupButton aria-label="Add files" size="icon-sm" variant="ghost">
-          <Plus />
-        </InputGroupButton>
-      </MenuTrigger>
-      <MenuContent className="w-60">
-        <MenuGroup heading="From a connection">
-          {connections.map((c) => (
-            <MenuSub closeOnSelect={false} defaultOpen={opened && c.name === opening} key={c.name} lazyMount unmountOnExit>
-              <MenuSubTrigger>
-                <Database aria-hidden className="text-muted-foreground" />
-                <span className="flex-1 truncate">{c.name}</span>
-              </MenuSubTrigger>
-              <MenuSubContent className="max-h-80 w-72 overflow-y-auto">
-                <Files connection={c} list={list} onPick={onPick} selected={selected} />
-              </MenuSubContent>
-            </MenuSub>
-          ))}
-        </MenuGroup>
-      </MenuContent>
-    </Menu>
+    <>
+      <InputGroupButton onClick={() => openPalette(PAGE)} size="sm" variant="ghost">
+        <Plus />
+        Add from a connection
+      </InputGroupButton>
+      <PalettePage id={PAGE} title="Add from a connection">
+        <Suspense
+          fallback={
+            <div className="grid h-40 place-items-center">
+              <Spinner className="text-muted-foreground" />
+            </div>
+          }
+        >
+          <Files
+            connections={connections}
+            initial={opened ? `@${opening}/` : ""}
+            list={list}
+            onPick={onPick}
+            selected={selected}
+          />
+        </Suspense>
+      </PalettePage>
+    </>
   );
 }
 
-type Listed = { state: "loading" } | { state: "failed"; problem: unknown } | { state: "listed"; files: SourceFile[] };
-
-/** A connection's files, listed as its submenu opens: *Select all*, then each file, checked when picked. */
-function Files({ connection, list, selected, onPick }: { connection: StorageConnection } & Pick<SourceBarProps, "list" | "selected" | "onPick">) {
-  const [listed, setListed] = useState<Listed>({ state: "loading" });
-  useEffect(() => {
-    let live = true;
-    filesUnder(connectionNode(connection), list).then(
-      (files) => live && setListed({ state: "listed", files }),
-      (problem: unknown) => live && setListed({ state: "failed", problem }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [connection, list]);
-
-  if (listed.state === "loading") return <p className="px-2 py-1.5 text-muted-foreground text-sm">Listing the files…</p>;
-  if (listed.state === "failed") return <ProblemView error={listed.problem} />;
-  const { files } = listed;
-  if (files.length === 0) return <p className="px-2 py-1.5 text-muted-foreground text-sm">No files here that can be read.</p>;
-  const toggle = (file: SourceFile, on: boolean) => {
-    // Data picked brings the connection's vocabulary with it: the two are one dataset.
-    const brought = on && !file.vocabulary ? files.filter((f) => f.vocabulary && !selected.has(f.id)) : [];
+/** The page's list: every readable file of every connection, found by its connection, folder or name. */
+function Files({ connections, list, selected, onPick, initial }: AddFilesProps & { initial: string }) {
+  const listings = useSuspenseQueries({
+    queries: connections.map((c) => ({
+      queryKey: ["assistant", "files", c.name],
+      queryFn: () => filesUnder(connectionNode(c), list),
+      staleTime: 60_000,
+    })),
+  });
+  const files = useMemo(() => listings.flatMap((l) => l.data), [listings]);
+  const [text, setText] = useState(initial);
+  const found = useMemo(() => {
+    const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
+    return files.filter((f) => terms.every((t) => f.reference.toLowerCase().includes(t)));
+  }, [files, text]);
+  const collection = useMemo(
+    () =>
+      createListCollection({
+        items: found,
+        itemToValue: (f) => f.id,
+        itemToString: (f) => f.reference,
+        groupBy: (f) => `@${split(f.id).connection}`,
+      }),
+    [found],
+  );
+  const toggle = (file: SourceFile) => {
+    const on = !selected.has(file.id);
+    const connection = split(file.id).connection;
+    const brought =
+      on && !file.vocabulary ? files.filter((f) => f.vocabulary && split(f.id).connection === connection && !selected.has(f.id)) : [];
     onPick([file, ...brought], on);
   };
   return (
-    <>
-      <MenuCheckboxItem checked={files.every((f) => selected.has(f.id))} onCheckedChange={(on) => onPick(files, on === true)} value="all">
-        Select all
-      </MenuCheckboxItem>
-      <MenuSeparator />
-      {files.map((file) => (
-        <MenuCheckboxItem
-          checked={selected.has(file.id)}
-          key={file.id}
-          onCheckedChange={(on) => toggle(file, on === true)}
-          title={split(file.id).path}
-          value={file.id}
-        >
-          <span className="flex-1 truncate">{split(file.id).path}</span>
-          <span className="text-muted-foreground text-xs tabular-nums">
-            <FormatByte value={file.size} />
-          </span>
-        </MenuCheckboxItem>
-      ))}
-    </>
+    <Command
+      collection={collection}
+      inputValue={text}
+      onInputValueChange={(d) => setText(d.inputValue)}
+      onValueChange={(d) => {
+        const file = files.find((f) => f.id === d.value[0]);
+        if (file) toggle(file);
+      }}
+    >
+      <PaletteInput placeholder="Search the files in every connection…" />
+      <CommandContent>
+        <CommandEmpty>{text ? `No file matches “${text}”.` : "No connection holds a file that can be read."}</CommandEmpty>
+        <CommandList>
+          {collection.group().map(([group, items]) => (
+            <CommandGroup heading={group} key={group}>
+              {items.map((file) => {
+                const Icon = selected.has(file.id) ? Check : file.vocabulary ? BookMarked : FileText;
+                return (
+                  <CommandItem item={file} key={file.id}>
+                    <Icon aria-label={selected.has(file.id) ? "Added" : undefined} aria-hidden={!selected.has(file.id)} className={selected.has(file.id) ? "text-primary" : undefined} />
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">{split(file.id).path}</span>
+                    <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+                      <FormatByte value={file.size} />
+                    </span>
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandContent>
+      <CommandFooter>
+        <span className="flex items-center gap-1.5">
+          <Kbd>↵</Kbd> to add or remove
+        </span>
+        <Button onClick={closePalette} size="sm">
+          Done{selected.size > 0 ? ` · ${selected.size}` : ""}
+        </Button>
+      </CommandFooter>
+    </Command>
   );
 }

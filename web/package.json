@@ -35,7 +35,7 @@
     "@kanzo-tech/llm": "^0.58.0",
     "@kanzo-tech/mosaic": "^0.58.0",
     "@kanzo-tech/navigation": "^0.58.0",
-    "@kanzo-tech/rudof-wasm": "^0.4.8",
+    "@kanzo-tech/shacl-sql": "^0.1.0",
     "@kanzo-tech/shared": "^0.58.0",
     "@kanzo-tech/theme": "^0.58.0",
     "@kanzo-tech/ui": "^0.58.0",

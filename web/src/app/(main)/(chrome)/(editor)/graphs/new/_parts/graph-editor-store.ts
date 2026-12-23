@@ -34,16 +34,8 @@ interface GraphEditorState {
   reset: () => void;
 }
 
-/**
- * What a new program starts as: one line on the two ways to begin it, so the editor does not open
- * blank and does not explain Fossil either — the Assistant beside it writes a whole one. Kept apart
- * from an edit: a program still this is not saved as a draft.
- */
-export const TEMPLATE = `// Type @ to pick a file, or add files in the Assistant and it writes the program.
-`;
-
 const EMPTY = {
-  script: TEMPLATE,
+  script: "",
   documents: {},
   name: "",
   sinkConnectionId: null,

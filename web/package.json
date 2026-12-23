@@ -31,7 +31,7 @@
     "@kanzo-tech/analytics": "^0.58.0",
     "@kanzo-tech/auth": "^0.58.0",
     "@kanzo-tech/graph": "^0.58.0",
-    "@kanzo-tech/graphar": "^0.1.0-alpha.9",
+    "@kanzo-tech/graphar": "^0.1.0-alpha.10",
     "@kanzo-tech/llm": "^0.58.0",
     "@kanzo-tech/mosaic": "^0.58.0",
     "@kanzo-tech/navigation": "^0.58.0",

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { AnswerAdded } from "@kanzo-tech/ai/data";
-import { ScrollArea, Skeleton } from "@kanzo-tech/ui";
+import { ScrollArea, ShellHeader, Skeleton } from "@kanzo-tech/ui";
 import type { Pattern } from "@kanzo-tech/graphar";
 import { patternKey } from "@kanzo-tech/mosaic";
 import { Dashboard, RelationPicker } from "@kanzo-tech/analytics";
@@ -115,10 +115,10 @@ function SavedDashboard({ relation, onRelationChange, shown }: DashboardViewProp
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1">
+      <ShellHeader className="min-h-10 flex-row items-center gap-2 px-3 py-1">
         <RelationPicker className="min-w-0" graph={graph} onValueChange={onRelationChange} value={relation} />
         {saved && <SavedBy className="ms-auto shrink-0" of={saved} />}
-      </div>
+      </ShellHeader>
       <ScrollArea className="min-h-0 flex-1" ref={board}>
         <Dashboard
           className="p-4"

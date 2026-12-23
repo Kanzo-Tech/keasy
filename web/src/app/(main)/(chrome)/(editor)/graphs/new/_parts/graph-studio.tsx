@@ -38,6 +38,7 @@ import type { Diagnostic, Format } from "@fossil-lang/types";
 import { $api, http, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
 import { ModelStatus } from "@/components/model-status";
+import { GraphOutput } from "@/components/graph-output";
 import { ProblemView } from "@/components/problem-view";
 import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
@@ -59,7 +60,6 @@ import { folderProblem, folderSlug } from "./folder";
 import { useGraphEditorStore } from "./graph-editor-store";
 import { everyFile } from "./sources";
 import { type EditorApi, StudioEditor } from "./studio-editor";
-import { StudioOutput } from "./studio-output";
 import { useBuild } from "./use-build";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
@@ -527,12 +527,12 @@ function Studio({
         />
         <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
         <span className="ms-auto" />
-        <StudioOutput
-          connections={connections}
+        <GraphOutput
           folder={folder}
           invalid={!!folderError}
           onSink={(sink) => store.setSinkConnectionId(sink)}
           sink={destination}
+          sinks={sinks}
         />
         {/* Pressing the open panel's icon again collapses the dock. */}
         <ShellDockSwitcher aria-label="Panels" onValueChange={setDock} value={dock}>

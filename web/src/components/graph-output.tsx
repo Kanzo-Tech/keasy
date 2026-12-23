@@ -20,27 +20,26 @@ import type { StorageConnection } from "@/lib/connections";
 const PAGE = "graph-output";
 
 /**
- * Where the graph's output is written — a sink, and a folder under it — said quietly in the status
- * bar, as an editor's footer says a file's path: the connection's icon, then `@Workspace output/nobel/`. Pressed, it opens the
- * ⌘K page *Graph output*, the writable connections to pick one of. The folder follows the graph's
- * name. `invalid` marks it when Build is held up by where it lands.
+ * Where a graph's output is written — a sink, and a folder under it — said quietly in a status bar,
+ * as an editor's footer says a file's path: the connection's icon, then `@Workspace output/nobel/`.
+ * Pressed, it opens the ⌘K page *Graph output*, the writable connections (`sinks`) to pick one of.
+ * The folder follows the graph's name. `invalid` marks it when building is held up by where it lands.
+ * New graph's and Import RDF's are this one.
  */
-export function StudioOutput({
-  connections,
+export function GraphOutput({
+  sinks,
   sink,
   folder,
-  invalid,
+  invalid = false,
   onSink,
 }: {
-  connections: readonly StorageConnection[];
+  sinks: readonly StorageConnection[];
   /** The sink chosen, by name, or `null` while none is. */
   sink: string | null;
   folder: string;
-  invalid: boolean;
+  invalid?: boolean;
   onSink: (sink: string) => void;
 }) {
-  // Only a writable connection can hold output: keasy models that as `direction: "sink"`.
-  const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
   const chosen = sinks.find((c) => c.name === sink);
   return (
     <>

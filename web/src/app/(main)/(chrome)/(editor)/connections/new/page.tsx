@@ -128,7 +128,6 @@ function NewConnection() {
           <ArrowLeft />
         </Button>
         <Editable
-          className="w-auto min-w-0 max-w-md"
           invalid={!!problem}
           onValueChange={({ value }) => {
             reset();
@@ -138,11 +137,11 @@ function NewConnection() {
           translations={{ input: "Name", edit: "Rename" }}
           value={name}
         >
-          <EditableArea className="w-auto">
+          <EditableArea>
             <EditableInput asChild>
-              <Input autoComplete="off" size="sm" spellCheck={false} />
+              <Input autoComplete="off" spellCheck={false} />
             </EditableInput>
-            <EditablePreview size="sm" variant="ghost" />
+            <EditablePreview />
           </EditableArea>
         </Editable>
         <Button

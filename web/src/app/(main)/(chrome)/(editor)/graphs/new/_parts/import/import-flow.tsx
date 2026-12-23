@@ -189,17 +189,16 @@ export function ImportPage() {
           <ArrowLeft />
         </Button>
         <Editable
-          className="w-auto min-w-0 max-w-md"
           onValueChange={({ value }) => setName(value)}
           placeholder={suggested}
           translations={{ input: "Name", edit: "Rename" }}
           value={name}
         >
-          <EditableArea className="w-auto">
+          <EditableArea>
             <EditableInput asChild>
-              <Input autoComplete="off" size="sm" spellCheck={false} />
+              <Input autoComplete="off" spellCheck={false} />
             </EditableInput>
-            <EditablePreview size="sm" variant="ghost" />
+            <EditablePreview />
           </EditableArea>
         </Editable>
         <Button className="ms-auto" disabled={!current || busy !== null} onClick={build} size="sm">

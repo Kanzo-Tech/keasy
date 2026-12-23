@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { createContext, use, useEffect, useRef, useState } from "react";
+import { createContext, use, useEffect, useState } from "react";
 import {
   BarChart3Icon,
   DatabaseIcon,
@@ -64,7 +64,7 @@ import { Boundary } from "@/components/boundary";
 import { usePreloadModel } from "@/lib/ai";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
-import { capture, remember, visit } from "@/lib/recents";
+import { visit } from "@/lib/recents";
 
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
@@ -138,39 +138,11 @@ export default function DiscoverPage({ params }: { params: Promise<{ id: string 
  */
 const GraphFailure = createContext<unknown>(undefined);
 
-/**
- * The canvas as it was left, kept for the dashboard's card of this graph (`lib/recents`). Not taken
- * on the way out: the canvas has been torn down by then.
- */
-function useCanvasPicture(id: string) {
-  const root = useRef<HTMLDivElement>(null);
-  const drawn = useGraphState((s) => s.status === "idle");
-  const settled = useGraphState((s) => s.motion === "settled");
-  useEffect(() => {
-    if (!drawn) return;
-    const take = () => {
-      const picture = root.current && capture(root.current);
-      if (picture) remember(id, picture);
-    };
-    // While the layout still moves, every few seconds, so leaving early still leaves a picture;
-    // once it rests, that picture.
-    const first = setTimeout(take, settled ? 600 : 2000);
-    const every = settled ? undefined : setInterval(take, 5000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(every);
-    };
-  }, [id, drawn, settled]);
-  return root;
-}
-
 /** The Graph view: the canvas, its toolbar and legend, and what it failed with. */
-function GraphRegion({ id }: { id: string }) {
+function GraphRegion() {
   const failed = useGraphState((s) => s.status === "failed");
   const failure = use(GraphFailure);
-  const picture = useCanvasPicture(id);
   return (
-    <div className="absolute inset-0" ref={picture}>
     <GraphCanvas className="absolute inset-0">
       <GraphToolbar className="absolute end-2 top-2 z-10" />
       <GraphLegend className="absolute start-2 bottom-2 z-10" />
@@ -180,7 +152,6 @@ function GraphRegion({ id }: { id: string }) {
         </div>
       </Show>
     </GraphCanvas>
-    </div>
   );
 }
 
@@ -321,7 +292,7 @@ function Workspace({ id }: { id: string }) {
           <ResizablePanel className="relative min-w-0 overflow-hidden" id="canvas">
             <ShellMain className="flex size-full min-h-0 flex-col bg-background">
               <div className="relative min-h-0 flex-1">
-                {view === "graph" && <GraphRegion id={id} />}
+                {view === "graph" && <GraphRegion />}
                 {/* Hidden, not unmounted, in Graph view: its filters keep filtering the page and stay
                     in the bar as they are drawn in Dashboard, and its charts ask nothing until it is
                     shown again. */}

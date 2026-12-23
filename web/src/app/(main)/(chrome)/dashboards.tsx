@@ -35,7 +35,7 @@ import { settled } from "@/lib/api/settled";
 import { builtFrom, EXAMPLES, sourcesOf, type Example } from "@/lib/examples";
 import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { hasRunningGraphs, pollWhile, STATUS } from "@/lib/graphs";
-import { useThumbnail, useVisits } from "@/lib/recents";
+import { useVisits } from "@/lib/recents";
 import { ago, formatGraphDuration, initials } from "@/lib/ui/format";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { Boundary } from "@/components/boundary";
@@ -200,62 +200,6 @@ function Body() {
   );
 }
 
-/** The canvas as it was last left in Discover, or a constellation of its own for a graph not opened here. */
-function Picture({ graph, className, fallback }: { graph: Graph; className?: string; fallback?: React.ReactNode }) {
-  const picture = useThumbnail(graph.id);
-  return (
-    <div className={`relative overflow-hidden bg-muted/40 ${className ?? ""}`}>
-      {picture ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a data URL this browser kept
-        <img alt="" className="size-full object-cover" src={picture} />
-      ) : (
-        (fallback ?? <Constellation seed={graph.id} />)
-      )}
-    </div>
-  );
-}
-
-/** A small random number source, the same for the same seed. */
-function seeded(seed: string) {
-  let h = 2166136261;
-  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^= h >>> 16) >>> 0) / 4294967296;
-  };
-}
-
-/** A graph drawn from the graph's id: the same picture every time, until Discover keeps a real one. */
-function Constellation({ seed }: { seed: string }) {
-  const { nodes, links } = useMemo(() => {
-    const random = seeded(seed);
-    const nodes = Array.from({ length: 40 }, () => {
-      const a = random() * Math.PI * 2;
-      const r = Math.sqrt(random()) * 34;
-      return { x: 50 + Math.cos(a) * r * 1.6, y: 50 + Math.sin(a) * r, c: 1 + Math.floor(random() * 3), s: 0.5 + random() * 1.1 };
-    });
-    const links = nodes.flatMap((n, i) =>
-      nodes
-        .map((m, j) => ({ j, d: (m.x - n.x) ** 2 + (m.y - n.y) ** 2 }))
-        .filter(({ j }) => j > i)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 2)
-        .map(({ j }) => [i, j] as const),
-    );
-    return { nodes, links };
-  }, [seed]);
-  return (
-    <svg aria-hidden className="size-full bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:14px_14px]" preserveAspectRatio="xMidYMid slice" viewBox="0 0 100 100">
-      {links.map(([a, b]) => (
-        <line key={`${a}-${b}`} stroke="var(--muted-foreground)" strokeOpacity={0.35} strokeWidth={0.25} x1={nodes[a].x} x2={nodes[b].x} y1={nodes[a].y} y2={nodes[b].y} />
-      ))}
-      {nodes.map((n, i) => (
-        <circle cx={n.x} cy={n.y} fill={`var(--chart-${n.c})`} fillOpacity={0.85} key={i} r={n.s} />
-      ))}
-    </svg>
-  );
-}
-
 function Status({ graph }: { graph: Graph }) {
   const status = STATUS[graph.status];
   return (
@@ -286,39 +230,32 @@ function Byline({ graph }: { graph: Graph }) {
   );
 }
 
-/** The graph last explored here: its picture, what it holds, and the way back in. */
+/** The graph last explored here: what it holds, and the way back in. */
 function Resume({ graph }: { graph: Graph }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Continue exploring</h2>
-      <div className="grid overflow-hidden rounded-xl border bg-card md:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-        <Link aria-label={`Explore ${name(graph)}`} className="block" href={exploreHref(graph)}>
-          <Picture className="aspect-[16/9] w-full md:aspect-auto md:h-60" graph={graph} />
-        </Link>
-        <div className="flex min-w-0 flex-col gap-3 border-t p-4 md:border-t-0 md:border-l">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="line-clamp-2 font-semibold text-lg leading-snug">
-                <Link className="hover:underline" href={exploreHref(graph)}>
-                  {name(graph)}
-                </Link>
-              </h3>
-              <Sources graph={graph} />
-            </div>
-            <span className="shrink-0">
-              <Status graph={graph} />
-            </span>
+      <Link
+        className="group flex flex-col gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/25"
+        href={exploreHref(graph)}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h3 className="truncate font-semibold text-lg leading-snug">{name(graph)}</h3>
+            <Sources graph={graph} />
           </div>
-          <Boundary fallback={<Skeleton className="h-28 w-full" />}>
-            <GraphProvider graphId={graph.id}>
-              <Holds graph={graph} />
-            </GraphProvider>
-          </Boundary>
-          <div className="mt-auto">
-            <Byline graph={graph} />
-          </div>
+          <span className="flex shrink-0 items-center gap-1 text-primary text-sm">
+            {WORDS.explore}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
         </div>
-      </div>
+        <Boundary fallback={<Skeleton className="h-24 w-full" />}>
+          <GraphProvider graphId={graph.id}>
+            <Holds graph={graph} />
+          </GraphProvider>
+        </Boundary>
+        <Byline graph={graph} />
+      </Link>
     </section>
   );
 }
@@ -333,6 +270,7 @@ function Holds({ graph }: { graph: Graph }) {
   const edges = attached.edgeTypes.reduce((n, e) => n + e.count, 0);
   return (
     <div className="flex flex-col gap-3">
+      <Mix types={types} />
       <div className="flex flex-wrap gap-1.5">
         {types.slice(0, TYPES_SHOWN).map((t, i) => (
           <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs" key={t.type}>
@@ -365,30 +303,70 @@ function Figure({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+/** The graph's vertex types side by side, each as wide as its share, in Discover's colors. */
+function Mix({ types, className }: { types: readonly { type: string; count: number }[]; className?: string }) {
+  const total = types.reduce((n, t) => n + t.count, 0) || 1;
+  return (
+    <div aria-hidden className={`flex h-2 w-full gap-px overflow-hidden rounded-full bg-muted ${className ?? ""}`}>
+      {types.map((t, i) => (
+        <span key={t.type} style={{ background: `var(--chart-${(i % 8) + 1})`, flexGrow: t.count / total, minWidth: 2 }} title={t.type} />
+      ))}
+    </div>
+  );
+}
+
+/** A card's one line of what the graph holds: its mix of types, and how many vertices and edges. */
+function Brief() {
+  const { graph } = useAttachedGraph();
+  const types = [...graph.vertexTypes].sort((a, b) => b.count - a.count);
+  const vertices = types.reduce((n, t) => n + t.count, 0);
+  const edges = graph.edgeTypes.reduce((n, e) => n + e.count, 0);
+  return (
+    <div className="flex flex-col gap-2">
+      <Mix types={types} />
+      <span className="truncate text-muted-foreground text-xs tabular-nums">
+        <FormatNumber notation="compact" value={vertices} /> vertices · <FormatNumber notation="compact" value={edges} /> edges ·{" "}
+        {types
+          .slice(0, 3)
+          .map((t) => t.type)
+          .join(", ")}
+        {types.length > 3 ? ` +${types.length - 3}` : ""}
+      </span>
+    </div>
+  );
+}
+
 function GraphCard({ graph }: { graph: Graph }) {
   return (
     <Link
-      className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/25"
+      className="group flex flex-col gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-foreground/25"
       href={exploreHref(graph)}
     >
-      <Picture className="aspect-[2/1] w-full border-b" graph={graph} />
-      <div className="flex min-w-0 flex-col gap-2 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-medium">{name(graph)}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-medium">{name(graph)}</span>
+        {graph.status !== "completed" && (
           <span className="shrink-0">
             <Status graph={graph} />
           </span>
-        </div>
+        )}
+      </div>
+      {graph.status === "completed" ? (
+        <Boundary fallback={<Skeleton className="h-7 w-full" />}>
+          <GraphProvider graphId={graph.id}>
+            <Brief />
+          </GraphProvider>
+        </Boundary>
+      ) : (
         <Sources graph={graph} />
-        <div className="flex items-center justify-between gap-2 border-t pt-2">
-          <Byline graph={graph} />
-          {graph.status === "completed" && (
-            <span className="flex shrink-0 items-center gap-1 text-primary text-xs opacity-0 transition-opacity group-hover:opacity-100">
-              {WORDS.explore}
-              <ArrowRight className="size-3" />
-            </span>
-          )}
-        </div>
+      )}
+      <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
+        <Byline graph={graph} />
+        {graph.status === "completed" && (
+          <span className="flex shrink-0 items-center gap-1 text-primary text-xs opacity-0 transition-opacity group-hover:opacity-100">
+            {WORDS.explore}
+            <ArrowRight className="size-3" />
+          </span>
+        )}
       </div>
     </Link>
   );
@@ -403,19 +381,9 @@ function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
   });
   const body = (
     <>
-      {graph ? (
-        <Picture
-          className="h-14 w-24 shrink-0 rounded-md"
-          fallback={<span className="grid size-full place-items-center text-2xl">{example.emoji}</span>}
-          graph={graph}
-        />
-      ) : (
-        <span className="grid h-14 w-24 shrink-0 place-items-center rounded-md bg-muted/40 text-2xl">{example.emoji}</span>
-      )}
+      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
       <span className="flex min-w-0 flex-col gap-0.5 text-start">
-        <span className="truncate font-medium text-sm">
-          {example.emoji} {example.title}
-        </span>
+        <span className="truncate font-medium text-sm">{example.title}</span>
         <span className="line-clamp-2 text-muted-foreground text-xs">{example.blurb}</span>
         <span className="flex items-center gap-1.5 text-primary text-xs">
           {graph ? `${WORDS.explore} →` : build.isPending ? (

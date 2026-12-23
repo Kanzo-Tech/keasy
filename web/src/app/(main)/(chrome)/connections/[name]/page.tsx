@@ -69,7 +69,7 @@ function ConnectionView({ name }: { name: string }) {
   });
 
   const details = (
-    <DataList className="grid gap-x-12 gap-y-4 sm:grid-cols-4" orientation="vertical">
+    <DataList className="grid gap-x-12 gap-y-4 sm:grid-flow-col sm:auto-cols-max" orientation="vertical">
       <DataListItem>
         <DataListItemLabel>Used as</DataListItemLabel>
         <DataListItemValue>
@@ -169,8 +169,8 @@ function ConnectionView({ name }: { name: string }) {
 function Copyable({ value, label }: { value: string; label: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <Badge className="min-w-0 truncate font-mono" variant="outline">
-        {value}
+      <Badge className="min-w-0 max-w-full font-mono" variant="outline">
+        <span className="truncate">{value}</span>
       </Badge>
       <Clipboard className="w-auto" timeout={1200} value={value}>
         <ClipboardTrigger aria-label={label} />

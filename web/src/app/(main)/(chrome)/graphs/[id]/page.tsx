@@ -5,6 +5,7 @@ import { useRouter } from "@kanzo-tech/navigation/next";
 import { isRunning, runProblem } from "@/lib/graphs";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { ProblemView } from "@/components/problem-view";
+import { Summary, SummaryCopy } from "@/components/summary";
 import { Boundary, Loading } from "@/components/boundary";
 import { StatsSkeleton } from "@/components/skeletons";
 import { Overview } from "./_parts/overview";
@@ -28,6 +29,11 @@ export default function GraphPage({ params }: { params: Promise<{ id: string }> 
   return (
     <div className="flex flex-col gap-8">
       {problem && <ProblemView error={problem} />}
+      {graph.output && (
+        <Summary>
+          <SummaryCopy copy={`Copy the ${lower(WORDS.output)} location`} label="Location" value={graph.output} />
+        </Summary>
+      )}
       {graph.status === "completed" ? (
         <Boundary
           fallback={

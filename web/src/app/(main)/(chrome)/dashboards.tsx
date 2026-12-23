@@ -6,6 +6,8 @@ import {
   Avatar,
   AvatarFallback,
   Badge,
+  EmptyDescription,
+  EmptyRoot,
   Card,
   Button,
   FormatNumber,
@@ -191,9 +193,9 @@ function Body() {
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground text-sm">
-            {filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} here yet.`}
-          </p>
+          <EmptyRoot className="border p-8 md:p-8">
+            <EmptyDescription>{filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} here yet.`}</EmptyDescription>
+          </EmptyRoot>
         )}
       </section>
 
@@ -276,16 +278,18 @@ function Holds({ graph }: { graph: Graph }) {
       <Mix types={types} />
       <div className="flex flex-wrap gap-1.5">
         {types.slice(0, TYPES_SHOWN).map((t, i) => (
-          <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs" key={t.type}>
+          <Badge key={t.type} variant="outline">
             <span className="size-2 rounded-full" style={{ background: `var(--chart-${(i % 8) + 1})` }} />
             {t.type}
             <span className="font-medium tabular-nums">
               <FormatNumber notation="compact" value={t.count} />
             </span>
-          </span>
+          </Badge>
         ))}
         {types.length > TYPES_SHOWN && (
-          <span className="rounded-md border px-2 py-0.5 text-muted-foreground text-xs">+{types.length - TYPES_SHOWN}</span>
+          <Badge className="text-muted-foreground" variant="outline">
+            +{types.length - TYPES_SHOWN}
+          </Badge>
         )}
       </div>
       <dl className="grid grid-cols-3 gap-2">

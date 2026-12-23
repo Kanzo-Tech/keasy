@@ -6,12 +6,17 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, CircleAlert, FileText, Play, X } from "lucide-react";
 import {
   Button,
+  Editable,
+  EditableArea,
+  EditableInput,
+  EditablePreview,
   EmptyDescription,
   EmptyHeader,
   EmptyIndicator,
   EmptyRoot,
   EmptyTitle,
   FormatByte,
+  Input,
   SectionActions,
   SectionBody,
   SectionDescription,
@@ -20,6 +25,7 @@ import {
   SectionTitle,
   SectionTitleGroup,
   ShellFooter,
+  ShellHeader,
   Spinner,
 } from "@kanzo-tech/ui";
 import { type ColumnDef, DataTableContent, DataTableRoot, useDataTable } from "@kanzo-tech/ui/table";
@@ -36,7 +42,6 @@ import { counted } from "@/lib/ui/format";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
 import { GraphOutput } from "@/components/graph-output";
 import { freshFolder } from "../folder";
-import { TitleInput } from "@/components/title-input";
 import { AddData } from "./add-data";
 
 interface Picked {
@@ -179,16 +184,29 @@ export function ImportPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3">
+      <ShellHeader className="h-14 min-w-0 flex-row items-center gap-2 px-3">
         <Button aria-label="Back" onClick={() => router.push("/graphs")} size="icon-sm" variant="ghost">
           <ArrowLeft />
         </Button>
-        <TitleInput aria-label="Name" onChange={(e) => setName(e.target.value)} placeholder={suggested} value={name} />
+        <Editable
+          className="w-auto min-w-0 max-w-md"
+          onValueChange={({ value }) => setName(value)}
+          placeholder={suggested}
+          translations={{ input: "Name", edit: "Rename" }}
+          value={name}
+        >
+          <EditableArea className="w-auto">
+            <EditableInput asChild>
+              <Input autoComplete="off" size="sm" spellCheck={false} />
+            </EditableInput>
+            <EditablePreview size="sm" variant="ghost" />
+          </EditableArea>
+        </Editable>
         <Button className="ms-auto" disabled={!current || busy !== null} onClick={build} size="sm">
           {busy === "building" ? <Spinner /> : <Play />}
           {busy === "building" ? "Building…" : "Build graph"}
         </Button>
-      </div>
+      </ShellHeader>
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         <SectionRoot className="gap-4" fill={false}>
           <SectionHeader>

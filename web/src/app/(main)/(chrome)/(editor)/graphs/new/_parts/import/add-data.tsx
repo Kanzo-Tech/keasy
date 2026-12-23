@@ -47,7 +47,7 @@ export function AddData({
 }: {
   sources: readonly StorageConnection[];
   picked: readonly string[];
-  onToggle: (reference: string) => void;
+  onToggle: (reference: string, size: number) => void;
   /** A connection to open the page on, searching its files: the one just made. */
   opening?: string;
 }) {
@@ -84,7 +84,7 @@ function Files({
 }: {
   sources: readonly StorageConnection[];
   picked: readonly string[];
-  onToggle: (reference: string) => void;
+  onToggle: (reference: string, size: number) => void;
   initial: string;
 }) {
   const listings = useSuspenseQueries({
@@ -113,8 +113,8 @@ function Files({
       inputValue={text}
       onInputValueChange={(d) => setText(d.inputValue)}
       onValueChange={(d) => {
-        const value = d.value[0];
-        if (value) onToggle(value);
+        const entry = entries.find((e) => e.value === d.value[0]);
+        if (entry) onToggle(entry.value, entry.size);
       }}
     >
       <PaletteInput placeholder="Search RDF files in every connection…" />

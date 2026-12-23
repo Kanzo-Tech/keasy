@@ -140,10 +140,9 @@ function NewConnection() {
         >
           <EditableArea className="w-auto">
             <EditableInput asChild>
-              <Input autoComplete="off" className="font-semibold sm:text-base" size="sm" spellCheck={false} />
+              <Input autoComplete="off" size="sm" spellCheck={false} />
             </EditableInput>
-            {/* The placeholder is the name it will be given, not a prompt: it reads as the name. */}
-            <EditablePreview className="font-semibold sm:text-base data-placeholder-shown:text-foreground" size="sm" variant="ghost" />
+            <EditablePreview size="sm" variant="ghost" />
           </EditableArea>
         </Editable>
         <Button

@@ -6,6 +6,7 @@ import {
   Avatar,
   AvatarFallback,
   Badge,
+  Card,
   Button,
   FormatNumber,
   SectionActions,
@@ -230,15 +231,16 @@ function Byline({ graph }: { graph: Graph }) {
   );
 }
 
+/** A card that opens something: kanzo-ui's `Card`, the one surface a card has, and a hover that says it opens. */
+const LIFT = "group transition-colors hover:border-foreground/25";
+
 /** The graph last explored here: what it holds, and the way back in. */
 function Resume({ graph }: { graph: Graph }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Continue exploring</h2>
-      <Link
-        className="group flex flex-col gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/25"
-        href={exploreHref(graph)}
-      >
+      <Card asChild className={`${LIFT} gap-4 p-4`}>
+        <Link href={exploreHref(graph)}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h3 className="truncate font-semibold text-lg leading-snug">{name(graph)}</h3>
@@ -255,7 +257,8 @@ function Resume({ graph }: { graph: Graph }) {
           </GraphProvider>
         </Boundary>
         <Byline graph={graph} />
-      </Link>
+        </Link>
+      </Card>
     </section>
   );
 }
@@ -338,10 +341,8 @@ function Brief() {
 
 function GraphCard({ graph }: { graph: Graph }) {
   return (
-    <Link
-      className="group flex flex-col gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-foreground/25"
-      href={exploreHref(graph)}
-    >
+    <Card asChild className={`${LIFT} gap-3 p-3`}>
+      <Link href={exploreHref(graph)}>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-medium">{name(graph)}</span>
         {graph.status !== "completed" && (
@@ -368,7 +369,8 @@ function GraphCard({ graph }: { graph: Graph }) {
           </span>
         )}
       </div>
-    </Link>
+      </Link>
+    </Card>
   );
 }
 
@@ -397,16 +399,16 @@ function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
       </span>
     </>
   );
-  const look =
-    "flex items-center gap-3 rounded-xl border border-dashed p-3 transition-colors hover:border-solid hover:border-foreground/25";
-  return graph ? (
-    <Link className={look} href={exploreHref(graph)}>
-      {body}
-    </Link>
-  ) : (
-    <button className={look} disabled={build.isPending} onClick={() => build.mutate()} type="button">
-      {body}
-    </button>
+  return (
+    <Card asChild className={`${LIFT} flex-row items-center gap-3 p-3`}>
+      {graph ? (
+        <Link href={exploreHref(graph)}>{body}</Link>
+      ) : (
+        <button disabled={build.isPending} onClick={() => build.mutate()} type="button">
+          {body}
+        </button>
+      )}
+    </Card>
   );
 }
 

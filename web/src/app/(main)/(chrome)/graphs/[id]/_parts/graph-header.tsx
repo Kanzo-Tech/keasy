@@ -21,8 +21,6 @@ import {
   SectionTitle,
   SectionTitleGroup,
   Spinner,
-  Status,
-  FormatRelativeTime,
 } from "@kanzo-tech/ui";
 import { useSession } from "@kanzo-tech/auth";
 import { useRouter } from "@kanzo-tech/navigation/next";
@@ -141,8 +139,11 @@ export function GraphHeader({ id }: { id: string }) {
             <SectionTitle className="truncate" level={1} scale="page">
               {graph.name ?? graph.id.slice(0, 8)}
             </SectionTitle>
-            <Badge variant={worded ? "destructive" : variant}>{worded ?? label}</Badge>
-            {graph.sink_connection && <Badge variant="secondary">Writes to @{graph.sink_connection}</Badge>}
+            {/* The state in one place, the same badge throughout: running, it spins. */}
+            <Badge variant={worded ? "destructive" : variant}>
+              {graph.status === "running" && <Spinner />}
+              {worded ?? (graph.status === "running" && graph.cancel_requested ? "Stopping" : label)}
+            </Badge>
           </div>
           <SectionDescription asChild>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -156,19 +157,6 @@ export function GraphHeader({ id }: { id: string }) {
               </span>
             </div>
           </SectionDescription>
-          {graph.status === "running" && (
-            <SectionDescription className="flex items-center gap-2">
-              <Status variant={graph.cancel_requested ? "warning" : "info"} />
-              {graph.cancel_requested ? "Stopping" : "Running"}
-              {graph.runner && ` · ${runnerName(graph.runner, me)}`}
-              {graph.heartbeat_at && (
-                <>
-                  {" · seen "}
-                  <FormatRelativeTime value={new Date(graph.heartbeat_at)} />
-                </>
-              )}
-            </SectionDescription>
-          )}
         </SectionTitleGroup>
         <SectionActions>
           <Blocked reason={primary.blocked}>

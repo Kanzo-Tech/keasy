@@ -232,8 +232,9 @@ function Workspace({ id }: { id: string }) {
   const [{ view, panel }, setDiscover] = useDiscoverState();
   const panelOpen = panel !== "none";
   // The dock's width while it is open; closed, it collapses to nothing and the main region stays
-  // mounted where it is, so the dashboard keeps what the reader filtered.
-  const [sizes, setSizes] = useState([72, 28]);
+  // mounted where it is, so the dashboard keeps what the reader filtered. A third of the page to
+  // start: at 28% a laptop's dock cut Info's tiles and Settings' cards to a narrow column.
+  const [sizes, setSizes] = useState([66, 34]);
   const [failure, setFailure] = useState<unknown>(undefined);
   // The tile *Open on the dashboard* last asked to see, brought into view once the Dashboard draws it.
   const [shown, setShown] = useState<AnswerAdded | undefined>(undefined);

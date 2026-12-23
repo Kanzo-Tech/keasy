@@ -126,7 +126,7 @@ export function AssistantThread({
       case "understood":
         // What was assumed is said in the same message, under what was found.
         return (
-          <UnderstoodTurn key={key} problems={assistant.problems} things={assistant.understanding.things}>
+          <UnderstoodTurn key={key} leftOut={assistant.leftOut ?? []} problems={assistant.problems} things={assistant.understanding.things}>
             {turns.flatMap((t) =>
               t.kind === "assumed"
                 ? [<Assumption item={t.item} key={t.item.decision.id} onChoose={(option) => choose(t.item.decision.id, option)} />]

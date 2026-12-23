@@ -65,14 +65,17 @@ export function WorkingLine({ children }: { children: string }) {
 
 /**
  * What was understood, in one short line — the kinds of thing, and that the program beside it is
- * written from them — and under it what was assumed (`children`).
+ * written from them — the files the graph leaves out, and under it what was assumed (`children`).
  */
 export function UnderstoodTurn({
   things,
+  leftOut = [],
   problems = [],
   children,
 }: {
   things: readonly Thing[];
+  /** The files the program leaves out: said, never dropped in silence. */
+  leftOut?: readonly string[];
   problems?: readonly { id: string; problem: unknown }[];
   children?: React.ReactNode;
 }) {
@@ -82,6 +85,12 @@ export function UnderstoodTurn({
         <p>I could not find anything to read in these files.</p>
       ) : (
         <p>I found {listed(things.map((t) => t.name))}, and wrote the program for them beside this.</p>
+      )}
+      {leftOut.length > 0 && (
+        <p className="text-muted-foreground text-sm" data-left-out="">
+          I left out {listed(leftOut)}: nothing tells one of {leftOut.length === 1 ? "its" : "their"} rows from another, and
+          nothing links to {leftOut.length === 1 ? "it" : "them"}.
+        </p>
       )}
       {problems.map(({ id, problem }) => (
         <ProblemView error={problem} key={id} />
@@ -119,9 +128,9 @@ export function DecisionChoice({ item, onChoose }: { item: DecisionItem; onChoos
 }
 
 /**
- * A decision, said as what was taken, in what was understood — *I assumed: A fraction of the prize
- * · Change* — with its options behind **Change**, the one door to them: picking another is how it
- * changes.
+ * A decision, said as what was taken, in what was understood — *I assumed: A value of its own ·
+ * Change* — with why, in grey under it, from the evidence fossil weighed, and its options behind
+ * **Change**, the one door to them: picking another is how it changes.
  */
 export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (option: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -132,10 +141,13 @@ export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (
       <p className="flex items-start gap-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
         <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          I assumed: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
+          I assumed for {item.about}: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
           <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
             Change
           </Button>
+          <span className="block text-xs" data-why="">
+            {item.why}
+          </span>
         </span>
       </p>
       <div hidden={!open} id={options}>

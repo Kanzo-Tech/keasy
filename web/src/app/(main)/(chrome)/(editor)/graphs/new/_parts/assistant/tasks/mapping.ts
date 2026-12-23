@@ -1,12 +1,13 @@
 /**
  * **The mapping** — docs/design/assistant.md, *The three Tasks*. The program is fossil's: `write`
- * answers the one program the model implies — the types declared under the workspace's IRIs, the
- * sources bound, one mapping per type and one more per edge read across a link file — so there is
+ * answers the one program the schema implies, as W3C's Direct Mapping reads a database's keys — the
+ * types declared under the workspace's IRIs, the sources bound, one mapping per table with a key and
+ * one more per relation read across a link file, and the tables it left out — so there is
  * nothing a model would add but mistakes and tokens. fossil's checker reads it as it reads any
  * program, and is the proof. The person never has to read it.
  */
 
-import type { Diagnostic as FossilDiagnostic, Engine, Host, Model } from "@fossil-lang/types";
+import type { Diagnostic as FossilDiagnostic, Engine, Host, Schema } from "@fossil-lang/types";
 import { type FossilProgram, open, write } from "@fossil-lang/wasm";
 import { ClientError } from "@/lib/errors";
 import { programKey, type Program } from "@/lib/fossil/program";
@@ -52,16 +53,22 @@ export function fossilCheck({ host, engine, uri = "assistant.fossil" }: { host: 
   return Object.assign(check, { close: () => void opened?.program.then((p) => p.close(), () => undefined) });
 }
 
+/** What {@link writeProgram} answers: the program, and the tables it left out, by source. */
+export interface Mapped {
+  program: Program;
+  leftOut: readonly string[];
+}
+
 /**
- * The program `model` implies (`write`), every IRI under `base`, with the types it imports kept
- * beside it as {@link TYPES_DOCUMENT}, checked by fossil: an error in it is a model the files do
+ * The program `schema` implies (`write`), every IRI under `base`, with the types it imports kept
+ * beside it as {@link TYPES_DOCUMENT}, checked by fossil: an error in it is a schema the files do
  * not hold, and thrown.
  */
-export async function writeProgram(model: Model, { base, check, signal }: { base: string; check: Check; signal?: AbortSignal }): Promise<Program> {
-  const written = await write(model, { base, document: TYPES_DOCUMENT, signal });
+export async function writeProgram(schema: Schema, { base, check, signal }: { base: string; check: Check; signal?: AbortSignal }): Promise<Mapped> {
+  const written = await write(schema, { base, document: TYPES_DOCUMENT, signal });
   const program: Program = { script: written.program, documents: { [TYPES_DOCUMENT]: written.shapes } };
   const errors = (await check(program, signal)).filter((d) => d.severity === 1);
-  if (errors.length === 0) return program;
+  if (errors.length === 0) return { program, leftOut: written.left_out ?? [] };
   throw new ClientError(
     "task/unheld",
     "The program written for these files does not compile.",

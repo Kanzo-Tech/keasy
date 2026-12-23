@@ -18,6 +18,8 @@ test("an RDF file imports as a graph: read, named, built as GraphAr, and opened"
   // Read in the page, which is what lets Build graph go.
   await expect(page.getByText("1 file read")).toBeVisible({ timeout: 60_000 });
 
+  // The name is an Editable: its field is there only once the name is clicked.
+  await page.getByLabel("Rename", { exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("e2e import");
   await page.getByRole("button", { name: "Build graph", exact: true }).click();
   await expect(page).toHaveURL(/\/graphs\/[0-9a-f-]{36}(\/discover)?/);

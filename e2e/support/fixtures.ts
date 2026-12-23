@@ -4,6 +4,9 @@ import { signIn } from "./auth/sign-in";
 import { expect, test as base } from "./env";
 import { api, BASE_URL, createGraph } from "./stack/api";
 
+/** How long a client-side navigation may take: the dev stack compiles a route on its first visit. */
+const NAVIGATION_MS = 60_000;
+
 /**
  * A graph the browser has run to completion, so its graph opens in Discovery: the suite's shop, or
  * `script`, given `within` ms to run.
@@ -30,8 +33,12 @@ export async function runToCompletion(
     )
     .toBeDefined();
   expect(ended, `the run of "${name}" ended ${ended?.status}: ${JSON.stringify(ended?.problem)}`).toMatchObject({ status: "completed" });
-  // A run watched to its end opens what it wrote.
-  await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`));
+  // A run watched to its end opens what it wrote. That is a navigation, and on the stack's `next dev`
+  // the first one to Discover compiles its route: 12 s on CI's runner, past `expect`'s 10 s, with the
+  // page already on its way (its RSC request sent the moment the run completed). Given the time a
+  // navigation is given, not an assertion's; what would reverse it is a stack that serves the web
+  // built, where the route is compiled before the suite starts.
+  await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`), { timeout: NAVIGATION_MS });
   return id;
 }
 

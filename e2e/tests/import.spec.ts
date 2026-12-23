@@ -1,7 +1,7 @@
 import { expect, test } from "../support/fixtures";
 import { api, RDF } from "../support/stack/api";
 
-test("an RDF file imports as a graph: read, named, written as GraphAr, and opened", async ({ page }) => {
+test("an RDF file imports as a graph: read, named, built as GraphAr, and opened", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/graphs");
   await page.getByRole("button", { name: "More ways to create graphs" }).click();
@@ -13,13 +13,13 @@ test("an RDF file imports as a graph: read, named, written as GraphAr, and opene
   await page.getByRole("combobox").fill(`@${RDF}/shop`);
   await page.getByRole("option", { name: /shop\.ttl/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();
-  await expect(page.getByText(`@${RDF}/shop.ttl`)).toBeVisible();
+  await expect(page.getByRole("cell", { name: "shop.ttl" })).toBeVisible();
 
-  // The shop's eight people and twelve orders, and the eight mailboxes they link to.
-  await expect(page.getByText("120 triples make 3 types and 2 edge types.")).toBeVisible({ timeout: 60_000 });
+  // Read in the page, which is what lets Build graph go.
+  await expect(page.getByText("1 file read")).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("e2e import");
-  await page.getByRole("button", { name: "Create and explore", exact: true }).click();
+  await page.getByRole("button", { name: "Build graph", exact: true }).click();
   await expect(page).toHaveURL(/\/graphs\/[0-9a-f-]{36}(\/discover)?/);
   const id = /\/graphs\/([0-9a-f-]{36})/.exec(page.url())![1]!;
 

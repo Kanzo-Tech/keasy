@@ -101,6 +101,16 @@ describe("Add from a connection at the composer's bottom left, and the file card
     expect(document.body.textContent).toContain("Done · 1");
   });
 
+  it("with no file in any connection, is the field alone, saying so: no list and no foot", async () => {
+    list.mockResolvedValueOnce([]);
+    const { host } = mount([]);
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    await settle();
+    // The field is ⌘K's, drawn by the shell: its placeholder says there are none.
+    expect(document.body.textContent).not.toContain("No results found.");
+    expect(document.body.textContent).not.toContain("Done");
+  });
+
   it("draws a connection's vocabulary as a card of its own, which drops it alone", () => {
     const { host, onDrop } = mount(["nobel:laureates.csv", "nobel:shapes.shex"], vi.fn(), vi.fn(), ["nobel:shapes.shex"]);
     const cards = [...host.querySelectorAll("[data-file-card]")];

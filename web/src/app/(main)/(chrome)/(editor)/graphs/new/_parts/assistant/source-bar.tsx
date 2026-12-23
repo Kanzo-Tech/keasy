@@ -191,6 +191,8 @@ function Files({ connections, list, selected, onPick, initial }: AddFilesProps &
       on && !file.vocabulary ? files.filter((f) => f.vocabulary && split(f.id).connection === connection && !selected.has(f.id)) : [];
     onPick([file, ...brought], on);
   };
+  // No file anywhere and nothing asked: the field alone says so, with no list and no foot under it.
+  const bare = files.length === 0 && !text;
   return (
     <Command
       collection={collection}
@@ -201,36 +203,40 @@ function Files({ connections, list, selected, onPick, initial }: AddFilesProps &
         if (file) toggle(file);
       }}
     >
-      <PaletteInput placeholder="Search the files in every connection…" />
-      <CommandContent>
-        <CommandEmpty>{text ? `No file matches “${text}”.` : "No connection holds a file that can be read."}</CommandEmpty>
-        <CommandList>
-          {collection.group().map(([group, items]) => (
-            <CommandGroup heading={group} key={group}>
-              {items.map((file) => {
-                const Icon = selected.has(file.id) ? Check : file.vocabulary ? BookMarked : FileText;
-                return (
-                  <CommandItem item={file} key={file.id}>
-                    <Icon aria-label={selected.has(file.id) ? "Added" : undefined} aria-hidden={!selected.has(file.id)} className={selected.has(file.id) ? "text-primary" : undefined} />
-                    <span className="min-w-0 flex-1 truncate font-mono text-xs">{split(file.id).path}</span>
-                    <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                      <FormatByte value={file.size} />
-                    </span>
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
-          ))}
-        </CommandList>
-      </CommandContent>
-      <CommandFooter>
-        <span className="flex items-center gap-1.5">
-          <Kbd>↵</Kbd> to add or remove
-        </span>
-        <Button onClick={closePalette} size="sm">
-          Done{selected.size > 0 ? ` · ${selected.size}` : ""}
-        </Button>
-      </CommandFooter>
+      <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : "Search the files in every connection…"} />
+      {!bare && (
+        <>
+          <CommandContent>
+            <CommandEmpty>No results found.</CommandEmpty>
+            <CommandList>
+              {collection.group().map(([group, items]) => (
+                <CommandGroup heading={group} key={group}>
+                  {items.map((file) => {
+                    const Icon = selected.has(file.id) ? Check : file.vocabulary ? BookMarked : FileText;
+                    return (
+                      <CommandItem item={file} key={file.id}>
+                        <Icon aria-label={selected.has(file.id) ? "Added" : undefined} aria-hidden={!selected.has(file.id)} className={selected.has(file.id) ? "text-primary" : undefined} />
+                        <span className="min-w-0 flex-1 truncate font-mono text-xs">{split(file.id).path}</span>
+                        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+                          <FormatByte value={file.size} />
+                        </span>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </CommandContent>
+          <CommandFooter>
+            <span className="flex items-center gap-1.5">
+              <Kbd>↵</Kbd> to add or remove
+            </span>
+            <Button onClick={closePalette} size="sm">
+              Done{selected.size > 0 ? ` · ${selected.size}` : ""}
+            </Button>
+          </CommandFooter>
+        </>
+      )}
     </Command>
   );
 }

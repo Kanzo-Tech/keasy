@@ -2,8 +2,7 @@ import { Skeleton } from "@kanzo-tech/ui";
 
 /**
  * Loading shapes drawn like what they stand in for, so nothing jumps when the content arrives. Each is
- * a page part keasy draws the same way everywhere: a page's header, a list's table, a row of figures,
- * a form.
+ * a page part keasy draws the same way everywhere: a page's header, a list's table, a form.
  */
 
 /** A page's title over its description. */
@@ -45,16 +44,6 @@ export function TableSkeleton({ rows = 6, toolbar = true }: { rows?: number; too
   );
 }
 
-/** A row of `count` figure cards, each the height a `Stat` is. */
-export function StatsSkeleton({ count, className = "sm:grid-cols-3" }: { count: number; className?: string }) {
-  return (
-    <div className={`grid gap-3 ${className}`}>
-      {Array.from({ length: count }, (_, i) => (
-        <Skeleton className="h-28.5 w-full rounded-xl" key={i} />
-      ))}
-    </div>
-  );
-}
 
 /** A form: `fields` labels, each over its input. */
 export function FormSkeleton({ fields = 3 }: { fields?: number }) {

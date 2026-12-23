@@ -9,10 +9,9 @@
  * fossil's profile of the picked files, read once over all of them (`tasks/profile.ts`); and then the
  * steps of docs/design/assistant.md, in order, none of them a model's: the model fossil infers from
  * the profile (`infer`) — the relations, and its ambiguities as decisions, each assumed at the option
- * it stands at; then the program fossil writes of it (`write`) and checks — which **Open in
- * the editor** opens, and the preview and the build run — and, over the preview's graph, the question
- * chips (`useOffers`). No model is asked here: a question is the preview's Ask's to answer. A step
- * that fails is in `failures`, with its retry.
+ * it stands at; then the program fossil writes of it (`write`) and checks — which the editor beside
+ * the conversation shows, and the build runs. No model is asked here. A step that fails is in
+ * `failures`, with its retry.
  *
  * A conversation kept is started again from its `seed`: the files picked, the person's choices and
  * the program last written — everything else is read and asked again, from the files.
@@ -30,13 +29,11 @@ import { ClientError } from "@/lib/errors";
 import { host } from "@/lib/fossil/host";
 import { childrenOf, connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
-import { type AssistantData, type DecisionItem, type QuestionOffer, type TaskFailure, type Thing } from "./model";
-import type { AttachedGraph } from "@/lib/fossil/graph";
+import { type AssistantData, type DecisionItem, type TaskFailure, type Thing } from "./model";
 import { fossilCheck, writeProgram } from "./tasks/mapping";
-import { scriptOnly, type Program } from "@/lib/fossil/program";
+import type { Program } from "@/lib/fossil/program";
 import { decisionOf, relationsOf } from "./tasks/model";
 import { type Profiled, profiledOf, thingName } from "./tasks/profile";
-import { offersOf } from "./tasks/requirements";
 
 /** The rows the profile keeps of each file: enough for one row of each relation to be found across files. */
 const SHOWN = 50;
@@ -110,21 +107,19 @@ export interface Seed {
   program: Program | null;
 }
 
-/** What `useAssistant` answers: everything the conversation reads but the question chips, which are the preview's (`useOffers`). */
-export interface Assistant extends Omit<AssistantData, "offers"> {
+/** What `useAssistant` answers: everything the conversation reads. */
+export interface Assistant extends AssistantData {
   /** Pick `files`, or drop them: what a pill's menu does. */
   pick: (files: readonly SourceFile[], on: boolean) => void;
   /** Drops picked files by id: a card's cross. */
   drop: (ids: readonly string[]) => void;
   /** The person's pick of a decision's option. */
   choose: (decision: string, option: string) => void;
-  /** The picked files as the program's binding lines: what Edit in Studio opens the editor with. */
-  program: Program;
   /** The picked files as locations: what the conversation keeps of them. */
   files: FileReference[];
   /**
    * The program the mapping wrote — the last one while it writes the next — or `null` until there
-   * is one: what the preview runs and the build builds.
+   * is one: what the editor shows and the build builds.
    */
   mapped: Program | null;
   /** The mapping is writing the program again: a decision changed. */
@@ -276,25 +271,8 @@ export function useAssistant({
     pick,
     drop,
     choose: (decision, option) => setChosen((prev) => ({ ...prev, [decision]: option })),
-    // The mapping's program once it holds; until then the picked files' bindings.
-    program: mapped.data ?? scriptOnly(every.map((f) => f.line).join("\n")),
     files: [...chosenFiles.keys()].map(locationOf),
     mapped: model === null ? null : (mapped.data ?? keptProgram),
     writing: inferred.isFetching || mapped.isFetching,
   };
-}
-
-/**
- * The question chips, once the preview has a graph: Ask's specs written from it and held by Ask's
- * oracles over it (`offersOf`), `null` until then. Asked once per graph.
- */
-export function useOffers(graph: AttachedGraph | null): QuestionOffer[] | null {
-  const offered = useQuery({
-    queryKey: ["assistant", "offers", graph?.name],
-    queryFn: async () => (await offersOf(graph!)).map((r, i): QuestionOffer => ({ id: `offer-${i}`, ...r })),
-    enabled: graph !== null,
-    retry: false,
-    staleTime: Infinity,
-  });
-  return graph === null ? null : (offered.data ?? null);
 }

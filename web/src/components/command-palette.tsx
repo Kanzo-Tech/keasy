@@ -11,7 +11,6 @@ import {
   Network,
   Plus,
   Settings2,
-  Sparkles,
   Upload,
   Workflow,
   type LucideIcon,
@@ -208,7 +207,6 @@ function useEntries(): Entry[] {
       ...(editor
         ? [
             { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", to: { href: "/graphs/new" }, icon: Plus },
-            { value: "new:assistant", label: `New ${lower(WORDS.graph)} with the assistant`, group: "Create", to: { href: "/graphs/new/assistant" }, icon: Sparkles },
             { value: "new:import", label: "Import RDF", group: "Create", to: { href: "/graphs/new/import" }, icon: FileInput },
             {
               value: "new:upload",

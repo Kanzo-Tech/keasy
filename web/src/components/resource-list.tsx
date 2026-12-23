@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { type QueryKey, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
-import { Ellipsis, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
   EmptyContent,
@@ -11,9 +11,6 @@ import {
   EmptyIndicator,
   EmptyRoot,
   EmptyTitle,
-  Menu,
-  MenuContent,
-  MenuTrigger,
 } from "@kanzo-tech/ui";
 import {
   type ColumnDef,
@@ -39,8 +36,8 @@ export interface ResourceListProps<T, D, E, K extends QueryKey> {
   empty: { icon: ReactNode; title: string; description: ReactNode };
   /** The create action, offered when set: its words and where it goes. */
   create?: { label: string; href: string };
-  /** The less common ways to create, as `MenuItem`s in a menu beside *Create*. */
-  more?: ReactNode;
+  /** Other ways to create, each a button of its own beside *Create*: its words, where it goes, its icon. */
+  also?: { label: string; href: string; icon: ReactNode }[];
   /** Where a row opens. */
   href: (row: T) => string;
   /** What the rows are, plural, for the search box over their `name`. */
@@ -69,7 +66,7 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
   );
 }
 
-function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, more, href, noun, filters }: ResourceListProps<T, D, E, K>) {
+function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, also = [], href, noun, filters }: ResourceListProps<T, D, E, K>) {
   const router = useRouter();
   const rows = settled(useSuspenseQuery(query));
   // TanStack's page reset is queued as a microtask from inside render, so a reset that lands before
@@ -94,10 +91,18 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, more
           <EmptyDescription>{empty.description}</EmptyDescription>
         </EmptyHeader>
         {create && (
-          <EmptyContent>
+          <EmptyContent className="flex-row justify-center">
             <Button asChild size="sm" variant="outline">
               <Link href={create.href}>{create.label}</Link>
             </Button>
+            {also.map((a) => (
+              <Button asChild key={a.href} size="sm" variant="outline">
+                <Link href={a.href}>
+                  {a.icon}
+                  {a.label}
+                </Link>
+              </Button>
+            ))}
           </EmptyContent>
         )}
       </EmptyRoot>
@@ -110,6 +115,15 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, more
         {filters}
         <div className="ms-auto flex items-center gap-2">
           <DataTableViewOptions />
+          {create &&
+            also.map((a) => (
+              <Button asChild key={a.href} size="sm" variant="outline">
+                <Link href={a.href}>
+                  {a.icon}
+                  {a.label}
+                </Link>
+              </Button>
+            ))}
           {create && (
             <Button asChild size="sm">
               <Link href={create.href}>
@@ -117,16 +131,6 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, more
                 {create.label}
               </Link>
             </Button>
-          )}
-          {more && (
-            <Menu>
-              <MenuTrigger asChild>
-                <Button aria-label={`More ways to create ${noun}`} size="icon-sm" variant="outline">
-                  <Ellipsis />
-                </Button>
-              </MenuTrigger>
-              <MenuContent>{more}</MenuContent>
-            </Menu>
           )}
         </div>
       </DataTableToolbar>

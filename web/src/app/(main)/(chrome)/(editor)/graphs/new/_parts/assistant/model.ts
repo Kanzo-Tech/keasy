@@ -1,8 +1,8 @@
 /**
  * What the assistant's conversation reads — and nothing it computes. Each turn is drawn from these
  * shapes alone (`conversation.ts` orders them); `use-assistant.ts` is the one place that fills them,
- * from the connection listings, fossil's profile of the picked files, and the model, mapping and
- * requirements written from it (`tasks/`, docs/design/assistant.md). A field a step fills is `null`
+ * from the connection listings, fossil's profile of the picked files, and the model and mapping
+ * written from it (`tasks/`, docs/design/assistant.md). A field a step fills is `null`
  * until it has: `null` is "not known yet", never "none", so a turn leaves that part out rather than say there
  * is nothing.
  *
@@ -10,7 +10,6 @@
  * sentences and rows.
  */
 
-import type { AskSpec } from "@kanzo-tech/ai/data";
 import type { Decision } from "@kanzo-tech/ai/task";
 import type { StorageConnection } from "@/lib/connections";
 import type { SourceBranch, SourceNode } from "../sources";
@@ -21,26 +20,6 @@ import type { SourceBranch, SourceNode } from "../sources";
 export interface ReadingProgress {
   done: number;
   total: number;
-}
-
-/** A question on offer for "What would you like to know?" — a `requirements` proposal, as a chip. */
-export interface QuestionOffer {
-  id: string;
-  text: string;
-  /** Ask's spec, held by Ask's oracles before it is offered: what the preview asks, with no model. */
-  spec: AskSpec;
-  /** Why it is on offer: what in the files answers it. */
-  rationale?: string;
-}
-
-/** A question the person kept, written or taken from an offer. */
-export interface Question {
-  id: string;
-  text: string;
-  /** Whether these files can answer it: `null` until the preview's Ask has answered it. */
-  answerable: boolean | null;
-  /** The spec it is asked as, with no model: a chip's, or the one Ask wrote when it answered it. */
-  spec?: AskSpec;
 }
 
 // ── What is in it ───────────────────────────────────────────────────────────
@@ -103,8 +82,6 @@ export interface AssistantData {
   /** What could not be read, each with its problem: shown, never dropped. */
   problems: readonly { id: string; problem: unknown }[];
   understanding: Understanding;
-  /** `null` until the `requirements` Task offers them. */
-  offers: readonly QuestionOffer[] | null;
   /** `null` until the `model` and `mapping` Tasks raise them. */
   decisions: readonly DecisionItem[] | null;
   /** Each Task that failed, with what stopped it and the way to ask again: said, never swallowed. */

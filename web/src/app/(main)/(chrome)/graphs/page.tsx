@@ -9,13 +9,11 @@ import {
   AlertDialogContent,
   AlertDialogFooter,
   AlertDialogHeader,
-  MenuItem,
   SectionBody,
   SectionRoot,
 } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
-import { useRouter } from "@kanzo-tech/navigation/next";
 import { $api, type Schemas } from "@/lib/api/client";
 import { hasRunningGraphs, pollWhile, STATUS } from "@/lib/graphs";
 import { blocked } from "@/lib/permissions";
@@ -31,7 +29,6 @@ const STATUS_ITEMS = (Object.keys(STATUS) as GraphStatus[]).map((value) => ({ va
 
 export default function GraphsPage() {
   const editor = useSession().can("editor");
-  const router = useRouter();
   const [deleting, setDeleting] = useState<Graph | null>(null);
 
   const { mutate: deleteGraph } = $api.useMutation("delete", "/v1/graphs/{id}", {
@@ -71,14 +68,7 @@ export default function GraphsPage() {
         <ResourceList
           columns={columns}
           create={editor ? { label: `New ${lower(WORDS.graph)}`, href: "/graphs/new" } : undefined}
-          more={
-            editor && (
-              <MenuItem onSelect={() => router.push("/graphs/new/import")} value="import">
-                <Import />
-                Import RDF
-              </MenuItem>
-            )
-          }
+          also={editor ? [{ label: "Import RDF", href: "/graphs/new/import", icon: <Import /> }] : undefined}
           empty={{
             icon: <Network />,
             title: `No ${lower(WORDS.graphs)} yet`,

@@ -28,8 +28,7 @@ export const GRAPH_GC_MS = 5 * 60_000;
 
 /**
  * A graph attached under {@link AttachedGraph.name} to the page's one engine: a graph's output,
- * graphar's `attach` over the credential {@link host} vends for it (`lib/fossil/attach.ts`) — or the
- * assistant's preview, written in memory (`lib/fossil/preview.ts`). SQL names it
+ * graphar's `attach` over the credential {@link host} vends for it (`lib/fossil/attach.ts`). SQL names it
  * `"<name>"."<Type>"`; its `Graph` describes its types, edges and properties, and every read of it
  * is SQL the engine runs. What it means as RDF is `rdf(graph)` (`rdfQuery`). Everything read off a
  * graph is keyed and named by `name`.

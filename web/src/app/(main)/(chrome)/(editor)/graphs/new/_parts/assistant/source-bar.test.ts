@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SourceBranch, SourceFile, SourceNode } from "../sources";
-import { SourceBar } from "./source-bar";
+import { AddFiles, SourceBar } from "./source-bar";
+
+// ⌘K is the shell's; here its page is drawn where it is mounted, as if it were the one showing.
+const palette = vi.hoisted(() => ({ openPalette: vi.fn(), closePalette: vi.fn() }));
+vi.mock("@/components/command-palette", () => ({
+  ...palette,
+  PalettePage: ({ children }: { children: ReactNode }) => children,
+  PaletteInput: () => null,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +48,16 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
   const root = createRoot(host);
   act(() =>
     root.render(
-      createElement(SourceBar, { connections: [connection], list, selected: new Set(selected), vocabularies: new Set(vocabularies), onPick, onDrop }),
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(
+          Fragment,
+          null,
+          createElement(AddFiles, { connections: [connection], list, selected: new Set(selected), onPick }),
+          createElement(SourceBar, { selected: new Set(selected), vocabularies: new Set(vocabularies), onDrop }),
+        ),
+      ),
     ),
   );
   mounted.push(root);
@@ -47,17 +65,9 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
 }
 
 const settle = () => act(async () => {});
-const item = (text: string) => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((i) => i.textContent?.includes(text))!;
+const option = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((i) => i.textContent?.includes(text))!;
 
-/** The + opened, and the connection's submenu opened in it: its files listed. */
-async function openNobel() {
-  await act(async () => document.querySelector<HTMLElement>('[aria-label="Add files"]')!.click());
-  await settle();
-  await act(async () => item("nobel").click());
-  await settle();
-}
-
-describe("the + above the composer's field, and the file cards beside it", () => {
+describe("Add from a connection at the composer's bottom left, and the file cards above the field", () => {
   it("draws each picked file as a card; past three, the rest of a connection is one card", () => {
     expect(mount([]).host.querySelectorAll("[data-file-card]")).toHaveLength(0);
     const ids = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"].map((p) => `nobel:${p}`);
@@ -70,24 +80,35 @@ describe("the + above the composer's field, and the file cards beside it", () =>
     expect(onDrop).toHaveBeenLastCalledWith(["nobel:d.csv", "nobel:e.csv"]);
   });
 
-  it("is a menu of the connections, each a submenu of its files, every folder's included, checked when picked", async () => {
-    const { onPick } = mount(["nobel:awards.csv"]);
-    await openNobel();
-    const files = [...document.querySelectorAll('[role="menuitemcheckbox"]')].filter((i) => i.getAttribute("data-value") !== "all");
+  it("is a page of ⌘K with every file of every connection, every folder's included, checked when picked", async () => {
+    const { host, onPick } = mount(["nobel:awards.csv"]);
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    expect(palette.openPalette).toHaveBeenCalledWith("add-from-a-connection");
+    await settle();
+    const files = [...document.querySelectorAll('[role="option"]')];
     expect(files.map((i) => i.textContent)).toEqual([
       expect.stringContaining("prizes/peace.csv"),
       expect.stringContaining("laureates.csv"),
       expect.stringContaining("awards.csv"),
       expect.stringContaining("shapes.shex"),
     ]);
-    expect(files.map((i) => i.getAttribute("aria-checked"))).toEqual(["false", "false", "true", "false"]);
+    expect(document.querySelectorAll('[aria-label="Added"]')).toHaveLength(1);
     // Data picked brings the connection's vocabulary with it.
-    await act(async () => item("laureates.csv").click());
+    await act(async () => option("laureates.csv").click());
     expect(onPick).toHaveBeenCalledWith([laureates, shapes], true);
-    await act(async () => item("awards.csv").click());
+    await act(async () => option("awards.csv").click());
     expect(onPick).toHaveBeenLastCalledWith([awards], false);
-    await act(async () => item("Select all").click());
-    expect(onPick).toHaveBeenLastCalledWith([nested, laureates, awards, shapes], true);
+    expect(document.body.textContent).toContain("Done · 1");
+  });
+
+  it("with no file in any connection, is the field alone, saying so: no list and no foot", async () => {
+    list.mockResolvedValueOnce([]);
+    const { host } = mount([]);
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    await settle();
+    // The field is ⌘K's, drawn by the shell: its placeholder says there are none.
+    expect(document.body.textContent).not.toContain("No results found.");
+    expect(document.body.textContent).not.toContain("Done");
   });
 
   it("draws a connection's vocabulary as a card of its own, which drops it alone", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/lib/api/client";
-import { primaryAction, type Viewer } from "./graphs";
+import { folderHolder, primaryAction, type Viewer } from "./graphs";
 
 const graph = (over: Partial<Schemas["Graph"]>): Schemas["Graph"] =>
   ({
@@ -56,5 +56,21 @@ describe("the header's primary action", () => {
     expect(primaryAction(theirs, editor)).toMatchObject({ kind: "stop", blocked: expect.stringMatching(/admin/) });
     const asAdmin = graph({ status: "running", runner: { id: "u-2", name: "u-2" }, can_stop: true, cancel_requested: true });
     expect(primaryAction(asAdmin, editor)).toMatchObject({ kind: "stop", blocked: "Stopping…" });
+  });
+});
+
+describe("the graph that already writes to a folder", () => {
+  const held = graph({ id: "g1", status: "completed", sink_connection: "lake", folder: "nobel" });
+  const draft = graph({ id: "g2", status: "draft", sink_connection: "lake", folder: "nobel" });
+
+  it("is a graph past draft in the same sink and folder, never the graph itself", () => {
+    expect(folderHolder([draft, held], "lake", "nobel")?.id).toBe("g1");
+    expect(folderHolder([held], "lake", "nobel", "g1")).toBeUndefined();
+  });
+
+  it("is none for a draft, another sink or another folder", () => {
+    expect(folderHolder([draft], "lake", "nobel")).toBeUndefined();
+    expect(folderHolder([held], "other", "nobel")).toBeUndefined();
+    expect(folderHolder([held], "lake", "nobel-2")).toBeUndefined();
   });
 });

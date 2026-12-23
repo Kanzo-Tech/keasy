@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
 import {
+  Badge,
   Button,
   Clipboard,
   ClipboardTrigger,
@@ -68,30 +69,33 @@ function ConnectionView({ name }: { name: string }) {
   });
 
   const details = (
-    <DataList className="grid gap-x-12 gap-y-4 sm:grid-cols-3" orientation="vertical">
-      <DataListItem>
-        <DataListItemLabel>Location</DataListItemLabel>
-        <DataListItemValue className="flex min-w-0 items-center gap-1 font-mono text-xs">
-          <span className="break-all">{storage.url}</span>
-          <Clipboard className="w-auto" timeout={1200} value={storage.url}>
-            <ClipboardTrigger aria-label="Copy the location" />
-          </Clipboard>
-        </DataListItemValue>
-      </DataListItem>
+    <DataList className="grid gap-x-12 gap-y-4 sm:grid-cols-4" orientation="vertical">
       <DataListItem>
         <DataListItemLabel>Used as</DataListItemLabel>
-        <DataListItemValue>{source ? "Source · graphs read from it" : "Destination · graphs land in it"}</DataListItemValue>
-      </DataListItem>
-      <DataListItem>
-        <DataListItemLabel>Programs name it</DataListItemLabel>
-        <DataListItemValue className="font-mono text-xs">@{connection.name}/…</DataListItemValue>
+        <DataListItemValue>
+          {source ? <Badge variant="outline">Reads data</Badge> : <Badge variant="secondary">Writes graphs</Badge>}
+        </DataListItemValue>
       </DataListItem>
       {source && (
         <DataListItem>
           <DataListItemLabel>Uploads</DataListItemLabel>
-          <DataListItemValue>{storage.uploads ? "Accepted · up to 5 GB a file, in Files" : "Not accepted"}</DataListItemValue>
+          <DataListItemValue>
+            <Badge variant="outline">{storage.uploads ? "Accepts uploads" : "Not accepted"}</Badge>
+          </DataListItemValue>
         </DataListItem>
       )}
+      <DataListItem>
+        <DataListItemLabel>Location</DataListItemLabel>
+        <DataListItemValue>
+          <Copyable label="Copy the location" value={storage.url} />
+        </DataListItemValue>
+      </DataListItem>
+      <DataListItem>
+        <DataListItemLabel>Programs name it</DataListItemLabel>
+        <DataListItemValue>
+          <Copyable label="Copy how programs name it" value={`@${connection.name}/`} />
+        </DataListItemValue>
+      </DataListItem>
     </DataList>
   );
 
@@ -158,5 +162,19 @@ function ConnectionView({ name }: { name: string }) {
         )}
       </SectionBody>
     </SectionRoot>
+  );
+}
+
+/** A value to paste elsewhere, as a badge with its copy button. */
+function Copyable({ value, label }: { value: string; label: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <Badge className="min-w-0 truncate font-mono" variant="outline">
+        {value}
+      </Badge>
+      <Clipboard className="w-auto" timeout={1200} value={value}>
+        <ClipboardTrigger aria-label={label} />
+      </Clipboard>
+    </span>
   );
 }

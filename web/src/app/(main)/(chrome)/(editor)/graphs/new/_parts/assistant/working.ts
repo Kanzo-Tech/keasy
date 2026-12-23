@@ -4,7 +4,13 @@
  * what the conversation already knows and never kept.
  */
 
-import type { BuildProgress, DecisionItem, ReadingProgress, TaskFailure, Thing } from "./model";
+import type {
+  BuildProgress,
+  DecisionItem,
+  ReadingProgress,
+  TaskFailure,
+  Thing,
+} from "./model";
 import type { Program } from "@/lib/fossil/program";
 
 /** What the line reads: all of it already answered by the hook and the conversation. */
@@ -22,11 +28,13 @@ export interface WorkingFacts {
   build: BuildProgress | null;
 }
 
-const failed = (f: WorkingFacts, task: TaskFailure["task"]) => f.failures.some((x) => x.task === task);
+const failed = (f: WorkingFacts, task: TaskFailure["task"]) =>
+  f.failures.some((x) => x.task === task);
 
 /** The work under way, in the order it happens; a Task that failed is said where it stopped instead. */
 export function workingOf(f: WorkingFacts): string | null {
-  if (f.reading !== null) return f.files === 1 ? "Reading the file" : `Reading ${f.files} files`;
+  if (f.reading !== null)
+    return f.files === 1 ? "Reading the file" : `Reading ${f.files} files`;
   if (f.build?.state === "building") return "Building the graph from every row";
   if (f.things.length === 0) return null;
   if (f.decisions === null) return "Naming the kinds of thing";

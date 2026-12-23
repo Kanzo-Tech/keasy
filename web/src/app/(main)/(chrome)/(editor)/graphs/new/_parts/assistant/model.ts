@@ -96,4 +96,5 @@ export interface TaskFailure {
 }
 
 /** The option a decision stands at: the person's, else the one assumed. */
-export const optionOf = (item: DecisionItem): string => item.chosen ?? item.assumed;
+export const optionOf = (item: DecisionItem): string =>
+  item.chosen ?? item.assumed;

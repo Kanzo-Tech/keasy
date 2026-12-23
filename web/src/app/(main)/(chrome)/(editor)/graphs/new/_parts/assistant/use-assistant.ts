@@ -27,9 +27,20 @@ import type { FileReference } from "@/lib/assistant-conversation";
 import type { StorageConnection } from "@/lib/connections";
 import { ClientError } from "@/lib/errors";
 import { host } from "@/lib/fossil/host";
-import { childrenOf, connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
+import {
+  childrenOf,
+  connectionNode,
+  type SourceBranch,
+  type SourceFile,
+  type SourceNode,
+} from "../sources";
 import { listChildren } from "../use-sources";
-import { type AssistantData, type DecisionItem, type TaskFailure, type Thing } from "./model";
+import {
+  type AssistantData,
+  type DecisionItem,
+  type TaskFailure,
+  type Thing,
+} from "./model";
 import { fossilCheck, writeProgram } from "./tasks/mapping";
 import type { Program } from "@/lib/fossil/program";
 import { decisionOf, relationsOf } from "./tasks/model";
@@ -61,7 +72,9 @@ async function keptFile(
   formats: readonly Format[],
   signal: AbortSignal,
 ): Promise<SourceFile | null> {
-  const connection = connections.find((c) => c.name === file.connection && readable(c));
+  const connection = connections.find(
+    (c) => c.name === file.connection && readable(c),
+  );
   if (!connection) return null;
   const listing = [{ path: file.path, size: 0 }];
   // One path listed: each level holds the one folder it goes down, or the file.
@@ -74,7 +87,8 @@ async function keptFile(
 }
 
 /** The picked file a source's reference names, by its id; the reference itself when none does. */
-const fileOf = (picked: readonly SourceFile[], key: string) => picked.find((f) => f.line.includes(`"${key}"`))?.id ?? key;
+const fileOf = (picked: readonly SourceFile[], key: string) =>
+  picked.find((f) => f.line.includes(`"${key}"`))?.id ?? key;
 
 /** One thing per file read, with its count and what it holds: what the profile says before any model. */
 function thingsOf(profiled: Profiled, picked: readonly SourceFile[]): Thing[] {
@@ -90,7 +104,12 @@ function thingsOf(profiled: Profiled, picked: readonly SourceFile[]): Thing[] {
  * The ambiguities `infer` took a default for, each as the chat asks it, assumed at the option fossil
  * stands at, and the person's pick over it.
  */
-function decisionItems(ambiguities: readonly Ambiguity[], model: Model, profiled: Profiled, chosen: Readonly<Record<string, string>>): DecisionItem[] {
+function decisionItems(
+  ambiguities: readonly Ambiguity[],
+  model: Model,
+  profiled: Profiled,
+  chosen: Readonly<Record<string, string>>,
+): DecisionItem[] {
   return ambiguities.map((ambiguity) => ({
     decision: decisionOf(ambiguity, model, profiled),
     assumed: ambiguity.chosen,
@@ -140,13 +159,19 @@ export function useAssistant({
   seed?: Seed;
 }): Assistant {
   // The sink is written to, not read from.
-  const readableConnections = useMemo(() => connections.filter(readable), [connections]);
-  const list = useCallback((node: SourceBranch) => listChildren(node, formats), [formats]);
+  const readableConnections = useMemo(
+    () => connections.filter(readable),
+    [connections],
+  );
+  const list = useCallback(
+    (node: SourceBranch) => listChildren(node, formats),
+    [formats],
+  );
   // The files picked, by id: the file itself once a menu has listed it, `null` for a kept one, which
   // `keptFiles` resolves without listing the folders it is in.
-  const [chosenFiles, setChosenFiles] = useState<ReadonlyMap<string, SourceFile | null>>(
-    () => new Map(seed?.files.map((f) => [fileId(f), null] as const)),
-  );
+  const [chosenFiles, setChosenFiles] = useState<
+    ReadonlyMap<string, SourceFile | null>
+  >(() => new Map(seed?.files.map((f) => [fileId(f), null] as const)));
   const selected = useMemo(() => new Set(chosenFiles.keys()), [chosenFiles]);
   const pick = useCallback(
     (files: readonly SourceFile[], on: boolean) =>
@@ -161,29 +186,50 @@ export function useAssistant({
     [],
   );
   const drop = useCallback(
-    (ids: readonly string[]) => setChosenFiles((prev) => new Map([...prev].filter(([id]) => !ids.includes(id)))),
+    (ids: readonly string[]) =>
+      setChosenFiles(
+        (prev) => new Map([...prev].filter(([id]) => !ids.includes(id))),
+      ),
     [],
   );
-  const [chosen, setChosen] = useState<Record<string, string>>(() => ({ ...seed?.chosen }));
+  const [chosen, setChosen] = useState<Record<string, string>>(() => ({
+    ...seed?.chosen,
+  }));
   // The kept files, read without opening the folders they are in; and the kept program.
   const [kept] = useState(() => seed?.files ?? []);
   // Each kept file's line names it by fossil's binding, which waits for fossil's module.
   const keptRead = useQuery({
     queryKey: ["assistant", "kept", kept, connections, formats],
     queryFn: async ({ signal }) =>
-      new Map(await Promise.all(kept.map(async (f) => [fileId(f), await keptFile(f, connections, formats, signal)] as const))),
+      new Map(
+        await Promise.all(
+          kept.map(
+            async (f) =>
+              [
+                fileId(f),
+                await keptFile(f, connections, formats, signal),
+              ] as const,
+          ),
+        ),
+      ),
     staleTime: Infinity,
     retry: false,
   });
   const keptFiles = keptRead.data ?? NONE_KEPT;
   const [keptProgram] = useState(() => seed?.program ?? null);
 
-  const every = [...chosenFiles].flatMap(([id, file]) => file ?? keptFiles.get(id) ?? []);
+  const every = [...chosenFiles].flatMap(
+    ([id, file]) => file ?? keptFiles.get(id) ?? [],
+  );
   // A vocabulary is not data: it is not profiled, and the things are the data's.
   const picked = every.filter((f) => !f.vocabulary);
-  const vocabularies = new Set(every.filter((f) => f.vocabulary).map((f) => f.id));
+  const vocabularies = new Set(
+    every.filter((f) => f.vocabulary).map((f) => f.id),
+  );
   // A kept file no connection reads any more is said, never dropped.
-  const unreachable = [...chosenFiles].filter(([id, file]) => file === null && keptFiles.get(id) === null).map(([id]) => id);
+  const unreachable = [...chosenFiles]
+    .filter(([id, file]) => file === null && keptFiles.get(id) === null)
+    .map(([id]) => id);
   const lines = picked.map((f) => f.line).sort();
   // The files are read together, once: the inclusions between two of them are part of the answer.
   const read = useQuery({
@@ -191,14 +237,28 @@ export function useAssistant({
     queryFn: async ({ signal }) => {
       const sources = await inputs(lines.join("\n"), { host, signal });
       // Each source as its line writes it: what `profile` binds and reads, as a program at the root would.
-      const refs = sources.flatMap((i) => (i.format === undefined ? [] : [{ format: i.format, reference: i.key, ...(i.option === undefined ? {} : { option: i.option }) }]));
+      const refs = sources.flatMap((i) =>
+        i.format === undefined
+          ? []
+          : [
+              {
+                format: i.format,
+                reference: i.key,
+                ...(i.option === undefined ? {} : { option: i.option }),
+              },
+            ],
+      );
       const described = await profile(refs, {
         host,
         engine: await engine({ signal }),
         options: { shown: SHOWN },
         signal,
       });
-      return { profiled: profiledOf(described.profile, sources), undescribed: described.undescribed, profile: described.profile };
+      return {
+        profiled: profiledOf(described.profile, sources),
+        undescribed: described.undescribed,
+        profile: described.profile,
+      };
     },
     // Nothing is read until the first message is sent: picking files is not asking.
     enabled: picked.length > 0 && about !== undefined,
@@ -209,18 +269,26 @@ export function useAssistant({
   const problems: { id: string; problem: unknown }[] = [
     ...unreachable.map((id) => ({
       id,
-      problem: new ClientError("web/unknown", "A file this conversation read cannot be read", `${id} is not on a connection this workspace reads.`),
+      problem: new ClientError(
+        "web/unknown",
+        "A file this conversation read cannot be read",
+        `${id} is not on a connection this workspace reads.`,
+      ),
     })),
     ...(keptRead.error ? [{ id: "kept", problem: keptRead.error }] : []),
     ...(read.error
       ? [{ id: "profile", problem: read.error }]
-      : (read.data?.undescribed ?? []).map(({ source, problem }) => ({ id: fileOf(picked, source.key), problem }))),
+      : (read.data?.undescribed ?? []).map(({ source, problem }) => ({
+          id: fileOf(picked, source.key),
+          problem,
+        }))),
   ];
 
   // ── model: fossil's, from the profile, each ambiguity at the person's pick or the option it stands at ──
   const inferred = useQuery({
     queryKey: ["assistant", "model", lines, chosen],
-    queryFn: ({ signal }) => infer(read.data!.profile, { choices: chosen, signal }),
+    queryFn: ({ signal }) =>
+      infer(read.data!.profile, { choices: chosen, signal }),
     enabled: read.data !== undefined && read.data.profiled.sources.length > 0,
     retry: false,
     staleTime: Infinity,
@@ -229,10 +297,21 @@ export function useAssistant({
   });
   const model = profiled ? (inferred.data?.model ?? null) : null;
   const decisions = useMemo(
-    () => (inferred.data && profiled ? decisionItems(inferred.data.ambiguities, inferred.data.model, profiled, chosen) : null),
+    () =>
+      inferred.data && profiled
+        ? decisionItems(
+            inferred.data.ambiguities,
+            inferred.data.model,
+            profiled,
+            chosen,
+          )
+        : null,
     [inferred.data, profiled, chosen],
   );
-  const relations = useMemo(() => (model && profiled ? relationsOf(model, profiled) : null), [model, profiled]);
+  const relations = useMemo(
+    () => (model && profiled ? relationsOf(model, profiled) : null),
+    [model, profiled],
+  );
   const modelKey = model ? JSON.stringify(model) : null;
 
   // ── mapping: the program fossil writes of the model, as soon as there is one ──
@@ -241,7 +320,11 @@ export function useAssistant({
     queryFn: async ({ signal }) => {
       const check = fossilCheck({ host, engine: await engine({ signal }) });
       try {
-        return await writeProgram(model!, { base: window.location.origin, check, signal });
+        return await writeProgram(model!, {
+          base: window.location.origin,
+          check,
+          signal,
+        });
       } finally {
         check.close();
       }
@@ -254,8 +337,24 @@ export function useAssistant({
   });
 
   const failures: TaskFailure[] = [
-    ...(inferred.isError ? [{ task: "mapping" as const, problem: inferred.error, retry: () => void inferred.refetch() }] : []),
-    ...(mapped.isError ? [{ task: "mapping" as const, problem: mapped.error, retry: () => void mapped.refetch() }] : []),
+    ...(inferred.isError
+      ? [
+          {
+            task: "mapping" as const,
+            problem: inferred.error,
+            retry: () => void inferred.refetch(),
+          },
+        ]
+      : []),
+    ...(mapped.isError
+      ? [
+          {
+            task: "mapping" as const,
+            problem: mapped.error,
+            retry: () => void mapped.refetch(),
+          },
+        ]
+      : []),
   ];
 
   return {
@@ -263,14 +362,21 @@ export function useAssistant({
     list,
     selected,
     vocabularies,
-    reading: picked.length > 0 && about !== undefined && read.isPending ? { done: 0, total: picked.length } : null,
+    reading:
+      picked.length > 0 && about !== undefined && read.isPending
+        ? { done: 0, total: picked.length }
+        : null,
     problems,
-    understanding: { things: profiled ? thingsOf(profiled, picked) : [], relations },
+    understanding: {
+      things: profiled ? thingsOf(profiled, picked) : [],
+      relations,
+    },
     decisions,
     failures,
     pick,
     drop,
-    choose: (decision, option) => setChosen((prev) => ({ ...prev, [decision]: option })),
+    choose: (decision, option) =>
+      setChosen((prev) => ({ ...prev, [decision]: option })),
     files: [...chosenFiles.keys()].map(locationOf),
     mapped: model === null ? null : (mapped.data ?? keptProgram),
     writing: inferred.isFetching || mapped.isFetching,

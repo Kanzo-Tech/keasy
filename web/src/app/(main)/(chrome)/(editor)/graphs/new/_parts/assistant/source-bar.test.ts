@@ -1,23 +1,33 @@
 // @vitest-environment happy-dom
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SourceBranch, SourceFile, SourceNode } from "../sources";
-import { SourceBar } from "./source-bar";
+import { AddFiles, SourceBar } from "./source-bar";
 
 // ⌘K is the shell's; here its page is drawn where it is mounted, as if it were the one showing.
-const palette = vi.hoisted(() => ({ openPalette: vi.fn(), closePalette: vi.fn() }));
+const palette = vi.hoisted(() => ({
+  openPalette: vi.fn(),
+  closePalette: vi.fn(),
+}));
 vi.mock("@/components/command-palette", () => ({
   ...palette,
   PalettePage: ({ children }: { children: ReactNode }) => children,
   PaletteInput: () => null,
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
-const connection = { name: "nobel", url: "s3://lake/nobel/", direction: "source", uploads: false } as const;
+const connection = {
+  name: "nobel",
+  url: "s3://lake/nobel/",
+  direction: "source",
+  uploads: false,
+} as const;
 const file = (path: string, size: number): SourceFile => ({
   id: `nobel:${path}`,
   name: path.split("/").pop()!,
@@ -28,14 +38,27 @@ const file = (path: string, size: number): SourceFile => ({
   size,
   vocabulary: false,
 });
-const prizes: SourceBranch = { id: "nobel/prizes/", name: "prizes/", kind: "folder", connection, under: "prizes/" };
+const prizes: SourceBranch = {
+  id: "nobel/prizes/",
+  name: "prizes/",
+  kind: "folder",
+  connection,
+  under: "prizes/",
+};
 const laureates = file("laureates.csv", 120_000);
 const awards = file("awards.csv", 4_000);
 const nested = file("prizes/peace.csv", 900);
-const shapes: SourceFile = { ...file("shapes.shex", 300), reader: "shex", vocabulary: true };
+const shapes: SourceFile = {
+  ...file("shapes.shex", 300),
+  reader: "shex",
+  vocabulary: true,
+};
 
 /** The listing of each branch: the connection's files and one folder, without opening it. */
-const list = vi.fn(async (node: SourceBranch): Promise<SourceNode[]> => (node.under === "" ? [prizes, laureates, awards, shapes] : [nested]));
+const list = vi.fn(
+  async (node: SourceBranch): Promise<SourceNode[]> =>
+    node.under === "" ? [prizes, laureates, awards, shapes] : [nested],
+);
 
 const mounted: ReturnType<typeof createRoot>[] = [];
 afterEach(() => {
@@ -43,7 +66,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabularies: string[] = []) {
+function mount(
+  selected: string[],
+  onPick = vi.fn(),
+  onDrop = vi.fn(),
+  vocabularies: string[] = [],
+) {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   act(() =>
@@ -51,7 +79,21 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
       createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        createElement(SourceBar, { connections: [connection], list, selected: new Set(selected), vocabularies: new Set(vocabularies), onPick, onDrop }),
+        createElement(
+          Fragment,
+          null,
+          createElement(AddFiles, {
+            connections: [connection],
+            list,
+            selected: new Set(selected),
+            onPick,
+          }),
+          createElement(SourceBar, {
+            selected: new Set(selected),
+            vocabularies: new Set(vocabularies),
+            onDrop,
+          }),
+        ),
       ),
     ),
   );
@@ -60,24 +102,46 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
 }
 
 const settle = () => act(async () => {});
-const option = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((i) => i.textContent?.includes(text))!;
+const option = (text: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((i) =>
+    i.textContent?.includes(text),
+  )!;
 
-describe("Add from a connection above the composer's field, and the file cards beside it", () => {
+describe("Add from a connection at the composer's bottom left, and the file cards above the field", () => {
   it("draws each picked file as a card; past three, the rest of a connection is one card", () => {
     expect(mount([]).host.querySelectorAll("[data-file-card]")).toHaveLength(0);
-    const ids = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"].map((p) => `nobel:${p}`);
+    const ids = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"].map(
+      (p) => `nobel:${p}`,
+    );
     const { host, onDrop } = mount(ids);
     const cards = [...host.querySelectorAll("[data-file-card]")];
-    expect(cards.map((c) => c.textContent)).toEqual(["a.csv", "b.csv", "c.csv", "+2 more files · nobel"]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Remove a.csv"]')!.click());
+    expect(cards.map((c) => c.textContent)).toEqual([
+      "a.csv",
+      "b.csv",
+      "c.csv",
+      "+2 more files · nobel",
+    ]);
+    act(() =>
+      host.querySelector<HTMLElement>('[aria-label="Remove a.csv"]')!.click(),
+    );
     expect(onDrop).toHaveBeenCalledWith(["nobel:a.csv"]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Remove +2 more files · nobel"]')!.click());
+    act(() =>
+      host
+        .querySelector<HTMLElement>(
+          '[aria-label="Remove +2 more files · nobel"]',
+        )!
+        .click(),
+    );
     expect(onDrop).toHaveBeenLastCalledWith(["nobel:d.csv", "nobel:e.csv"]);
   });
 
   it("is a page of ⌘K with every file of every connection, every folder's included, checked when picked", async () => {
     const { host, onPick } = mount(["nobel:awards.csv"]);
-    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    await act(async () =>
+      [...host.querySelectorAll("button")]
+        .find((b) => b.getAttribute("aria-label") === "Add from a connection")!
+        .click(),
+    );
     expect(palette.openPalette).toHaveBeenCalledWith("add-from-a-connection");
     await settle();
     const files = [...document.querySelectorAll('[role="option"]')];
@@ -97,13 +161,26 @@ describe("Add from a connection above the composer's field, and the file cards b
   });
 
   it("draws a connection's vocabulary as a card of its own, which drops it alone", () => {
-    const { host, onDrop } = mount(["nobel:laureates.csv", "nobel:shapes.shex"], vi.fn(), vi.fn(), ["nobel:shapes.shex"]);
+    const { host, onDrop } = mount(
+      ["nobel:laureates.csv", "nobel:shapes.shex"],
+      vi.fn(),
+      vi.fn(),
+      ["nobel:shapes.shex"],
+    );
     const cards = [...host.querySelectorAll("[data-file-card]")];
-    expect(cards.map((c) => [c.textContent, c.hasAttribute("data-vocabulary")])).toEqual([
+    expect(
+      cards.map((c) => [c.textContent, c.hasAttribute("data-vocabulary")]),
+    ).toEqual([
       ["Vocabulary · comes with nobel", true],
       ["laureates.csv", false],
     ]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Remove Vocabulary · comes with nobel"]')!.click());
+    act(() =>
+      host
+        .querySelector<HTMLElement>(
+          '[aria-label="Remove Vocabulary · comes with nobel"]',
+        )!
+        .click(),
+    );
     expect(onDrop).toHaveBeenCalledWith(["nobel:shapes.shex"]);
   });
 });

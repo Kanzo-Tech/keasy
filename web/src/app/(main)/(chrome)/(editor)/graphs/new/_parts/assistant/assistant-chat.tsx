@@ -20,8 +20,15 @@ import { connectionNode, type SourceFile } from "../sources";
 import { graphName } from "./conversation";
 import type { BuildProgress } from "./model";
 import type { AssistantSession } from "./session";
-import { SourceBar, type SourceBarProps } from "./source-bar";
-import { Assumption, PlanTurn, SentTurn, TaskFailed, UnderstoodTurn, WorkingLine } from "./turns";
+import { AddFiles, SourceBar, type SourceBarProps } from "./source-bar";
+import {
+  Assumption,
+  PlanTurn,
+  SentTurn,
+  TaskFailed,
+  UnderstoodTurn,
+  WorkingLine,
+} from "./turns";
 import { workingOf } from "./working";
 
 const ABOUT_PLACEHOLDER = "What is this data about?";
@@ -32,11 +39,22 @@ const ABOUT_PLACEHOLDER = "What is this data about?";
  * and the two other ways in: *write the program yourself*, which opens the same editor with the
  * Assistant waiting beside it, and *import RDF files as they are*, which needs no program.
  */
-export function AssistantStart({ session, onWrite }: { session: AssistantSession; onWrite: () => void }) {
+export function AssistantStart({
+  session,
+  onWrite,
+}: {
+  session: AssistantSession;
+  onWrite: () => void;
+}) {
   const { assistant, send } = session;
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center gap-6 overflow-auto px-4 py-8" data-start="">
-      <h2 className="text-center font-semibold text-2xl tracking-tight">What would you like to explore?</h2>
+    <div
+      className="flex min-h-0 flex-1 flex-col justify-center gap-6 overflow-auto px-4 py-8"
+      data-start=""
+    >
+      <h2 className="text-center font-semibold text-2xl tracking-tight">
+        What would you like to explore?
+      </h2>
       <Composer {...assistant} onSend={send} />
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4">
         <ExampleStarts
@@ -93,12 +111,17 @@ export function AssistantThread({
   if (waiting === "send" && assistant.failures.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center" data-empty="">
+        <div
+          className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
+          data-empty=""
+        >
           <p className="flex items-center gap-1.5 font-medium">
             <Sparkles aria-hidden className="size-4" />
             Assistant
           </p>
-          <p className="text-muted-foreground text-sm">Add files and I write the program for them.</p>
+          <p className="text-muted-foreground text-sm">
+            Add files and I write the program for them.
+          </p>
         </div>
         <Composer {...assistant} onSend={send} />
       </div>
@@ -123,10 +146,20 @@ export function AssistantThread({
       case "understood":
         // What was assumed is said in the same message, under what was found.
         return (
-          <UnderstoodTurn key={key} problems={assistant.problems} things={assistant.understanding.things}>
+          <UnderstoodTurn
+            key={key}
+            problems={assistant.problems}
+            things={assistant.understanding.things}
+          >
             {turns.flatMap((t) =>
               t.kind === "assumed"
-                ? [<Assumption item={t.item} key={t.item.decision.id} onChoose={(option) => choose(t.item.decision.id, option)} />]
+                ? [
+                    <Assumption
+                      item={t.item}
+                      key={t.item.decision.id}
+                      onChoose={(option) => choose(t.item.decision.id, option)}
+                    />,
+                  ]
                 : [],
             )}
           </UnderstoodTurn>
@@ -163,7 +196,9 @@ export function AssistantThread({
         </ConversationContent>
         <ConversationScrollButton className="inset-x-auto end-4" />
       </Conversation>
-      {closed && replies.about !== undefined && <ClosedBar name={graphName(assistant.files)} />}
+      {closed && replies.about !== undefined && (
+        <ClosedBar name={graphName(assistant.files)} />
+      )}
     </div>
   );
 }
@@ -177,9 +212,13 @@ function ClosedBar({ name }: { name: string }) {
   const [fresh] = useState(() => crypto.randomUUID());
   return (
     <div className="shrink-0 px-4 pb-4">
-      <div className="flex flex-col gap-2 rounded-xl border border-dashed bg-muted/40 px-4 py-3 text-muted-foreground text-sm" data-closed="">
+      <div
+        className="flex flex-col gap-2 rounded-xl border border-dashed bg-muted/40 px-4 py-3 text-muted-foreground text-sm"
+        data-closed=""
+      >
         <span>
-          This conversation built <b className="text-foreground">{name}</b>, and stays as it was built.
+          This conversation built <b className="text-foreground">{name}</b>, and
+          stays as it was built.
         </span>
         <Button asChild className="self-start" size="sm" variant="outline">
           <Link href={`/graphs/new?new=${fresh}`}>Start a new graph</Link>
@@ -190,8 +229,8 @@ function ClosedBar({ name }: { name: string }) {
 }
 
 /**
- * The first message: the sources as cards above the field — **Add from a connection**, a page of ⌘K
- * — and the field says what they are about. Sent once a source is picked.
+ * The first message: **Add from a connection**, a + at the bottom left as Claude's, a page of ⌘K; what
+ * is picked as cards above the field; and the field says what they are about. Sent once a source is picked.
  */
 function Composer({
   connections,
@@ -201,7 +240,10 @@ function Composer({
   pick,
   drop,
   onSend,
-}: Pick<SourceBarProps, "connections" | "list" | "selected" | "vocabularies"> & {
+}: Pick<
+  SourceBarProps,
+  "connections" | "list" | "selected" | "vocabularies"
+> & {
   pick: SourceBarProps["onPick"];
   drop: SourceBarProps["onDrop"];
   onSend: (about: string) => void;
@@ -217,7 +259,11 @@ function Composer({
           if (canSend) onSend(draft.trim());
         }}
       >
-        <SourceBar connections={connections} list={list} onDrop={drop} onPick={pick} selected={selected} vocabularies={vocabularies} />
+        <SourceBar
+          onDrop={drop}
+          selected={selected}
+          vocabularies={vocabularies}
+        />
         <PromptInputTextarea
           aria-label="What is this data about?"
           className="min-h-14"
@@ -225,7 +271,13 @@ function Composer({
           placeholder={ABOUT_PLACEHOLDER}
           value={draft}
         />
-        <PromptInputToolbar className="justify-end">
+        <PromptInputToolbar className="justify-between">
+          <AddFiles
+            connections={connections}
+            list={list}
+            onPick={pick}
+            selected={selected}
+          />
           <PromptInputSubmit className="ms-0" disabled={!canSend} />
         </PromptInputToolbar>
       </PromptInput>
@@ -241,11 +293,15 @@ function ExampleStarts({
   connections,
   list,
   onStart,
-}: Pick<SourceBarProps, "connections" | "list"> & { onStart: (files: readonly SourceFile[], about: string) => void }) {
+}: Pick<SourceBarProps, "connections" | "list"> & {
+  onStart: (files: readonly SourceFile[], about: string) => void;
+}) {
   const [starting, setStarting] = useState<string | null>(null);
   const offered = EXAMPLES.flatMap((example) => {
     const connection = connections.find((c) => c.name === example.connection);
-    return connection && example.prompt ? [{ example, connection, prompt: example.prompt }] : [];
+    return connection && example.prompt
+      ? [{ example, connection, prompt: example.prompt }]
+      : [];
   });
   if (offered.length === 0) return null;
   return (
@@ -257,8 +313,14 @@ function ExampleStarts({
           onClick={async () => {
             setStarting(example.connection);
             try {
-              const nodes = await list({ ...connectionNode(connection), under: EXAMPLE_DATA });
-              onStart(nodes.filter((n): n is SourceFile => n.kind === "file"), prompt);
+              const nodes = await list({
+                ...connectionNode(connection),
+                under: EXAMPLE_DATA,
+              });
+              onStart(
+                nodes.filter((n): n is SourceFile => n.kind === "file"),
+                prompt,
+              );
             } catch (err) {
               toastError(err, `Could not open the ${example.title} example`);
               setStarting(null);
@@ -267,7 +329,11 @@ function ExampleStarts({
           size="sm"
           variant="outline"
         >
-          {starting === example.connection ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
+          {starting === example.connection ? (
+            <Spinner />
+          ) : (
+            <span aria-hidden>{example.emoji}</span>
+          )}
           {example.title}
         </Button>
       ))}

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { Button, cn, ScrollArea, Textarea } from "@kanzo-tech/ui";
-import { DataTableContent, DataTablePagination, DataTableRoot, useDataTable } from "@kanzo-tech/ui/table";
+import { Button, cn, ScrollArea, Textarea, useLocale } from "@kanzo-tech/ui";
+import { DataTableContent, DataTablePagination, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
-import { clauseSemiJoin, column, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
+import { clauseSemiJoin, column, isIn, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
 import { useMosaic } from "@kanzo-tech/analytics";
-import { verticesOf } from "@kanzo-tech/graph";
+import { useGraphPrefs, verticesOf } from "@kanzo-tech/graph";
 import { GRAPH_KEY, useAttachedGraph } from "@/lib/fossil/graph";
 import { PAGE_TABLE } from "@/lib/ui/table-heights";
 
@@ -17,9 +17,13 @@ import { PAGE_TABLE } from "@/lib/ui/table-heights";
  * nothing is written: a query is one read-only statement.
  *
  * The query runs over the whole graph: it is a question about the graph, not about the subset on
- * screen, and a query that read the filters it also writes would filter itself. Its answer is drawn
- * the way a SPARQL endpoint draws one, a table of bindings: a column per variable, a node as a term
- * (its IRI, shortened, which picks that node when pressed), and a literal with its type.
+ * screen, and a query that read the filters it also writes would filter itself. Its answer is the
+ * same table as every other in keasy, read as a person reads it, not as a store writes it: a column
+ * is headed by its name with what it holds under it (text, a number, a date, or nodes), a number is
+ * a figure in the page's locale, to the right, and a node is called by the column Label by chooses,
+ * which picks it when pressed. A column whose name starts with `_` is the format's bookkeeping
+ * (GraphAr's `_graphArVertexIndex`), not a value, and is neither drawn nor exported. SPARQL's
+ * results table is the reference only for that last part: a binding to a node is a link to it.
  *
  * The answer reaches the graph as a clause, not as a list. Every IRI column of the answer that names
  * a vertex is a `subject` the clause keeps, and the clause is `dense_id IN (SELECT dense_id FROM
@@ -44,19 +48,20 @@ const IRI = /^https?:\/\//;
 const KEY = GRAPH_KEY;
 
 interface Answer {
-  /** The answer's variables. */
-  columns: { name: string }[];
+  /** The answer's columns a person reads, and where each is in a row. */
+  columns: { name: string; at: number }[];
   rows: unknown[][];
+  /** The name each node the rows hold is called by, by its IRI; an IRI missing is called by its local name. */
+  names: Map<string, string>;
   total: number;
   ms: number;
 }
 
-/** An IRI shortened to what tells it apart: its last segment after the authority, prefixed. */
-function termOf(iri: string): string {
-  const url = iri.replace(IRI, "");
-  const slash = url.indexOf("/");
-  return slash < 0 ? url : `${url.slice(0, slash)}:…/${url.split("/").slice(-2).join("/")}`;
-}
+/** A column the format keeps for itself, like GraphAr's `_graphArVertexIndex`: not a value to read. */
+const internal = (name: string) => name.startsWith("_");
+
+/** An IRI's local name — what follows its last `#` or `/` — for a node with no name of its own. */
+const localName = (iri: string) => /[^#/]+(?=[#/]*$)/.exec(iri)?.[0] ?? iri;
 
 /** A literal as text: a big integer, a date or a nested value made readable. */
 function textOf(value: unknown): string {
@@ -72,7 +77,7 @@ type Arrow = Awaited<ReturnType<ReturnType<typeof useAttachedGraph>["engine"]["q
 
 /** All of an answer as CSV: a header, one line per row, quotes where needed, and empty for a missing value. */
 function toCsv(answer: Arrow): string {
-  const names = answer.schema.fields.map((field) => field.name);
+  const names = answer.schema.fields.map((field) => field.name).filter((name) => !internal(name));
   const text = (value: unknown) => {
     const s = value === null || value === undefined ? "" : textOf(value);
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -104,6 +109,7 @@ function sourceOf(page: object): ClauseSource {
 
 export function QueryPanel() {
   const { graph, engine } = useAttachedGraph();
+  const { title } = useGraphPrefs();
   const { selection } = useMosaic();
   const vertices = useMemo(() => verticesOf(graph), [graph]);
   const table = graph.vertexTypes[0]?.table ?? "";
@@ -127,6 +133,29 @@ export function QueryPanel() {
     selection.update(onRelation(clauseSemiJoin(KEY, members, { source, label }), vertices));
   };
 
+  /**
+   * What the nodes in an answer are called: the Label by column of each, read from the page's union of
+   * every vertex in one statement. A graph without that column, or a read that fails, leaves them to
+   * their local names: the answer is still the answer.
+   */
+  async function namesOf(iris: readonly string[], signal: AbortSignal): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (iris.length === 0 || !title || !graph.vertexTypes.some((type) => type.properties.some((p) => p.name === title))) return names;
+    try {
+      const read = Query.from(vertices.table)
+        .select({ subject: column("subject"), name: column(title) })
+        .where(isIn(column("subject"), iris.map((iri) => literal(iri))));
+      const found = await engine.query(String(read), { signal });
+      for (let i = 0; i < found.numRows; i++) {
+        const name = found.getChild("name")?.get(i);
+        if (name !== null && name !== undefined && name !== "") names.set(String(found.getChild("subject")?.get(i)), String(name));
+      }
+    } catch {
+      // Named by their local names.
+    }
+    return names;
+  }
+
   async function run() {
     const query = text.trim().replace(/;\s*$/, "");
     if (!query) return;
@@ -144,14 +173,17 @@ export function QueryPanel() {
     try {
       const data = await engine.query(query, { signal: controller.signal });
       whole$.current = data;
-      const columns = data.schema.fields.map((field) => ({ name: field.name }));
+      const fields = data.schema.fields.map((field) => field.name);
       const shown = Math.min(data.numRows, MAX_ROWS);
-      const rows = Array.from({ length: shown }, (_, i) => columns.map((c) => data.getChild(c.name)?.get(i)));
-      setAnswer({ columns, rows, total: data.numRows, ms: performance.now() - started });
-      // The variables that bind nodes: a column whose first value drawn is an IRI.
-      const bound = columns.filter((_, j) => rows.some((row) => typeof row[j] === "string" && IRI.test(row[j] as string)));
+      const rows = Array.from({ length: shown }, (_, i) => fields.map((name) => data.getChild(name)?.get(i)));
+      const columns = fields.flatMap((name, at) => (internal(name) ? [] : [{ name, at }]));
+      // The columns that hold nodes: one where a value drawn is an IRI.
+      const bound = columns.filter(({ at }) => rows.some((row) => typeof row[at] === "string" && IRI.test(row[at] as string)));
+      const iris = [...new Set(bound.flatMap(({ at }) => rows.map((row) => row[at]).filter((v): v is string => typeof v === "string" && IRI.test(v))))];
+      const names = await namesOf(iris, controller.signal);
+      setAnswer({ columns, rows, names, total: data.numRows, ms: performance.now() - started });
       const subjects = bound.map((c) => `SELECT "${c.name.replace(/"/g, '""')}" FROM (${query})`).join(" UNION ");
-      publish(bound.length > 0 ? sql`${verbatim(subjects)}` : null, `Query: ${bound.map((c) => `?${c.name}`).join(", ")}`);
+      publish(bound.length > 0 ? sql`${verbatim(subjects)}` : null, `Query: ${bound.map((c) => c.name).join(", ")}`);
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
         whole$.current = null;
@@ -213,67 +245,90 @@ export function QueryPanel() {
         </ScrollArea>
       )}
       {answer && !error && (
-        <Bindings answer={answer} onPick={(iri) => publish(Query.select({ subject: literal(iri) }), termOf(iri))} />
+        <Results
+          answer={answer}
+          onPick={(iri) => publish(Query.select({ subject: literal(iri) }), answer.names.get(iri) ?? localName(iri))}
+        />
       )}
     </div>
   );
 }
 
+/** What a column holds, from the values drawn: nodes, a number, a date, yes or no, or text. */
+function kindOf(answer: Answer, at: number): "node" | "integer" | "decimal" | "date" | "boolean" | "text" {
+  const value = answer.rows.map((row) => row[at]).find((v) => v !== null && v !== undefined);
+  if (typeof value === "string" && IRI.test(value)) return "node";
+  if (typeof value === "bigint" || Number.isInteger(value)) return "integer";
+  if (typeof value === "number") return "decimal";
+  if (typeof value === "boolean") return "boolean";
+  if (value instanceof Date) return "date";
+  return "text";
+}
+
 /**
- * The answer as the library's table: the same `DataTable` parts `DetailTable` draws with, paged in the
- * browser, since an answer is at most `MAX_ROWS` rows already read. Not `DetailTable` itself: that one
- * reads a relation under the page's crossfilter, and an answer filtered by the clause it publishes
- * would shrink to the pick the moment one is made.
+ * The answer as the library's table: the same `DataTable` parts `DetailTable` draws with, and the
+ * header every keasy table has (`sortableHeader`), paged in the browser, since an answer is at most
+ * `MAX_ROWS` rows already read. Not `DetailTable` itself: that one reads a relation under the page's
+ * crossfilter, and an answer filtered by the clause it publishes would shrink to the pick the moment
+ * one is made. A column's kind is a muted line under its name, and a figure hugs the end.
  */
-function Bindings({ answer, onPick }: { answer: Answer; onPick: (iri: string) => void }) {
+function Results({ answer, onPick }: { answer: Answer; onPick: (iri: string) => void }) {
+  const { locale } = useLocale();
+  const figure = useMemo(() => new Intl.NumberFormat(locale, { useGrouping: "min2", maximumFractionDigits: 6 }), [locale]);
   const columns = useMemo<ColumnDef<unknown[]>[]>(
     () =>
-      answer.columns.map((c, j) => ({
-        id: c.name,
-        accessorFn: (row) => row[j],
-        header: () => <span className="font-mono">?{c.name}</span>,
-        cell: ({ getValue }) => (
-          <span className="block max-w-64 truncate font-mono text-xs">
-            <Binding onPick={onPick} value={getValue()} />
-          </span>
-        ),
-      })),
-    [answer, onPick],
+      answer.columns.map(({ name, at }) => {
+        const kind = kindOf(answer, at);
+        const end = kind === "integer" || kind === "decimal";
+        return {
+          id: name,
+          accessorFn: (row) => row[at],
+          meta: { label: name },
+          header: sortableHeader(
+            <span className="flex flex-col leading-tight">
+              <span>{name}</span>
+              <span className="font-normal text-muted-foreground text-xs">{kind}</span>
+            </span>,
+            { align: end ? "end" : "start" },
+          ),
+          cell: ({ getValue }) => (
+            <span className={cn("block max-w-64 truncate text-xs", end && "text-end tabular-nums")}>
+              <Value figure={figure} names={answer.names} onPick={onPick} value={getValue()} />
+            </span>
+          ),
+        };
+      }),
+    [answer, figure, onPick],
   );
   const table = useDataTable<unknown[]>({ columns, data: answer.rows, pageSize: 25 });
   return (
     <DataTableRoot className={cn(PAGE_TABLE.root, "p-3")} table={table}>
-      <DataTableContent className={PAGE_TABLE.content} empty="No bindings." maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
+      <DataTableContent className={PAGE_TABLE.content} empty="No rows." maxHeight={PAGE_TABLE.maxHeight} stickyHeader />
       <DataTablePagination />
     </DataTableRoot>
   );
 }
 
-/** A literal's datatype, as a binding names it: what the value arrived as. A string needs none. */
-function datatypeOf(value: unknown): string | null {
-  if (typeof value === "bigint" || Number.isInteger(value)) return "integer";
-  if (typeof value === "number") return "decimal";
-  if (typeof value === "boolean") return "boolean";
-  if (value instanceof Date) return "date";
-  return null;
-}
-
-/** One binding: nothing when unbound, a node as a term that picks it, a literal with its datatype. */
-function Binding({ value, onPick }: { value: unknown; onPick: (iri: string) => void }) {
+/** One value: nothing when empty, a node by its name that picks it, a figure in the page's locale, the rest as text. */
+function Value({
+  value,
+  names,
+  figure,
+  onPick,
+}: {
+  value: unknown;
+  names: Map<string, string>;
+  figure: Intl.NumberFormat;
+  onPick: (iri: string) => void;
+}) {
   if (value === null || value === undefined) return null;
   if (typeof value === "string" && IRI.test(value)) {
     return (
       <button className="text-primary underline-offset-2 hover:underline" onClick={() => onPick(value)} title={value} type="button">
-        &lt;{termOf(value)}&gt;
+        {names.get(value) ?? localName(value)}
       </button>
     );
   }
-  const text = textOf(value);
-  const datatype = datatypeOf(value);
-  return (
-    <span title={text}>
-      {datatype ? text : `"${text}"`}
-      {datatype && <span className="ms-1 text-muted-foreground">^^{datatype}</span>}
-    </span>
-  );
+  const text = typeof value === "number" || typeof value === "bigint" ? figure.format(value) : textOf(value);
+  return <span title={text}>{text}</span>;
 }

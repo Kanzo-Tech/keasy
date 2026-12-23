@@ -1,59 +1,43 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Kbd, KbdGroup, PreferencesSections, ScrollArea } from "@kanzo-tech/ui";
-
-/** What a gesture does, as a legend rather than a paragraph. */
-const GESTURES: { keys: ReactNode; what: string }[] = [
-  { keys: <Kbd>Drag</Kbd>, what: "Pan the canvas, or move a node" },
-  { keys: <Kbd>Wheel</Kbd>, what: "Zoom where you point" },
-  { keys: <Kbd>Click</Kbd>, what: "Focus a node together with its neighbours" },
-  {
-    keys: (
-      <KbdGroup>
-        <Kbd>Shift</Kbd>
-        <Kbd>Drag</Kbd>
-      </KbdGroup>
-    ),
-    what: "Marquee, without picking a tool first",
-  },
-  { keys: <Kbd>⌘ / Ctrl</Kbd>, what: "Add what you draw to the selection" },
-  { keys: <Kbd>Alt</Kbd>, what: "Remove it from the selection instead" },
-  {
-    keys: (
-      <KbdGroup>
-        <Kbd>⌘ / Ctrl</Kbd>
-        <Kbd>K</Kbd>
-      </KbdGroup>
-    ),
-    what: "Search the graph",
-  },
-  { keys: <Kbd>Esc</Kbd>, what: "Back out — the drag, then the tool, then the selection" },
-];
+import { FieldGroup, Pref, ScrollArea, Separator } from "@kanzo-tech/ui";
+import { Fragment } from "react";
 
 /**
- * The Settings panel: the graph's section as `@kanzo-tech/ui` draws it (how the graph draws, and
- * where the points come from), and the gestures. `GraphRoot` above answers the section's lists, so the
- * panel names nothing. The graph's settings live here, beside the canvas they change, and not in the
- * app's Preferences. Fitting the view is the toolbar's.
+ * The graph's preferences in the order a reader decides them: where the points go, how they are
+ * drawn, what they are called, how they are linked, and over what time. Each section opens with its
+ * cards, every option a picture of what it does (`GraphSection` draws them), and the choices that
+ * only matter under one card follow it — the axes under Map, the forces under Force, Label by under
+ * Labels. The vignette, the dot grid and the list of gestures are left out: none is a choice about
+ * the graph, and the panel is the graph's.
+ *
+ * `GraphRoot` above answers each list, so the panel names nothing but the preferences. The padding
+ * is inside the scroll, not on it: on the area it sits outside the viewport, and a card at the edge
+ * had its hover and focus ring cut off and a click on that strip lost. *What would reverse it:* a
+ * preference a reader looks for here and does not find, which goes back into its section.
  */
+const SECTIONS: readonly (readonly string[])[] = [
+  ["graph.placement", "graph.x-by", "graph.y-by", "graph.cluster-by", "graph.gravity", "graph.repulsion", "graph.link-spring", "graph.link-distance", "graph.friction", "graph.cluster"],
+  ["graph.marks"],
+  ["graph.labels", "graph.title-by"],
+  ["graph.edges", "graph.additive-links"],
+  ["graph.time-by"],
+];
+
 export function GraphSettings() {
   return (
-    <ScrollArea className="h-full p-3">
-      <div className="space-y-4">
-        <PreferencesSections namespace="graph" />
-
-        <div className="space-y-2 border-t pt-3">
-          <p className="font-medium text-muted-foreground text-xs">Gestures</p>
-          <dl className="space-y-1.5">
-            {GESTURES.map((gesture) => (
-              <div className="flex items-baseline gap-2" key={gesture.what}>
-                <dt className="shrink-0">{gesture.keys}</dt>
-                <dd className="text-[11px] text-muted-foreground leading-snug">{gesture.what}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+    <ScrollArea className="h-full" orientation="vertical">
+      <div className="flex flex-col gap-4 p-3">
+        {SECTIONS.map((names, i) => (
+          <Fragment key={names[0]}>
+            {i > 0 && <Separator />}
+            <FieldGroup className="gap-4">
+              {names.map((name) => (
+                <Pref key={name} name={name} />
+              ))}
+            </FieldGroup>
+          </Fragment>
+        ))}
       </div>
     </ScrollArea>
   );

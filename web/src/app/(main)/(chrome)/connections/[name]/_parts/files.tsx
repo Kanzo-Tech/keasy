@@ -51,7 +51,7 @@ export function FilesTab({ connection }: { connection: Connection }) {
   const folder = folderOf(useSearchParams().get("folder"));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <Trail folder={folder} name={connection.name} />
+      {folder && <Trail folder={folder} name={connection.name} />}
       <Boundary
         fallback={
           <Loading>
@@ -72,21 +72,17 @@ function Trail({ name, folder }: { name: string; folder: string }) {
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
-          {parts.length === 0 ? (
-            <BreadcrumbPage className="font-mono text-xs">@{name}</BreadcrumbPage>
-          ) : (
-            <BreadcrumbLink asChild className="font-mono text-xs">
-              <Link href={filesHref(name)}>@{name}</Link>
-            </BreadcrumbLink>
-          )}
+          <BreadcrumbLink asChild>
+            <Link href={filesHref(name)}>All files</Link>
+          </BreadcrumbLink>
         </BreadcrumbItem>
         {parts.map((part, i) => (
           <BreadcrumbItem key={i}>
             <BreadcrumbSeparator />
             {i === parts.length - 1 ? (
-              <BreadcrumbPage className="font-mono text-xs">{part}</BreadcrumbPage>
+              <BreadcrumbPage>{part}</BreadcrumbPage>
             ) : (
-              <BreadcrumbLink asChild className="font-mono text-xs">
+              <BreadcrumbLink asChild>
                 <Link href={filesHref(name, `${parts.slice(0, i + 1).join("/")}/`)}>{part}</Link>
               </BreadcrumbLink>
             )}

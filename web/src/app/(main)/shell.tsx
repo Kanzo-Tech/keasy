@@ -56,7 +56,7 @@ import { initials } from "@/lib/ui/format";
 import { generateBreadcrumbs, getSidebarRoutes } from "@/app/(main)/_parts/route-config";
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
-import { CommandPalette } from "@/components/command-palette";
+import { CommandPalette, openPalette } from "@/components/command-palette";
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -87,7 +87,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [headerEnd, setHeaderEnd] = useState<HTMLElement | null>(null);
-  const [searching, setSearching] = useState(false);
   // Discover's ⌘K searches the graph it shows; everywhere else it is the workspace's palette.
   const discovering = /^\/graphs\/[^/]+\/discover/.test(pathname);
 
@@ -217,7 +216,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Sidebar>
       </Show>
 
-      <CommandPalette hotkey={!discovering} onOpenChange={setSearching} open={searching} />
+      <CommandPalette hotkey={!discovering} />
 
       <SidebarInset className="overflow-hidden">
         <ShellHeader className="h-12 min-w-0 flex-row items-center gap-2 px-3">
@@ -241,7 +240,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Button
               aria-keyshortcuts="Meta+K Control+K"
               className="ms-auto w-56 justify-start text-muted-foreground max-sm:w-auto"
-              onClick={() => setSearching(true)}
+              onClick={() => openPalette()}
               size="sm"
               variant="outline"
             >

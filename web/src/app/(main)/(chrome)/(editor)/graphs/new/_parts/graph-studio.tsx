@@ -6,6 +6,10 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { ArrowLeft, MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
+  Editable,
+  EditableArea,
+  EditableInput,
+  EditablePreview,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
@@ -15,6 +19,7 @@ import {
   Resizable,
   ResizablePanel,
   ResizableResizeTrigger,
+  Input,
   ShellAside,
   ShellDockItem,
   ShellDockSwitcher,
@@ -34,7 +39,6 @@ import { $api, http, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
 import { ModelStatus } from "@/components/model-status";
 import { ProblemView } from "@/components/problem-view";
-import { TitleInput } from "@/components/title-input";
 import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
 import { usePreloadModel } from "@/lib/ai";
@@ -192,7 +196,8 @@ function Studio({
   // **Not now** on the plan: it stays there, and Build stays in the header.
   const [declined, setDeclined] = useState(false);
 
-  const nameRef = useRef<HTMLInputElement>(null);
+  // The name is edited in place; a blocker in it opens it for editing, which focuses it.
+  const [naming, setNaming] = useState(false);
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [editor, setEditor] = useState<EditorApi | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly Diagnostic[]>([]);
@@ -289,11 +294,11 @@ function Studio({
               show: () => setFindingsOpen(true),
             }
           : nameError
-            ? { reason: `Fix the ${lower(WORDS.graph)}'s name: ${nameError}`, show: () => nameRef.current?.focus() }
+            ? { reason: `Fix the ${lower(WORDS.graph)}'s name: ${nameError}`, show: () => setNaming(true) }
             : !destination
               ? { reason: "Pick where the graph lands, in the status bar." }
               : folderError
-                ? { reason: `Rename the ${lower(WORDS.graph)}: its folder ${folderError}`, show: () => nameRef.current?.focus() }
+                ? { reason: `Rename the ${lower(WORDS.graph)}: its folder ${folderError}`, show: () => setNaming(true) }
                 : null;
 
   // ── Saving ──────────────────────────────────────────────────────────────
@@ -398,7 +403,7 @@ function Studio({
     const problem = fieldProblem(progress.problem);
     if (problem?.field === "folder") setRefused({ ...problem, value: folder });
     else if (problem?.field === "name") setRefused({ ...problem, value: name });
-    if (problem) nameRef.current?.focus();
+    if (problem) setNaming(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the failure, once
   }, [progress]);
 
@@ -419,14 +424,23 @@ function Studio({
             <ArrowLeft />
           </Link>
         </Button>
-        <TitleInput
-          aria-label="Name"
+        <Editable
+          className="w-auto min-w-0 max-w-md"
+          edit={naming}
           invalid={!!nameError || !!folderError}
-          onChange={(e) => store.setName(e.target.value)}
+          onEditChange={({ edit }) => setNaming(edit)}
+          onValueChange={({ value }) => store.setName(value)}
           placeholder={suggested || `Unnamed ${lower(WORDS.graph)}`}
-          ref={nameRef}
+          translations={{ input: "Name", edit: "Rename" }}
           value={store.name}
-        />
+        >
+          <EditableArea className="w-auto">
+            <EditableInput asChild>
+              <Input autoComplete="off" size="sm" spellCheck={false} />
+            </EditableInput>
+            <EditablePreview size="sm" variant="ghost" />
+          </EditableArea>
+        </Editable>
         <div className="ms-auto flex items-center gap-1.5">
           {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
               where the blocker is fixed. */}

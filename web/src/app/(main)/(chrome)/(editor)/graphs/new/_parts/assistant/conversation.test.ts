@@ -17,6 +17,7 @@ const award: DecisionItem = {
   },
   assumed: "two",
   chosen: null,
+  why: "Each row of awards names one laureate.",
 };
 
 /** A safe default, taken. */
@@ -31,6 +32,7 @@ const assumed: DecisionItem = {
   },
   assumed: "fraction",
   chosen: null,
+  why: "Its values bunch up in one corner of the laureates'.",
 };
 
 const picked = new Set(["nobel:laureates.csv", "nobel:awards.csv"]);

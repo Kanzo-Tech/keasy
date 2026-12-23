@@ -333,31 +333,45 @@ the rest in the background, the way fossil's profile already splits.
 
 ### `model` — fossil's, from the profile
 
-- **Inferred** (`infer` of `@fossil-lang/wasm`, 0.3.0-alpha.34): the profile and the person's choices
-  are the model — a type per file with a key, a field per column, an edge per inclusion that lands on a
-  key, a link file between two types an edge across it — and the ambiguities it stood at a default
-  for. It is the structure, names and decisions keasy computed itself until then, and the same rules:
-  fossil took them from here, so keasy keeps none. Names are the files' own, said as given and not
-  singularised (`laureates` → `Laureates`): a heuristic for it made `Purchasis`.
-- **Decisions** are fossil's ambiguities, worded by keasy (`decisionOf`): which column identifies a
-  type (`key/<source>`) and which of two columns keeps a name (`name/<type>/<name>`), each assumed at
-  the option fossil stood at; and whether a link file's row is a link or a thing counted on its own
-  (`count/<source>`). Each is assumed at the option fossil stands at (`Ambiguity.chosen`), and none
-  blocks. The person's picks go back to `infer` as `choices`.
-- **What it fills**: `understanding.relations` — one line per type with a real example from the
-  sample rows (`relationsOf`) — and `decisions`.
-- *What would reverse it:* a model fossil cannot infer that keasy's person needs — then it is
+- **Inferred** (`infer` of `@fossil-lang/wasm`): the profile, with the person's answers declared, is
+  a `Schema` in W3C CSVW's words — each table's `primaryKey`, each column's `datatype` and the table
+  it `references` — and every `Decision` fossil made between candidates. A declared facet is taken as
+  it is and the rest inferred, as DuckDB's `sniff_csv` answers the call one would write and the
+  options passed win. Keys and references are scored by HoPF (Jiang and Naumann, 2020): a key by its
+  cardinality, length, position and an id suffix, a reference by its name's likeness to the table
+  and how its values spread over the key's. fossil keeps the rules; keasy keeps none. Names are the
+  files' own, said as given and not singularised (`laureates` → `Laureates`): a heuristic for it
+  made `Purchasis`.
+- **Decisions** are the ones fossil did not settle — `settled` is the evidence choosing with no
+  weight choosing for it: a key no worse than every other in each feature, a reference whose name and
+  values agree — worded by keasy (`decisionOf`): which column tells one row from another, whether a
+  column holds another file's rows or a value, whether four-digit whole numbers named a year are a
+  year, and which of two columns keeps a name. Each is assumed at its first candidate and none
+  blocks. Under it, in grey, is why, said from the candidate's features (*the name laureate id points
+  to laureates, but its values bunch up in one corner of theirs*), so an assumption is never a black
+  box. A settled decision is not said. The person's answer is declared to `infer` (`declaredOf`):
+  `infer` is asked once with nothing declared, which raises every question, and once with the
+  answers, which is the schema — so an answered decision stays on screen at the person's pick.
+  Decided 2026-12-23, replacing `Ambiguity` and `choices`, which named a default and gave no reason
+  for it. *What would reverse it:* people who still cannot tell why something was assumed from the
+  grey line — then the features are shown as they are, beside each option.
+- **What it fills**: `understanding.relations` — one line per table with a key, with a real example
+  from the sample rows (`relationsOf`) — and `decisions`.
+- *What would reverse it:* a schema fossil cannot infer that keasy's person needs — then it is
   fossil's `infer` that learns it, not a pass here.
 
-### `mapping` — fossil writes the program of the model
+### `mapping` — fossil writes the program of the schema
 
-- **Written** (`write` of `@fossil-lang/wasm`): the one program the model implies, every IRI under
-  the workspace's origin — the types imported from `types.shexj`, the ShExJ `write` makes beside it,
-  the sources bound, one mapping per type and one more per edge read across a link file. keasy
+- **Written** (`write` of `@fossil-lang/wasm`): the one program the schema implies, as W3C's Direct
+  Mapping reads a database's keys, every IRI under the workspace's origin — the types imported from
+  `types.shexj`, the ShExJ `write` makes beside it, the sources bound, one mapping per table with a
+  key and one more per relation read across a link file. A table no key identifies and no relation
+  crosses is left out, and said: *I left out countries: nothing tells one of its rows from another,
+  and nothing links to it* (`leftOut`), so a file never goes missing in silence. keasy
   writes no Fossil. The ShExJ is kept with the program (`Program.documents`, the graph's
   `documents`), because a source connection is never written, and fossil's `open` takes it as is.
 - **Checked**: fossil opens the program, types the sources with `describe` at `depth: "types"`, and an
-  error of `diagnostics()` is a model the files do not hold, thrown and said where the conversation
+  error of `diagnostics()` is a schema the files do not hold, thrown and said where the conversation
   stopped (`writeProgram`).
 - **What it fills**: the program, written into the editor beside the conversation, which the build
   runs. The chat never shows Fossil.
@@ -402,7 +416,7 @@ changes them in the editor, beside the conversation. The assistant does not writ
 |---|---|---|---|---|---|
 | 1 | **Pick** | the + | files, and a ShEx if one is picked | person | — |
 | 2 | **Profile** | 1, on send | fossil's `Profile`: columns, keys, inclusions, sample | fossil | — |
-| 3 | **Schema** | 2 + choices | one `Schema`: types with a key and typed fields, edges with what backs them; and the decisions it raises | code | valid by construction |
+| 3 | **Schema** | 2 + answers | fossil's `Schema` (CSVW): each table's key, each column's datatype and reference; and the decisions it made, with their evidence | fossil | valid by construction |
 | 4 | **Align** | 3 + ShEx | each source onto a shape, each column onto a property | code, then a Task for what is left | closed list; 6 |
 | 5 | **Program** | 3 (+ 4) | the Fossil program, emitted from a mapping spec | fossil | 6 |
 | 6 | **Build** | 5, approved | the graph over every row | fossil | — |
@@ -411,8 +425,8 @@ changes them in the editor, beside the conversation. The assistant does not writ
 What each stage replaces:
 
 - **3, one model** (built with fossil 0.3.0-alpha.34). `Structure`, `Draft` and `Accepted` were
-  one model in three passes. It is fossil's `Model` now, inferred from the profile and the person's
-  choices (`infer`), what the decisions read, the program is written from, and the Data tab says.
+  one model in three passes. It is fossil's `Schema` now, inferred from the profile and the person's
+  answers (`infer`), what the decisions read, the program is written from, and the Data tab says.
   Names are the files' own, said as given, so a type is its file's words in PascalCase
   (`laureates` → `Laureates`), for the person to rename in the editor.
 - **5, fossil emits the program** (built with fossil 0.3.0-alpha.34): keasy hands it the model and

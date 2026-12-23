@@ -7,9 +7,10 @@
  * What it answers, from real data: the tree, from the connections' listings (`useSources`, the
  * studio's); once the first message is sent, one thing per file with its count and columns, from
  * fossil's profile of the picked files, read once over all of them (`tasks/profile.ts`); and then the
- * steps of docs/design/assistant.md, in order, none of them a model's: the model fossil infers from
- * the profile (`infer`) — the relations, and its ambiguities as decisions, each assumed at the option
- * it stands at; then the program fossil writes of it (`write`) and checks — which the editor beside
+ * steps of docs/design/assistant.md, in order, none of them a model's: the schema fossil infers from
+ * the profile (`infer`), the person's answers declared — the relations, and the decisions it did not
+ * settle, each assumed at its first candidate; then the program fossil writes of it (`write`), the
+ * files it left out, and its check — which the editor beside
  * the conversation shows, and the build runs. No model is asked here. A step that fails is in
  * `failures`, with its retry.
  *
@@ -20,7 +21,7 @@
 import { useCallback, useMemo, useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- one listing per opened folder, the profile of the picked files and each Task's answer; each failure is shown in its place, beside the rest
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { Ambiguity, Format, Model } from "@fossil-lang/types";
+import type { Format } from "@fossil-lang/types";
 import { infer, inputs, profile } from "@fossil-lang/wasm";
 import { engine } from "@kanzo-tech/mosaic/engine";
 import type { FileReference } from "@/lib/assistant-conversation";
@@ -29,11 +30,11 @@ import { ClientError } from "@/lib/errors";
 import { host } from "@/lib/fossil/host";
 import { childrenOf, connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
-import { type AssistantData, type DecisionItem, type TaskFailure, type Thing } from "./model";
+import { type AssistantData, type TaskFailure, type Thing } from "./model";
 import { fossilCheck, writeProgram } from "./tasks/mapping";
 import type { Program } from "@/lib/fossil/program";
-import { decisionOf, relationsOf } from "./tasks/model";
-import { type Profiled, profiledOf, thingName } from "./tasks/profile";
+import { decisionItems, declaredOf, relationsOf } from "./tasks/model";
+import { type Profiled, profiledOf, sourceNamed, thingName } from "./tasks/profile";
 
 /** The rows the profile keeps of each file: enough for one row of each relation to be found across files. */
 const SHOWN = 50;
@@ -86,22 +87,10 @@ function thingsOf(profiled: Profiled, picked: readonly SourceFile[]): Thing[] {
   }));
 }
 
-/**
- * The ambiguities `infer` took a default for, each as the chat asks it, assumed at the option fossil
- * stands at, and the person's pick over it.
- */
-function decisionItems(ambiguities: readonly Ambiguity[], model: Model, profiled: Profiled, chosen: Readonly<Record<string, string>>): DecisionItem[] {
-  return ambiguities.map((ambiguity) => ({
-    decision: decisionOf(ambiguity, model, profiled),
-    assumed: ambiguity.chosen,
-    chosen: chosen[ambiguity.id] ?? null,
-  }));
-}
-
 /** Where a kept conversation stood: what the hook starts from instead of nothing. */
 export interface Seed {
   files: readonly FileReference[];
-  /** The person's choices, by decision. */
+  /** The person's answers, by decision: declared to `infer`. */
   chosen: Readonly<Record<string, string>>;
   /** The program last written, run until the mapping writes it again. */
   program: Program | null;
@@ -217,41 +206,51 @@ export function useAssistant({
       : (read.data?.undescribed ?? []).map(({ source, problem }) => ({ id: fileOf(picked, source.key), problem }))),
   ];
 
-  // ── model: fossil's, from the profile, each ambiguity at the person's pick or the option it stands at ──
+  // ── model: fossil's, from the profile, each answer of the person's declared ──
   const inferred = useQuery({
     queryKey: ["assistant", "model", lines, chosen],
-    queryFn: ({ signal }) => infer(read.data!.profile, { choices: chosen, signal }),
+    queryFn: async ({ signal }) => {
+      const { profile } = read.data!;
+      // Asked with nothing declared, it raises every question; with the answers declared, the schema.
+      const asked = await infer(profile, { signal });
+      const answered = Object.keys(chosen).length === 0 ? asked : await infer(profile, { declared: declaredOf(chosen, asked.decisions), signal });
+      return { asked: asked.decisions, ...answered };
+    },
     enabled: read.data !== undefined && read.data.profiled.sources.length > 0,
     retry: false,
     staleTime: Infinity,
-    // A decision changed is a model inferred again: the last one stays on screen meanwhile.
+    // A decision changed is a schema inferred again: the last one stays on screen meanwhile.
     placeholderData: keepPreviousData,
   });
-  const model = profiled ? (inferred.data?.model ?? null) : null;
+  const schema = profiled ? (inferred.data?.schema ?? null) : null;
   const decisions = useMemo(
-    () => (inferred.data && profiled ? decisionItems(inferred.data.ambiguities, inferred.data.model, profiled, chosen) : null),
+    () => (inferred.data && profiled ? decisionItems(inferred.data.asked, inferred.data.decisions, profiled, chosen) : null),
     [inferred.data, profiled, chosen],
   );
-  const relations = useMemo(() => (model && profiled ? relationsOf(model, profiled) : null), [model, profiled]);
-  const modelKey = model ? JSON.stringify(model) : null;
+  const relations = useMemo(() => (schema && profiled ? relationsOf(schema, profiled) : null), [schema, profiled]);
+  const schemaKey = schema ? JSON.stringify(schema) : null;
 
-  // ── mapping: the program fossil writes of the model, as soon as there is one ──
+  // ── mapping: the program fossil writes of the schema, as soon as there is one ──
   const mapped = useQuery({
-    queryKey: ["assistant", "mapping", modelKey],
+    queryKey: ["assistant", "mapping", schemaKey],
     queryFn: async ({ signal }) => {
       const check = fossilCheck({ host, engine: await engine({ signal }) });
       try {
-        return await writeProgram(model!, { base: window.location.origin, check, signal });
+        return await writeProgram(schema!, { base: window.location.origin, check, signal });
       } finally {
         check.close();
       }
     },
-    enabled: model !== null,
+    enabled: schema !== null,
     retry: false,
     staleTime: Infinity,
     // A decision changed is a program written again: the last one stays the preview's meanwhile.
     placeholderData: keepPreviousData,
   });
+  const leftOut = useMemo(
+    () => (mapped.data && profiled ? mapped.data.leftOut.map((s) => thingName(sourceNamed(profiled, s)?.file ?? s)) : null),
+    [mapped.data, profiled],
+  );
 
   const failures: TaskFailure[] = [
     ...(inferred.isError ? [{ task: "mapping" as const, problem: inferred.error, retry: () => void inferred.refetch() }] : []),
@@ -267,12 +266,13 @@ export function useAssistant({
     problems,
     understanding: { things: profiled ? thingsOf(profiled, picked) : [], relations },
     decisions,
+    leftOut,
     failures,
     pick,
     drop,
     choose: (decision, option) => setChosen((prev) => ({ ...prev, [decision]: option })),
     files: [...chosenFiles.keys()].map(locationOf),
-    mapped: model === null ? null : (mapped.data ?? keptProgram),
+    mapped: schema === null ? null : (mapped.data?.program ?? keptProgram),
     writing: inferred.isFetching || mapped.isFetching,
   };
 }

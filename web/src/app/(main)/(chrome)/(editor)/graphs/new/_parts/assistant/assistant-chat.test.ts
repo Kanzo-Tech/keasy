@@ -39,6 +39,7 @@ const award: DecisionItem = {
   },
   assumed: "two",
   chosen: null,
+  why: "Each row of awards names one laureate.",
 };
 
 const nobel = { name: "nobel", url: "s3://lake/nobel/", direction: "source", uploads: false } as const;
@@ -65,6 +66,7 @@ const base: Assistant = {
     relations: [],
   },
   decisions: null,
+  leftOut: null,
   failures: [],
   files: [],
   mapped: null,

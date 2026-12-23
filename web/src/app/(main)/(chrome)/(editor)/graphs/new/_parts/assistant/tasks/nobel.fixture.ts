@@ -11,12 +11,25 @@ const BASE = "https://data.example/nobel/";
 
 type Col = [name: string, primitive: Primitive, nulls?: number];
 
+/** Two values in a column's own order, as DuckDB's `min` and `max` compare them: a number as one. */
+const order = (primitive: Primitive) => (a: string, b: string) => (primitive === "int" ? Number(a) - Number(b) : a < b ? -1 : a > b ? 1 : 0);
+
 function source(file: string, columns: Col[], keys: string[], sample: (string | null)[][]): Profile["sources"][number] {
   return {
     binding: file.replace(/\.csv$/, ""),
     format: "csv",
     descriptor: { key: `${BASE}${file}`, etag: "", columns: columns.map(([name, primitive, nulls = 0]) => ({ name, primitive, optional: nulls > 0 })) },
-    columns: columns.map(([name, , nulls = 0]) => ({ name, null_count: nulls, distinct_count: sample.length })),
+    columns: columns.map(([name, primitive, nulls = 0], i) => {
+      const values = sample.flatMap((row) => (row[i] == null ? [] : [row[i]!])).sort(order(primitive));
+      return {
+        name,
+        null_count: nulls,
+        distinct_count: sample.length,
+        min_value: values[0],
+        max_value: values.at(-1),
+        max_length: Math.max(...values.map((v) => v.length)),
+      };
+    }),
     candidate_keys: keys,
     rows: sample.length,
     sampled: false,
@@ -68,13 +81,47 @@ export const PROFILE: Profile = {
     ),
     source("countries.csv", [["code", "text"], ["name", "text"]], ["code", "name"], [["FR", "France"], ["DE", "Germany"]]),
   ],
-  inclusions: [
-    { from: { source: "awards", column: "laureate_id" }, to: { source: "laureates", column: "id" } },
-    { from: { source: "affiliations", column: "laureate_id" }, to: { source: "laureates", column: "id" } },
-    { from: { source: "affiliations", column: "institution_id" }, to: { source: "institutions", column: "id" } },
-  ],
+  inclusions: [],
   failed: [],
 };
+
+/**
+ * What the profile's `Inclusion` ask answers of `from` in `to`, read off the samples as its query
+ * reads the files: `from`'s distinct values, `to`'s, the run of `to`'s values in `to`'s order from
+ * the least of `from`'s to the greatest, and `from`'s in each of 20 equal shares of `to`'s
+ * (`ntile(20)`: the first `n mod 20` one larger).
+ */
+function inclusion(from: [string, string], to: [string, string]): Profile["inclusions"][number] {
+  const values = (source: string, column: string) => {
+    const s = PROFILE.sources.find((x) => x.binding === source)!;
+    const i = s.descriptor.columns.findIndex((c) => c.name === column);
+    const primitive = s.descriptor.columns[i]!.primitive;
+    return [...new Set(s.sample.flatMap((row) => (row[i] == null ? [] : [row[i]!])))].sort(order(primitive));
+  };
+  const [dependent, referenced] = [values(...from), values(...to)];
+  const ranks = dependent.map((v) => referenced.indexOf(v));
+  const buckets = 20;
+  const size = (b: number) => Math.floor(referenced.length / buckets) + (b < referenced.length % buckets ? 1 : 0);
+  const bucketOf = (rank: number) => {
+    for (let b = 0, start = 0; b < buckets; start += size(b), b++) if (rank < start + size(b)) return b;
+    return buckets - 1;
+  };
+  const histogram = Array.from({ length: buckets }, (_, b) => ranks.filter((r) => bucketOf(r) === b).length);
+  return {
+    from: { source: from[0], column: from[1] },
+    to: { source: to[0], column: to[1] },
+    values: dependent.length,
+    referenced: referenced.length,
+    span: Math.max(...ranks) - Math.min(...ranks) + 1,
+    histogram,
+  };
+}
+
+PROFILE.inclusions.push(
+  inclusion(["awards", "laureate_id"], ["laureates", "id"]),
+  inclusion(["affiliations", "laureate_id"], ["laureates", "id"]),
+  inclusion(["affiliations", "institution_id"], ["institutions", "id"]),
+);
 
 /** The picked files, as `inputs()` answers their binding lines. */
 export const INPUTS: Input[] = ["laureates", "awards", "institutions", "affiliations", "countries"].map((binding) => ({

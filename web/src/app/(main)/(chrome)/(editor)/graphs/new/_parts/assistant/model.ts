@@ -44,15 +44,17 @@ export interface Relation {
 
 /**
  * A question the data raised, as options and never free text — kanzo-ui's `Decision`, MCP's
- * elicitation. Each is taken at fossil's recommended option and said as an assumption, so nothing
+ * elicitation. Each is one `infer` did not settle, taken at its first candidate and said as an assumption, so nothing
  * waits on it, the build included; the person changes it behind *Change*.
  */
 export interface DecisionItem {
   decision: Decision;
-  /** The option taken without asking: the one fossil recommends. */
+  /** The option taken without asking: `infer`'s first candidate. */
   assumed: string;
   /** The option the person picked, which wins over `assumed`. */
   chosen: string | null;
+  /** Why `assumed` was taken, from the evidence fossil weighed: one line, under the assumption. */
+  why: string;
 }
 
 /** What the assistant understood of the picked files. */
@@ -84,6 +86,11 @@ export interface AssistantData {
   understanding: Understanding;
   /** `null` until the `model` and `mapping` Tasks raise them. */
   decisions: readonly DecisionItem[] | null;
+  /**
+   * The files the graph leaves out — nothing tells one of their rows from another, and nothing
+   * links to them — by the name the person reads: `null` until the program is written.
+   */
+  leftOut: readonly string[] | null;
   /** Each Task that failed, with what stopped it and the way to ask again: said, never swallowed. */
   failures: readonly TaskFailure[];
 }

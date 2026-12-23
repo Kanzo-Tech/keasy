@@ -10,6 +10,7 @@ import {
   ResizablePanel,
   ResizableResizeTrigger,
   ShellAside,
+  ShellHeader,
   Show,
 } from "@kanzo-tech/ui";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
@@ -191,7 +192,7 @@ export function StudioEditor({
             className="size-full min-h-0 border-s-0"
             side="end"
           >
-            <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
+            <ShellHeader className="h-9 flex-row items-center gap-2 px-3">
               <span className="font-medium text-sm">{rail?.label}</span>
               <Button
                 aria-label="Close panel"
@@ -202,7 +203,7 @@ export function StudioEditor({
               >
                 <X />
               </Button>
-            </div>
+            </ShellHeader>
             <div className="min-h-0 flex-1 overflow-auto">{rail?.content}</div>
           </ShellAside>
         </ResizablePanel>

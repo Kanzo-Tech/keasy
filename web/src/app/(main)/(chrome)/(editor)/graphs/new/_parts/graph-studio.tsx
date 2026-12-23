@@ -12,6 +12,8 @@ import {
   ShellAside,
   ShellDockItem,
   ShellDockSwitcher,
+  ShellFooter,
+  ShellHeader,
   Show,
   SidebarIntent,
   Spinner,
@@ -373,7 +375,7 @@ function Studio({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="@container flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3">
+      <ShellHeader className="@container h-14 min-w-0 flex-row items-center gap-2 px-3">
         <Button aria-label={back.label} asChild size="icon-sm" variant="ghost">
           <Link href={back.href}>
             <ArrowLeft />
@@ -412,7 +414,7 @@ function Studio({
             <TooltipContent>{blocker?.reason}</TooltipContent>
           </Tooltip>
         </div>
-      </div>
+      </ShellHeader>
 
       <Resizable
         className="min-h-0 flex-1"
@@ -440,7 +442,7 @@ function Studio({
         <ResizablePanel className="flex min-h-0 min-w-0 flex-col" id="dock">
           {open && (
             <ShellAside aria-label="Assistant" className="size-full min-h-0 border-s-0 bg-card" side="end">
-              <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 py-1">
+              <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
                   <ModelStatus loading={false} />
@@ -448,7 +450,7 @@ function Studio({
                     <XIcon />
                   </Button>
                 </div>
-              </div>
+              </ShellHeader>
               <AssistantThread
                 build={progress}
                 closed={kept.built}
@@ -464,7 +466,7 @@ function Studio({
         </ResizablePanel>
       </Resizable>
 
-      <div className="flex h-8 shrink-0 flex-row items-center gap-3 border-t px-2 text-muted-foreground text-xs">
+      <ShellFooter className="h-8 flex-row items-center gap-3 px-2 text-muted-foreground text-xs">
         <FindingsBadge
           findings={diagnostics}
           onOpenChange={setFindingsOpen}
@@ -484,7 +486,7 @@ function Studio({
         <ShellDockSwitcher aria-label="Panels" onValueChange={setDock} value={dock}>
           <ShellDockItem icon={Sparkles} label="Assistant (⌘I)" value="assistant" />
         </ShellDockSwitcher>
-      </div>
+      </ShellFooter>
 
       {/* The editor and its dock want the width, as Discover does: the sidebar collapses while they
           are shown, and the person's own preference returns when they leave. */}

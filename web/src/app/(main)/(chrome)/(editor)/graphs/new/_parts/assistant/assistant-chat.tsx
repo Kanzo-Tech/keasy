@@ -12,7 +12,7 @@ import {
   PromptInputTextarea,
   PromptInputToolbar,
 } from "@kanzo-tech/ai";
-import { Button, Spinner } from "@kanzo-tech/ui";
+import { Button, EmptyContent, EmptyDescription, EmptyRoot, Spinner } from "@kanzo-tech/ui";
 import { Sparkles } from "lucide-react";
 import { EXAMPLE_DATA, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
@@ -181,14 +181,17 @@ function ClosedBar({ name }: { name: string }) {
   const [fresh] = useState(() => crypto.randomUUID());
   return (
     <div className="shrink-0 px-4 pb-4">
-      <div className="flex flex-col gap-2 rounded-xl border border-dashed bg-muted/40 px-4 py-3 text-muted-foreground text-sm" data-closed="">
-        <span>
+      {/* kanzo-ui's empty state, drawn as the bar the dock's foot has room for. */}
+      <EmptyRoot className="items-start gap-2 rounded-xl border bg-muted/40 px-4 py-3 text-start md:px-4 md:py-3" data-closed="">
+        <EmptyDescription>
           This conversation built <b className="text-foreground">{name}</b>, and stays as it was built.
-        </span>
-        <Button asChild className="self-start" size="sm" variant="outline">
-          <Link href={`/graphs/new?new=${fresh}`}>Start a new graph</Link>
-        </Button>
-      </div>
+        </EmptyDescription>
+        <EmptyContent className="items-start">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/graphs/new?new=${fresh}`}>Start a new graph</Link>
+          </Button>
+        </EmptyContent>
+      </EmptyRoot>
     </div>
   );
 }

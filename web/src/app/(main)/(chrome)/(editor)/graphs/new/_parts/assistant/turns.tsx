@@ -10,6 +10,7 @@ import {
   QuestionChoice,
   QuestionChoices,
   QuestionPrompt,
+  ShellFooter,
 } from "@kanzo-tech/ui";
 import { ProblemView } from "@/components/problem-view";
 import { type SentSource, takenLabel } from "./conversation";
@@ -200,7 +201,7 @@ export function PlanTurn({
     <Tool aria-label="Build graph" data-plan={part.state} part={part} translations={PLAN_WORDS}>
       <ToolHeader>Build graph</ToolHeader>
       {/* Not behind the header's toggle: an approval asked for is read and answered in place. */}
-      <div className="flex flex-col gap-3 border-t px-3 py-3">
+      <ShellFooter className="gap-3 p-3">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">Types</dt>
           <dd>{things.length > 0 ? listed(things.map((t) => t.name)) : "None found yet"}</dd>
@@ -229,7 +230,7 @@ export function PlanTurn({
             </Button>
           </div>
         )}
-      </div>
+      </ShellFooter>
     </Tool>
   );
 }

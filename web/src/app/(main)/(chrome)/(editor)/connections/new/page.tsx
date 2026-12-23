@@ -3,6 +3,10 @@
 import { type ComponentType, useMemo, useRef, useState } from "react";
 import {
   Button,
+  DataList,
+  DataListItem,
+  DataListItemLabel,
+  DataListItemValue,
   Editable,
   EditableArea,
   EditableInput,
@@ -23,6 +27,12 @@ import {
   RadioGroupCard,
   RadioGroupIndicator,
   RadioGroupText,
+  SectionDescription,
+  SectionHeader,
+  SectionIcon,
+  SectionTitle,
+  SectionTitleGroup,
+  ShellHeader,
   Spinner,
 } from "@kanzo-tech/ui";
 import { ArrowLeft, CircleCheck, FileInput, FolderOpen, Plus } from "lucide-react";
@@ -113,7 +123,7 @@ function NewConnection() {
         if (body) create.mutate({ body });
       }}
     >
-      <div className="flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3">
+      <ShellHeader className="h-14 min-w-0 flex-row items-center gap-2 px-3">
         <Button aria-label="Back" onClick={() => router.push("/connections")} size="icon-sm" type="button" variant="ghost">
           <ArrowLeft />
         </Button>
@@ -150,17 +160,19 @@ function NewConnection() {
         <Button disabled={!body || pending} isLoading={create.isPending} size="sm" type="submit">
           {create.isPending ? "Connecting…" : "Connect"}
         </Button>
-      </div>
+      </ShellHeader>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-heading font-semibold text-xl">Connect a storage location</h1>
-            <p className="text-muted-foreground text-sm">
-              Graphs read RDF, CSV and JSON files from it. keasy reaches it with your organization&apos;s access, so
-              there are no keys to enter.
-            </p>
-          </div>
+          <SectionHeader>
+            <SectionTitleGroup>
+              <SectionTitle level={1}>Connect a storage location</SectionTitle>
+              <SectionDescription>
+                Graphs read RDF, CSV and JSON files from it. keasy reaches it with your organization&apos;s access, so
+                there are no keys to enter.
+              </SectionDescription>
+            </SectionTitleGroup>
+          </SectionHeader>
 
           <RadioGroup
             aria-label="Provider"
@@ -246,12 +258,16 @@ function NewConnection() {
               </p>
 
               {url && (
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-                  <dt className="text-muted-foreground">Location</dt>
-                  <dd className="break-all font-mono">{url}</dd>
-                  <dt className="text-muted-foreground">Programs read</dt>
-                  <dd className="break-all font-mono">@{sentName}/…</dd>
-                </dl>
+                <DataList className="rounded-lg border bg-muted/40 px-4 py-1">
+                  <DataListItem>
+                    <DataListItemLabel>Location</DataListItemLabel>
+                    <DataListItemValue className="break-all font-mono">{url}</DataListItemValue>
+                  </DataListItem>
+                  <DataListItem>
+                    <DataListItemLabel>Programs read</DataListItemLabel>
+                    <DataListItemValue className="break-all font-mono">@{sentName}/…</DataListItemValue>
+                  </DataListItem>
+                </DataList>
               )}
             </div>
           )}
@@ -296,13 +312,15 @@ function Connected({ connection }: { connection: Schemas["ConnectionView"] }) {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-        <div className="flex items-start gap-3">
-          <CircleCheck className="mt-1 size-6 shrink-0 text-success" />
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="font-heading font-semibold text-xl">{connection.name} is connected</h1>
-            <p className="break-all font-mono text-muted-foreground text-sm">{connection.target.url}</p>
-          </div>
-        </div>
+        <SectionHeader>
+          <SectionIcon className="text-success">
+            <CircleCheck />
+          </SectionIcon>
+          <SectionTitleGroup>
+            <SectionTitle level={1}>{connection.name} is connected</SectionTitle>
+            <SectionDescription className="break-all font-mono">{connection.target.url}</SectionDescription>
+          </SectionTitleGroup>
+        </SectionHeader>
 
         <ItemGroup className="grid gap-3 sm:grid-cols-2">
           {next.map(({ icon: Icon, title, description, href: to, label, primary }) => (

@@ -172,8 +172,11 @@ export interface AssistantConversation {
   decisions: TakenDecision[];
 }
 
-/** A chat never saved: there is nothing under its id yet. */
-const isUnsaved = (error: unknown) => (error as { code?: unknown } | null)?.code === "conversation/not-found";
+/**
+ * Nothing is kept under the id: a chat never saved, or one that is gone — deleted, or its workspace
+ * seeded again. Loading, it is a new chat; opened by `?conversation=`, New graph says it is gone.
+ */
+export const notFound = (error: unknown) => (error as { code?: unknown } | null)?.code === "conversation/not-found";
 
 /**
  * The assistant's conversation `opened`, or a new one: what the chat resumes from and saves to.
@@ -196,7 +199,7 @@ export function useAssistantConversation(opened?: string | null): AssistantConve
         const { data } = await http.GET("/v1/conversations/{id}", { params: { path: { id: at } }, signal });
         return stored(data!.messages);
       } catch (error) {
-        if (isUnsaved(error)) return [];
+        if (notFound(error)) return [];
         throw error;
       }
     },

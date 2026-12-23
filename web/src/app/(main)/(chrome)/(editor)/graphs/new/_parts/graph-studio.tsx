@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, Play, Sparkles, XIcon } from "lucide-react";
+import { ArrowLeft, MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyIndicator,
+  EmptyRoot,
+  EmptyTitle,
   Resizable,
   ResizablePanel,
   ResizableResizeTrigger,
@@ -30,7 +36,7 @@ import { ModelStatus } from "@/components/model-status";
 import { ProblemView } from "@/components/problem-view";
 import { TitleInput } from "@/components/title-input";
 import { settled } from "@/lib/api/settled";
-import { type AssistantConversation, useAssistantConversation } from "@/lib/assistant-conversation";
+import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
 import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
@@ -90,7 +96,16 @@ function Loaded() {
   const params = useSearchParams();
   const draft = params.get("draft");
   // `new` is a graph started from the page of another (*Start a new graph*): the same route, opened clean.
-  const key = params.get("new") ?? "";
+  // So is New graph — a bare `/graphs/new` — reached from a conversation's URL: the route stays
+  // mounted, and without a new key it would go on with the conversation it read first.
+  const conversation = params.get("conversation");
+  const [prev, setPrev] = useState(conversation);
+  const [left, setLeft] = useState(0);
+  if (conversation !== prev) {
+    setPrev(conversation);
+    if (conversation === null) setLeft((n) => n + 1);
+  }
+  const key = `${params.get("new") ?? ""}:${left}`;
   return draft ? (
     <StoredDraft connections={connections} formats={formats} id={draft} />
   ) : (
@@ -116,6 +131,7 @@ function Opened({ draft, ...workspace }: Workspace & { draft?: Schemas["Graph"] 
   const params = useSearchParams();
   const [opened] = useState(() => params.get("conversation"));
   const kept = useAssistantConversation(opened);
+  if (notFound(kept.problem)) return <Gone />;
   if (kept.problem !== undefined) return <ProblemView className="m-auto" error={kept.problem} />;
   if (kept.messages === undefined) {
     return (
@@ -125,6 +141,28 @@ function Opened({ draft, ...workspace }: Workspace & { draft?: Schemas["Graph"] 
     );
   }
   return <Studio {...workspace} draft={draft} kept={kept} seed={restore(kept.messages)} />;
+}
+
+/** A `?conversation=` that is not kept — deleted, or its workspace seeded again — and the way on. */
+function Gone() {
+  return (
+    <EmptyRoot>
+      <EmptyHeader>
+        <EmptyIndicator variant="icon">
+          <MessageSquareOff />
+        </EmptyIndicator>
+        <EmptyTitle asChild>
+          <h1>Conversation not found</h1>
+        </EmptyTitle>
+        <EmptyDescription>This conversation with the Assistant no longer exists.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild size="sm">
+          <Link href="/graphs/new">New {lower(WORDS.graph)}</Link>
+        </Button>
+      </EmptyContent>
+    </EmptyRoot>
+  );
 }
 
 function Studio({

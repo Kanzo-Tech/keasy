@@ -126,6 +126,21 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
+// The runs this tab started whose end no graph page has taken yet. A run can end before the page
+// that shows it has seen it under way — New graph's, a few seconds long, ends while the page it
+// opens is still loading — and the page still owes it the way on: Discover (`takeRun`).
+const untaken = new Set<string>();
+
+/**
+ * Whether this tab ran graph `id` and no page has taken that run's end yet; taking it. The graph's
+ * page asks once the graph has ended: a run it was opened for, however fast, opens what it wrote,
+ * and the same page opened later from the list does not. *What would reverse it:* a run another
+ * tab starts that this one should follow — then the page needs the server's word, not the tab's.
+ */
+export function takeRun(id: string): boolean {
+  return untaken.delete(id);
+}
+
 /** The run this tab runs for graph `id`, if any. */
 export function useLiveRun(id: string): LiveRun | undefined {
   return useSyncExternalStore(
@@ -152,6 +167,7 @@ export function startRun(graph: Schemas["Graph"]): Promise<RunOutcome> {
   if (running) return running.ended;
   if (!program && !spec) return Promise.resolve({ status: "failed", problem: new Error("The graph has no program to run") });
 
+  untaken.add(graphId);
   const run = new AbortController();
   const stop = () => run.abort(new DOMException(STOPPED, "AbortError"));
   const held = lease(graphId, { onStopAsked: stop });

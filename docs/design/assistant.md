@@ -1,15 +1,14 @@
 # The assistant, and time to smile
 
 Status: a direction. Built: the model in the page, served from keasy's own origin and preloaded with
-intent; the guided chat and its three steps, `model`, `mapping` and `requirements`, computed from
-fossil's profile with no model ([below](#the-three-steps-and-the-one-task)); the conversation kept, the
-preview run in memory, and the build; and, of [a conversation beside its graph](#a-conversation-beside-its-graph)
-(decided 2026-10-20), the panel beside the conversation with *Data* and *Preview*, no question that
-blocks, the build included, the first question on offer asked on its own, one working line, a shell of its own and the phone's sheet, one **+** with file
-cards, and a dataset's vocabulary as a file beside it. **Decided, not built:** the panel's *Your graph*
-tab and the questions marked on it, *Upload files* and *From an existing graph* in the **+**, and the
-schema and the program drawn on one diagram with React Flow and ELK; each says so where it is
-described. They replace the single thread of 2026-10-14 and its checkpoints. The pattern this rests on — a *Task*: a small model in the browser fills a small artefact under a JSON Schema, a deterministic oracle checks it, a bounded loop repairs
+intent; the guided chat and its two steps, `model` and `mapping`, computed from fossil's profile with
+no model ([below](#the-three-steps-and-the-one-task)); the conversation kept and the build; and
+[one screen](#one-screen-the-editor-and-the-assistant-beside-it) (decided 2026-12-23): *New graph* is
+the editor with the Assistant docked beside it, no question that blocks, one working line, one
+**Add from a connection** with file cards, and a dataset's vocabulary as a file beside it.
+**Decided, not built:** the replies after the first message, which wait for the model in the page, and
+the schema and the program drawn on one diagram with React Flow and ELK; each says so where it is
+described. The pattern this rests on — a *Task*: a small model in the browser fills a small artefact under a JSON Schema, a deterministic oracle checks it, a bounded loop repairs
 it or asks the person — and its API, its model and its decisions are kanzo-ui's, on
 [Tasks](https://kanzo-tech.github.io/ui/docs/design/tasks). fossil's half — `fossil-profile` in place
 of introspect, and a mapping spec from which Fossil is emitted — is on
@@ -52,22 +51,10 @@ or write is drawn as their message (the files with *what is it about?*, a questi
 decision's options is not said again as a reply — it stays selected where it was made, which is where
 it is changed, by picking another. A thing said twice reads as two things.
 
-**The composer's field is always on, and what is typed in it is a question about the data** —
-*Ask anything about your data*. Before the first message it is the optional *what is it about?*,
-sent with the files; after it, every line is a question: Ask answers it in the *Preview* tab over the
-first 200 rows, and it is kept as one of the questions the graph must answer
-([competency questions](#what-is-kanzo-uis-and-what-is-keasys)). Typed text that is not a question —
-*call Laureate Person* — is not read as an instruction: the reply says where that is changed, a
-link to the thing on the graph. **A checkpoint says when the conversation turns to the data.** Once the *Preview* has its first
-answers, a divider crosses the thread — *Your data is ready to ask · first 200 rows* — and the
-field's placeholder becomes *Ask anything about your data*. Above it the assistant is reading and
-proposing; below it the person is asking. A question typed before it is kept and answered as the
-divider lands, so the field never refuses. It is a marker in the thread, not a state to go back to:
-the checkpoints of 2026-10-14, points to cut the thread back to, stay gone
-([below](#questions-in-the-conversation-marked-on-the-graph)). Decided 2026-10-20 over a field that was off except while the thread
-waited on a question, which in a conversation drawn as Claude's reads as broken. *What would reverse
-it:* people who type instructions more often than questions — then the reply that points to the
-graph is the wrong door, and an instruction is a Task's input, under its schema, like the rest.
+**The composer's field is the first message's**: the files and the optional *what is it about?*, sent
+together. After it the conversation is the Assistant's turns and the plan; a reply typed to it waits for
+the model in the page (decided, not built). *What would reverse it:* nothing to reverse yet — the field
+after the first message is a decision still to take, with the model.
 
 **A default taken is said once, with one door to its options: *I assumed: id · Change*.** The line is
 what was taken, and *Change* opens the question under it; the options are not drawn beside it. This
@@ -83,9 +70,37 @@ then the options are in place again, and the line is their heading.
 where they cannot be drawn — where the choice has to be said in words; then a decision answered is a
 reply again.
 
+## One screen: the editor, and the Assistant beside it
+
+**Decided 2026-12-23 by the owner, built.** *New graph* is one screen, as Zed's: **the editor in the
+centre, and the Assistant in a dock beside it** that opens and closes as Discover's dock does —
+`ShellDockSwitcher` in the status bar, ⌘I — so the dock is one pattern across the app. There are two
+ways in, and both land on the same screen: **describe it** — the files from **Add from a connection**
+and *what is it about?*, sent — or **write the program yourself**, which opens the editor with the dock
+beside it waiting for files. The Assistant writes the program *into the editor*, so what it made is
+there to read and change, and nothing is a second view of it.
+
+- **It asks before it builds.** Once there is a program, the conversation ends on a plan — *Build
+  graph*: the types, where they come from, where they land — with **Build** and **Not now**, as an
+  approval a tool call asks for (AI SDK's `approval-requested`, drawn with `@kanzo-tech/ai`'s `Tool`).
+  **Build graph** is also the editor's header action, its primary one, and is off once the graph is
+  built and the program unchanged. Once the graph exists, the page goes on to its summary
+  (`/graphs/<id>`), which shows it running in this tab and then what it wrote; there is no
+  *Open in Discover* on this screen.
+- **The editor keeps working with no model.** The dock says what is wrong with the model and links to
+  its settings; the editor, its checker and the build need none.
+- **The output is a chip in the status bar** (*→ @sink/folder/*), whose ⌘K page lists the
+  connections a graph can land in. The folder follows the graph's name.
+- **What went.** The panel beside the conversation (*Your graph*, *Data*, *Preview*), the preview over
+  200 rows, the questions on offer and the checkpoint, the focused shell and its *← Graphs*, the mode
+  picker and `/graphs/new/assistant`. The program in the editor is what the preview stood for, and
+  Discover is where a built graph is asked. *What would reverse it:* people who build and only then
+  find the graph is not what they meant — then a preview comes back, as a state of the editor's run,
+  not as a panel of the Assistant's.
+
 ## A conversation beside its graph
 
-**Decided 2026-10-20, built in part** (the status above says what). The assistant is two things side by side, as Claude is: **the
+**Decided 2026-10-20, replaced 2026-12-23** by [one screen](#one-screen-the-editor-and-the-assistant-beside-it); kept for its rule on words. The assistant is two things side by side, as Claude is: **the
 conversation on the left**, and **the graph it is making on the right**, in a panel the size of an
 artifact's. It replaces the single thread decided on 2026-10-14, which put every result — what is in
 the data, the preview — in the thread under the step that made it, after ChatGPT's data analysis and
@@ -174,83 +189,6 @@ are picked by hand from where they live until it does. Or people who do not find
 came with their files, because a card among file cards reads as data — then it gets a row of its own
 above them, still with no choice to make.
 
-### The panel: *Your graph*, *Data*, *Preview*
-
-![The conversation, and the graph it makes beside it](assistant/panel.png)
-
-The panel has three tabs, and is on screen from the first message to the build:
-
-- **Your graph** — the kinds of thing with their counts, and how they are linked (*Award · 1,018 —won
-  by→ Person · 962*), drawn as a small graph; what is still open is marked **?** on the thing it is
-  about. Under it, the thing in focus with its fields in plain words and an example from the rows.
-- **Data** — what the files hold: each file with its rows and columns, the columns that identify a row,
-  and the links between files. This is fossil's profile, and it is *what's in your data* — the summary
-  the owner wanted at the top of the conversation, always visible, now beside it.
-- **Preview** — Ask's answers over the first 200 rows of each file ([below](#the-preview-is-in-the-panel)).
-
-It is `@kanzo-tech/ai`'s part to be, as Claude's artifact pane is a part of Claude: a panel beside a
-`Conversation`, its tabs keasy's. *What would reverse it:* a phone, where there is no beside — there
-the panel is a sheet over the conversation, opened from a bar that says *Your graph · 5 kinds · 1 open
-question*.
-
-### Questions in the conversation, marked on the graph
-
-![A question marked on the graph, answered in the conversation](assistant/question-on-graph.png)
-
-**No question blocks.** Each has a default the graph, the preview and the build already use, and an
-answer only changes them ([below](#assumptions-instead-of-blocks)). **A question has one door: the conversation**, as one-click options under the message
-that raised it. On the graph, the thing a question is about carries a **?**, and clicking it scrolls
-the conversation to that question and lights it — it opens no popover and offers no options of its own.
-Answered, the **?** goes, and the graph and the preview change.
-
-Decided 2026-10-20 over a question asked in both places with one state between them, as the first
-draft of this page had it: the same options in a popover on the graph, an answer there said in the
-conversation as *→ Use the name — answered on the graph · undo*. It was two doors to one decision,
-which is what this page already refused for an assumption (*one door to its options*, above), and it
-needed the two kept in step. The graph says *where* a question is; the conversation is where it is
-answered and where it is recorded. *What would reverse it:* people in a user test who click the **?**
-and expect to answer there — then the popover comes back, and the conversation's options become the
-record of that answer rather than a second place to give it.
-
-An edit made on the panel — a kind of thing renamed, a field left out, two kinds merged — is said in
-the conversation as the person's own short message (*Renamed Laureate to Person*), so the model reads
-it before what it does next, and the conversation stays the record of what was decided.
-
-This replaces the checkpoints decided on 2026-10-14, never built: with the preview in the panel and
-every answer undoable where it is shown, there is no thread to cut back. *What would reverse it:*
-people who change several answers and want an earlier state as a whole — then a checkpoint returns,
-as a named state of the panel rather than a point in a thread.
-
-### Time to smile, in order
-
-![The preview: answers over the first rows, before any question is answered](assistant/preview.png)
-
-What the person sees, and when, for the Nobel files (design targets, as above):
-
-| When | In the panel | From |
-|---|---|---|
-| ~2 s | *Data*: each file, its rows, columns, keys and links | fossil's profile — no model |
-| ~3 s | *Your graph*: the kinds of thing by file, the links, the counts | fossil's profile ([`model`](#model--structure-and-names-from-the-profile)) |
-| as the model writes | names in the person's words; the open questions | the model |
-| seconds after | *Preview*: the first question on offer, answered over 200 rows | the page's engine |
-
-The smile is the *Preview*: real answers about one's own data, before a single question is answered.
-**The panel never opens empty**: once the preview can answer and the chips are written, the first one
-is asked on its own, as if taken, and the panel turns to *Preview* — so the first thing seen there is
-a chart, not *Ask a question in the conversation*. Once per conversation: a question removed is not
-asked again, and a conversation reopened with questions asks none (2026-12-22).
-Each answer runs the preview again — 200 rows, seconds — and never the graph: **Build the graph**, at
-the end, is the one run over every row.
-
-### A shell of its own
-
-The assistant gets **a focused shell**, as Claude's conversation is one: the app's sidebar folded away
-behind *← Graphs*, a thin header with the graph's name and the model's badge, and the page's width for
-the conversation and the panel, the panel resizable. It is kanzo-ui's `Shell` composed as Discover
-composes it — `ShellMain` for the conversation, the panel in `ShellAside`/`ShellDock` — and no new
-layout part. *What would reverse it:* people lost without the app's navigation — then the sidebar stays,
-folded to its icons.
-
 ### One diagram, two views
 
 *Your graph* draws kinds of thing and their links — five to thirty boxes with labelled edges, a **?**
@@ -294,95 +232,73 @@ transforms, joins RML expresses badly — then the *Program* view reads fossil's
 never draw more than a handful of kinds — then a layered layout of kanzo-ui's own over SVG, behind
 the same subpath.
 
-### The model badge in the page's header
+### The model badge in the dock's header
 
-The model's badge (`ModelStatus`, kanzo-ui's `ModelBadge`) sits at the end of the page's own header, the
-shell's, through `HeaderEnd` as Discover's controls do, **and only says what is wrong**: a model that
-failed to load, with its retry, or one outside the device (#210). Ready, or still loading, it says
-nothing (`loading={false}`) — the assistant waits on the model only for a typed question, and the
-*Preview* says so in place (*Preparing the model to answer your questions…*); a green *Model ready*
-in a demo's header was a thing to read that said nothing to do (2026-12-22). The trail reads *Dashboard › Graphs › New
-graph*, and once the conversation has built a graph, the graph's name in its place
-(`/graphs/new/assistant?graph=<id>`, as `?draft=` names a recipe). **The assistant's top bar goes**: its *Graphs*
-and *New graph* repeated the breadcrumbs beside it, and its other button, **Advanced**, becomes an
-action on the panel, beside **Build the graph**, once there is a program — **Open in the editor**, which leaves for the studio with
-the program and the picked files as its sources, as Advanced did. An action on the thing it acts on is
-found there; one in a bar is found by those who look for a bar. *What would reverse it:* a header that
-cannot hold the badge — on a phone, where the trail takes its width — then the badge goes in the
-composer's toolbar, as Ask's does.
+The model's badge (`ModelStatus`, kanzo-ui's `ModelBadge`) sits in the Assistant's dock header **and
+only says what is wrong**: a model that failed to load, with its retry, or one outside the device
+(#210). Ready, or still loading, it says nothing (`loading={false}`); a green *Model ready* was a thing
+to read that said nothing to do (2026-12-22). *What would reverse it:* a dock too narrow for it — then
+it goes in the composer's toolbar, as Ask's does.
 
 ### One line while it works
 
-**The thread says what the assistant is doing now, in one line, and the panel holds what it found.**
+**The thread says what the assistant is doing now, in one line, and the editor holds what it wrote.**
 While work runs, the last line of the thread is that work with `Working`'s spinner — *Reading 6
-files*, *Naming the kinds of thing*, *Writing the program*, *Running the preview*, *Building the
-graph* — and it goes when the work is done: the result is already in the panel (*Data*, *Your
-graph*, *Preview*), and the assistant's next message says what changed in it, in a sentence. A Task's
+files*, *Naming the kinds of thing*, *Writing the program*, *Building the graph* — and it goes when the
+work is done: the result is already in the editor, and the assistant's next message says what it
+found, in a sentence. A Task's
 problem stays where the line was, with **Retry**. The line is derived each time from what the
-conversation already knows (`steps.ts`: the reading, the `model` Task, the program, the preview, the
-build) and is not kept. While `requirements` runs, the `Suggestions` show as pending pills where the
-questions will be, as before.
+conversation already knows (`working.ts`: the reading, the `model` Task, the program, the build)
+and is not kept.
 
 Decided 2026-10-20 over a list headed *What I am doing* — every step done, under way and to come, in
-three lists down the thread (AI Elements' `ChainOfThought` in shape, `chain-of-thought.tsx`). With the
-panel beside the thread the list said twice what the panel shows (*Read 6 files · 1,026 awards*
-beside *Data*), and what is left to do is the panel's too: an open **?**, the *Preview* not yet run,
-**Build the graph** saying what it waits on. `chain-of-thought.tsx` goes, and it is no longer a
+three lists down the thread (AI Elements' `ChainOfThought` in shape, `chain-of-thought.tsx`). The list said
+twice what the result shows, and what is left to do is the plan's: **Build graph**, asked for. `chain-of-thought.tsx` goes, and it is no longer a
 candidate for `@kanzo-tech/ai`. *What would reverse it:* people in a user test who cannot say what is
-left before they can build — then the steps to come come back, as one list in the panel, not in the
-thread. Or a Task whose attempts and oracles' diagnostics are wanted on request — then its line opens
-as AI SDK's `Tool` does, and the rest stay plain.
+left before they can build — then the steps to come come back, as one list above the plan. Or a Task
+whose attempts and oracles' diagnostics are wanted on request — then its line opens as AI SDK's `Tool`
+does, as the plan already does.
 
 ### Building closes the conversation
 
-**Built 2026-10-14.** **Build the graph**, from the *Preview* tab or the conversation, adds the person's message,
-then its line while it builds, then *Your graph is ready* in a tinted panel with **Ask your data**, **Open the graph**
-and the person's questions as links to Discover. The graph is named after the connections its files were
-read through (*Nobel laureates*), since the conversation has no other name to give it. The composer is
-replaced by *This conversation built <graph> and stays as it was built · Start a new one from here*,
-which opens a new assistant, clean. A conversation opened after its build, by its id, is
-the same thread read to its end under the same bar, with nothing to answer, choose or save. The build's line says *Built the
-graph from every row* and no count: the run does not return one, and node and edge counts wait for it. This is the storage rule already — a conversation a graph was
-built from is that graph's record ([below](#the-conversation-is-kept)) — now said in the UI where it
-applies, instead of as a note above the first message when a built one is opened and a save that
-quietly forked. *What would reverse it:* people who build and then keep refining in the same place,
-for whom the new conversation reads as a wall — then a build is a state of the panel marked built and the
-conversation stays open, and a graph's record is that state rather than the conversation.
+**Built 2026-10-14, redrawn 2026-12-23.** **Build**, on the plan or as the header's **Build graph**,
+saves the conversation and creates the graph under it; the plan reads *Building*, and the page goes
+on to the graph's summary as soon as the graph exists, or the plan says the build's problem with
+**Retry**. The composer is replaced by *This
+conversation built a graph and stays as it was built · Start a new graph*, which opens *New graph*,
+clean. A conversation opened after its build, by its id, is the same thread read to its end under the
+same bar, with nothing to answer, choose or save. A program changed by hand in the editor is the
+person's own: it is saved as a draft, and building it builds the draft, with no conversation — a
+conversation is the record of what *it* wrote. *What would reverse it:* people who build and then keep
+refining in the same place, for whom the new conversation reads as a wall — then a build is a state of
+the editor marked built and the conversation stays open.
 
 ### What is kanzo-ui's, and what is keasy's
 
-**From kanzo-ui**: the panel beside a `Conversation` (`@kanzo-tech/ai`), the schema view
-(`@kanzo-tech/graph/diagram` and its *Schema* and *Program* views, [above](#one-diagram-two-views)), `Shell`'s parts,
-and the `Command` and `TreeView` the **+**'s connection list is made of — all but the first two exist.
+**From kanzo-ui**: `Conversation` and `Tool` (`@kanzo-tech/ai`), `Resizable` and `Shell`'s dock
+parts, the `Command` the ⌘K pages are made of, and the schema view (`@kanzo-tech/graph/diagram` and its
+*Schema* and *Program* views, [above](#one-diagram-two-views)) — all but the last exist.
 
-**keasy's**: the **+** and its file cards over the connections' listings; the recognising of a vocabulary
-file and bringing it with its connection's files; the panel's three tabs and what each reads; a question's **?** on
-the graph leading to it in the conversation; the edits on the panel said as the person's messages; closing
-the conversation on build.
+**keasy's**: **Add from a connection** and its file cards over the connections' listings; the
+recognising of a vocabulary file and bringing it with its connection's files; the plan and its
+approval; closing the conversation on build.
 
 Why a conversation rather than screens: it is **one presentation with Ask**, which is where the person
 goes next, so the hand-off is the same surface continuing; **the transcript keeps what was decided**,
 in order, where a wizard's earlier screens are out of sight once passed; and it is still **bounded by
-the Tasks** — the small model fills `requirements`, `model` and `mapping` under their schemas and the
+the Tasks** — `model` and `mapping` are written under their schemas and the
 oracles check them, and each turn is a Task's output or the person's pick from it. Nothing the person
 types is an instruction to the model.
 
-Shapes, mapping and program are generated and verified in the background (`requirements`, `model`,
-`mapping`, then `emit`, as one `defineFlow`). **Open in the editor**, on the panel once there is a
-program, keeps ShEx and the Fossil editor under the same checks.
-
-**Competency questions are Ask's questions.** "Done" is each selected question answered by Ask over
-the sample graph, seen in Discover, not a technical checklist. Their queries are generated against
-the shapes, not the mapping, and the person confirms them before they are frozen as tests, so the
-test and the code do not come from the same source.
+The program is written into the editor beside the conversation, under the editor's own checks.
 
 **Assumptions instead of blocks.** Every decision is taken at the option fossil recommends — the
 first, the safest — and said as an assumption, *I assumed: Only a link: awards → institutions ·
 Change*, changed later behind **Change**. That includes the one with two right answers — *is a row
-of affiliations only a link, or a thing counted on its own?*: the graph, the *Preview* and the build
-all take the recommended option, so **Build the graph** is on from the start. Decided 2026-12-22,
+of affiliations only a link, or a thing counted on its own?*: the program and the build
+take the recommended option, so **Build graph** is on from the start. Decided 2026-12-22,
 reversing 2026-10-20, which kept that decision open and the build waiting on it (*1 question with no
-safe answer*): a disabled button read as broken, and the wait was the one thing between the preview
+safe answer*): a disabled button read as broken, and the wait was the one thing between the program
 and a graph — the reversal that decision named. *What would reverse it:* graphs built at a default
 their person would not have taken, found after the fact — then the decision is asked again before the
 build, in the conversation, with its options in the open.
@@ -390,13 +306,13 @@ build, in the conversation, with its options in the open.
 **What would reverse it:** an evaluation where people finish faster, or with fewer corrections after
 the fact, in a wizard than in the guided chat — then the turns become screens again, over the same
 Tasks. And people changing most assumptions after the fact puts those decisions back in front of the
-preview.
+build.
 
 ## The three steps, and the one Task
 
 Everything the chat shows is computed from the files, and the page's model is asked one thing: whether
-a question the person typed can be answered, through Ask's own Task. The three steps — `model`,
-`mapping`, `requirements` — live under `graphs/new/_parts/assistant/tasks/`, are pure, and are
+a question the person typed can be answered, through Ask's own Task. The steps — `model` and
+`mapping` — live under `graphs/new/_parts/assistant/tasks/`, are pure, and are
 tested over a small Nobel profile; `use-assistant.ts` is the one place that runs them.
 
 **Why no model writes them** (2026-10-20). Each step was a Task for the 4B model in the page, and on
@@ -443,28 +359,8 @@ the rest in the background, the way fossil's profile already splits.
 - **Checked**: fossil opens the program, types the sources with `describe` at `depth: "types"`, and an
   error of `diagnostics()` is a model the files do not hold, thrown and said where the conversation
   stopped (`writeProgram`).
-- **What it fills**: the program, which **Open in the editor** opens, and the preview and the build
-  run. The chat never shows Fossil.
-
-### `requirements` — questions the preview's graph can answer
-
-- **Written** (`offersOf`) as Ask's specs over the preview's graph, worded as a person asks: for each
-  edge type a count of its sources by the one they reach (*Which laureate has the most awards?*), and
-  for each vertex type a count by its first date or category-like property (*How are laureates split
-  by gender?*, *… spread over birth date?*); four at most, as chips. A type is named by its file, so it
-  reads as a plural, and an edge or property by its column, so as a singular; neither is inflected.
-- **Oracle**: Ask's own (`verify` of the `ask` Task) over that graph and its engine — it holds every
-  chip's spec, or the chip is not offered. So the chips wait for the preview (`useOffers`), which is
-  the graph the person will have; nothing predicts it.
-- **Asked as its spec**: a chip taken is kept with its spec and sent to the preview's Ask as it
-  (`askEdit`), which needs no model, so it is answered before the model has loaded.
-- **A question the person types** is asked once, by the preview's Ask — Ask's own Task, `ask` from
-  `@kanzo-tech/ai/data`, the one call to the model, which Discover makes too. What Ask answered marks
-  it (answerable when it answers, or only asks the person a decision), and the spec Ask read it as is
-  kept on the question (`data-question`'s `spec`, as Ask's `askKeep` keeps a spec), so a question
-  reopened or asked over a new preview is asked again with no model.
-- *What would reverse it:* chips that arrive too late to be read — a preview slower than the person's
-  first question — then they are written from the model before it runs, and checked on it after.
+- **What it fills**: the program, written into the editor beside the conversation, which the build
+  runs. The chat never shows Fossil.
 
 **The assistant's own sentences need no plural, singular or article.** A name is said as given
 (`splitWords`, `lib/words.ts`, the one split the assistant reads since `@kanzo-tech/relations` left
@@ -500,7 +396,7 @@ from the target's own terms.
 a type provider of the targets (fossil's `Vocabulary.imports`: each shape, and the properties a
 mapping of it may write). A program is the mapping between the two. With a ShEx, the program maps
 onto it; with none, the program declares its own types under the workspace's IRIs, and the person
-changes them in the editor (**Open in the editor**). The assistant does not write an ontology.
+changes them in the editor, beside the conversation. The assistant does not write an ontology.
 
 | # | Stage | From | Artefact | Who | Oracle |
 |---|---|---|---|---|---|
@@ -509,10 +405,8 @@ changes them in the editor (**Open in the editor**). The assistant does not writ
 | 3 | **Schema** | 2 + choices | one `Schema`: types with a key and typed fields, edges with what backs them; and the decisions it raises | code | valid by construction |
 | 4 | **Align** | 3 + ShEx | each source onto a shape, each column onto a property | code, then a Task for what is left | closed list; 6 |
 | 5 | **Program** | 3 (+ 4) | the Fossil program, emitted from a mapping spec | fossil | 6 |
-| 6 | **Preview** | 5 | the graph, attached, and its `Graph` (graphar's `attach`) | fossil + engine + graphar | compiles; rows conform to the shapes |
-| 7 | **Offer** | 6 | Ask's specs over the preview's graph, ordered by what the person said | code, then the `focus` Task | Ask's `verify` |
-| 8 | **Ask** | 6 + a question | an answer card, kept as Ask's turn | Ask's Task, or none for a spec | Ask's oracles |
-| 9 | **Build** | 5 | the graph over every row | fossil | — |
+| 6 | **Build** | 5, approved | the graph over every row | fossil | — |
+| 7 | **Ask** | 6, in Discover | an answer card, kept as Ask's turn | Ask's Task, or none for a spec | Ask's oracles |
 
 What each stage replaces:
 
@@ -523,21 +417,11 @@ What each stage replaces:
   (`laureates` → `Laureates`), for the person to rename in the editor.
 - **5, fossil emits the program** (built with fossil 0.3.0-alpha.34): keasy hands it the model and
   `write` answers the text; keasy writes no Fossil.
-- **6–7, the preview's graph is the graph** (built with kanzo-ui 0.51): the chips are written over the
-  preview's `Graph`, and nothing predicts it. The cost is that the chips wait for the preview.
-- **7, offers are specs over the real graph** (built in #189 over the predicted one, over the preview's since kanzo-ui 0.51): each chip is
-  Ask's spec, held by Ask's `verify`, asked with no model. `focus` reads *what is it about?* — which
-  nothing reads today — and orders them, and when the words are a question it is asked (stage 8).
-- **8, one place asks, and keeps what it asked** (built 2026-10-21). A typed question was put to
-  Ask's Task twice: once by `isAnswerable` to mark it, again by the preview to answer it. It is asked
-  once, by the preview's Ask, and its answer is the mark; the question keeps the spec Ask read it as,
-  so it is asked again with no model, never matched back to a chip by its words.
-- **The composer takes questions** (built 2026-10-21). `isChange` sorted a typed line by its first
-  verb (*rename*, *drop*, …) to say that changes are made elsewhere. A line Ask cannot answer says so
-  in Ask's own words; the verb list is gone.
+- **6, no preview** (2026-12-23): the preview over 200 rows, the offers written over its graph and the
+  questions asked of it went with the panel; the program in the editor is read before it is built,
+  and a built graph is asked in Discover.
 
-**What stays the model's:** reading the person's words — a typed question (Ask), *what is it about?*
-(`focus`), and a column's meaning against a ShEx (`align`). **What never is:** keys, structure,
+**What stays the model's:** reading the person's words — a typed question (Ask, in Discover) and a column's meaning against a ShEx (`align`). **What never is:** keys, structure,
 conversions, joins, the program's text, or a term no list offered. *What would reverse it:* a model in
 the page whose context holds a large dataset's profile, and an evaluation where its schema or its
 program beats the computed one; then that stage is a Task under the oracle it already has.
@@ -552,58 +436,6 @@ would expect, scored by overlap.
 **Order.** 8 first (it removes a model call and the text-matching), then 6–7 (it removes the
 prediction), then 3, then 4 and `focus`; 5 when fossil exports the emitter.
 
-## The preview is in the panel
-
-**Built 2026-10-13, run canonically since fossil 0.3.0-alpha.35.** Once there is a program, it runs
-**into memory** — `runInto(program, { host, engine, into: "memory" })` (`lib/fossil/run.ts`): the
-program's plan, its tables written by `@kanzo-tech/graphar/write` on the page's engine into a map
-of bytes, nothing written to storage — and the files are attached to the assistant page's engine from
-those bytes (`attachFiles`, `lib/fossil/attach.ts`): the buffers are registered under a prefix of
-their own, graphar's `attach` reads the graph from them, and detaching gives them back — the same
-graph a build writes, read the same way ([the graph](graph.md)). The plan has no row limit, so
-the preview reads the whole of each source. *What would reverse it:* a preview that takes long enough
-to be a wait on a large source — then the plan's queries are limited per source before they run.
-`usePreview(program)` (`lib/fossil/preview.ts`) is the hook: `idle`, `running` — the last graph kept
-on screen —, `ready` or `failed`, each graph named by its program and cached as a graph's is, so a
-decision changed is a preview of its own and the one it replaces is given back once nothing reads
-it. Inside `GraphScope` over it, `useGraphAsk()` (`lib/fossil/ask.ts`) is Ask as Discover's panel
-runs it, and the person's questions are answered in the chat with `AnswerCard`s over it.
-
-**How the panel reads it** (decided 2026-10-20, not built). The preview is the panel's *Preview* tab and
-runs as soon as there is a program — over the defaults, before any question is answered, which is what
-makes time to smile seconds and not minutes. A decision changed writes the program again and the tab
-shows the new answers in place, the last ones kept on screen while it runs. Today it is a message in the
-thread (`preview-turn.tsx`); that goes with the thread. Each kept question is sent to `useGraphAsk()`'s chat in turn — one at a time, as a chat
-answers, and only once the model is ready — and drawn as Ask's panel draws it, an `AnswerCard` with
-its `AskChips`. There is no composer under them: a tie Ask asks back is answered in Discover, over the
-whole graph. A failed run is said with its problem and a retry (`rerun`).
-
-**The whole graph is built once, when the person asks** — *Build the graph*: `useBuild(program,
-profiled, { conversation })` (`graphs/new/_parts/use-build.ts`) makes it as the studio does, a draft
-submitted and run under its job (`into: { job }`), and `lib/fossil/build.ts` is the machine its line
-reads, `building` → `done` or `failed`. A build outlives the assistant's page; the last message's links
-carry the person's question to Discover as `?q=`, and Ask sends it once the model is ready and takes it
-off the URL as it does, so nothing asks it twice.
-
-**Why in the panel, and not in Discover.** The preview is where the decisions are judged: the person
-sees answers over their own rows next to the question that shaped them, changes a decision and sees
-the answer change, before anything is written — 200 rows in memory cost seconds, so running it again
-is cheap where building the graph again is not. And Discover only ever shows a whole graph, the
-graph's own output under its id: no second graph beside it to switch from, nothing that is not what
-the graph holds.
-
-**Build the graph** builds the current program, and saves the conversation first and
-builds under the id that save answers, so a graph always names the conversation as it stood when it
-was asked for. Its line reads `building`, `failed` with
-its problem and **Retry**, and `done`, after which *Your graph is ready* carries **Ask your data**,
-**Open the graph** and a link per question, `askHref(graphId, question)`. Nothing is changed after a
-build in the conversation it closed: a decision changed is a new conversation, and building there makes a new graph.
-
-*What would reverse it:* people who never look at the preview and go straight to building — then the
-preview runs behind the build, and the chat goes to Discover as soon as the graph is made. Or a
-preview that cannot answer what the person asked over 200 rows — a question whose answer needs the
-whole of a source — then the chat says so and offers the build in its place.
-
 ## The conversation is kept
 
 **Built 2026-10-13**, as reference chat systems keep one — the AI SDK's `UIMessage[]` per chat id,
@@ -617,8 +449,8 @@ what was chosen, as a record.
 
 **A built graph is written once and read many times. Discover shows the decisions without *Change***,
 and a built conversation is not reopened for editing: there is one door to a decision, in the thread,
-while the person is still preparing and previewing (*I assumed: id · Change*), and Build shuts it. A
-different decision is a new build, from *Start a new one from here*, with a graph of its own; the
+while the person is still preparing (*I assumed: id · Change*), and Build shuts it. A
+different decision is a new build, from *Start a new graph*, with a graph of its own; the
 first graph keeps what it was built with. There is no `?decision=` route that opens the assistant at a
 decision. *What would reverse it:* evidence that people need to amend a built graph in place, for
 whom a new build per change is a wall — and even then it is a build of the graph again, not an edit
@@ -627,18 +459,16 @@ of the conversation it came from. `useAssistantConversation(id?)`
 `@kanzo-tech/ai`'s `useKeptChat`.
 
 **One message per turn** (`conversation.ts`'s `messagesOf`): each carries a `data-turn` with its
-kind, and its id is the kind and what it is about (`decide:<decision>`, `asked:<question>`,
-`preview`), so a save of a message already there replaces it and a new result adds one.
-The person's messages are `user` messages (`sent`, `decided`, `asked`, `asked-all`, `build-reply`): the
+kind, and its id is the kind and what it is about (`decide:<decision>`, `plan`), so a save of a message already there replaces it and a new result adds one.
+The person's messages are `user` messages (`sent`): the
 first carries `data-files` and `data-about` together, as the composer sends them, and the working line is
 not kept — they are said again from what the conversation knows; `data-decision` on a decision answered (`option: null` while it is asked;
-the last word on each wins), and `data-question` per question kept. The preview message carries
-`data-program`: the program it ran and the option each decision stood at. With the preview moving to the
-panel ([above](#the-preview-is-in-the-panel)) it is still kept this way, as the conversation's last word
-on what was previewed. `restore` reads the same parts back, and the thread starts where it stood: the
+the last word on each wins), The plan message carries
+`data-program`: the program written and the option each decision stood at, the conversation's last word
+on what it wrote. `restore` reads the same parts back, and the thread starts where it stood: the
 files read again without listing their folders (a file whose connection is gone is said, as a problem
 of the reading), the last choices taken again, an assumption left to its default,
-the questions kept, and its program previewed until the mapping writes it again. The `model` Task is
+and its program in the editor until the mapping writes it again. The `model` Task is
 asked again, from the profile, so a decision is raised again by its id. *What would reverse it:* a
 model that raises other
 decisions on the same files when asked again — then the accepted `model` artefact is kept too, as
@@ -658,8 +488,8 @@ them are not said yet and a save would drop them. The id saved under goes on the
 
 **A conversation a graph was built from is that graph's record**, as a submitted graph's script is
 (`graph/not-draft`): a save over it is refused (`conversation/built`). The thread says so where it
-applies: building closes it, and its composer gives way to *This conversation built <graph> and stays
-as it was built · Start a new one from here* — a new conversation, so a
+applies: building closes it, and its composer gives way to *This conversation built a graph and stays
+as it was built · Start a new graph* — a new conversation, so a
 change rebuilds as a new graph with a conversation of its own, and the first graph still lists what it
 was built with. Opened by its id, a built conversation is that same closed thread, read-only: it
 answers nothing, takes no choice and is never saved, so it does not fork. The note above the first
@@ -667,8 +497,8 @@ message of a built conversation, and the save that quietly carried on in a new o
 
 **What is stored, and what is not.** The premise is that the person's data never leaves the browser,
 and a saved conversation is no exception. Stored: the messages' kinds and ids, the options offered in
-keasy's words, the person's choices, what they typed — their questions and the *what is it about?*
-sentence —, the files they picked as locations (connection and path), and the previewed program
+keasy's words, the person's choices, what they typed — the *what is it about?* sentence —, the files
+they picked as locations (connection and path), and the program written
 and its choices. Not stored:
 sample rows, example values, counts, column statistics, an answer's rows, the assistant's prose (which
 quotes a row: *e.g. Marie Curie · Physics · 1903*), a file's contents, and an option's `detail`. They
@@ -816,16 +646,13 @@ written when something runs it.
 The reference pass (2026-10-12, Qwen3-4B through Model Runner, the Ask of the day) answered **2 of
 10** right; what failed, and what the Task changed for it, is kanzo-ui's to record beside the set.
 Phase 1 (Ask as a Task) touches `discover/_parts/ask-panel.tsx`; phase 3 is the guided chat, which
-replaced the wizard on 2026-10-13 — "Assistant" in the new-graph picker opens it. The gateway, the
+replaced the wizard on 2026-10-13, and on 2026-12-23 became the dock beside the editor that *New graph* opens. The gateway, the
 BFF's `/api/ai` forward and their configuration went the same day. The phases are on
 [Tasks](https://kanzo-tech.github.io/ui/docs/design/tasks#phases).
 
-The thread built on 2026-10-14 is what the conversation beside its graph replaces; its pills, its
-details pinned above the thread and its preview message go as each step below lands. The
-`nobel-assistant` demo (`e2e/demos/nobel-assistant.demo.ts`) keeps its subtitles at the top and the
+The `nobel-assistant` demo (`e2e/demos/nobel-assistant.demo.ts`) keeps its subtitles at the top and the
 model double answering at a model's pace, and is rewritten with each step.
 
 **The order of what was decided on 2026-10-20**, each useful alone: (1) `model`'s structure from the
-profile and the honest failure — it mends what the owner hit, with no new layout; (2) the shell and
-the panel with *Data* and *Preview*, the thread's results moving into it; (3) kanzo-ui's `graph/diagram` with its *Schema* view, *Your graph* on it, and each question's **?** on it; (4) the **+** and file cards; (5) vocabulary files recognised by content, the Vocabulary kind of connection removed,
+profile and the honest failure — it mends what the owner hit, with no new layout; (2) one screen, the editor and the Assistant's dock (2026-12-23, in place of the shell and the panel); (3) kanzo-ui's `graph/diagram` with its *Schema* view; (4) the **+** and file cards; (5) vocabulary files recognised by content, the Vocabulary kind of connection removed,
 and terms from the vocabulary in `model`; (6) the *Program* view in the studio, linked to the editor, once fossil gives each rule's span. The `nobel-assistant` demo follows each step.

@@ -1,6 +1,8 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { createContext, Suspense, use, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { create } from "zustand";
 import { createListCollection } from "@ark-ui/react/collection";
 import {
   Database,
@@ -24,6 +26,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  Badge,
+  InputGroupAddon,
   Kbd,
   Spinner,
 } from "@kanzo-tech/ui";
@@ -35,26 +39,103 @@ import { builtFrom, EXAMPLES } from "@/lib/examples";
 import { STATUS } from "@/lib/graphs";
 import { lower, WORDS } from "@/lib/vocabulary";
 
+interface PaletteState {
+  open: boolean;
+  /** The pages opened over the root, the last one showing; empty is the root. */
+  stack: string[];
+  /** Opened straight on a page, by a button on the screen: going back from it closes. */
+  direct: boolean;
+  /** Where the showing page draws itself. */
+  slot: HTMLElement | null;
+}
+
+const usePalette = create<PaletteState>(() => ({ open: false, stack: [], direct: false, slot: null }));
+
+/** ⌘K, on its root, or straight on one of its pages (`<PalettePage id>`) from a button on the screen. */
+export const openPalette = (page?: string) => usePalette.setState({ open: true, stack: page ? [page] : [], direct: !!page });
+export const closePalette = () => usePalette.setState({ open: false, stack: [], direct: false });
+/** One page back: to the root, or closed when the page was opened straight. */
+const back = () => {
+  const { stack, direct } = usePalette.getState();
+  if (stack.length <= 1 && direct) closePalette();
+  else usePalette.setState({ stack: stack.slice(0, -1) });
+};
+
 /**
- * The workspace's one palette, Linear's and Raycast's: ⌘K (Ctrl+K elsewhere) from any page but
- * Discover, where the same key searches the graph itself. One search over the graphs — a completed
- * one opens in Discover — the examples, the connections, the pages and what can be made.
+ * The workspace's one palette, Raycast's: ⌘K (Ctrl+K elsewhere) from any page but Discover, where
+ * the same key searches the graph itself. Its root is one search over the graphs — a completed one
+ * opens in Discover — the examples, the connections, the pages and what can be made. Everything
+ * else that asks the person to pick is a page of it (`PalettePage`), never a dialog of its own: esc
+ * goes back a page, ⌫ in an empty field to the root.
  */
-export function CommandPalette({ open, onOpenChange, hotkey }: { open: boolean; onOpenChange: (open: boolean) => void; hotkey: boolean }) {
+export function CommandPalette({ hotkey }: { hotkey: boolean }) {
+  const open = usePalette((s) => s.open);
+  const paged = usePalette((s) => s.stack.length > 0);
   return (
-    <CommandDialog hotkey={hotkey ? "mod+k" : undefined} onOpenChange={(d) => onOpenChange(d.open)} open={open}>
+    <CommandDialog
+      hotkey={hotkey ? "mod+k" : undefined}
+      onEscapeKeyDown={(e) => {
+        if (usePalette.getState().stack.length === 0) return;
+        e.preventDefault();
+        back();
+      }}
+      onOpenChange={(d) => (d.open ? openPalette() : closePalette())}
+      open={open}
+    >
       <CommandDialogContent description="Jump to a graph, a connection or a page, or make something" title="Search">
-        <Suspense
-          fallback={
-            <div className="grid h-40 place-items-center">
-              <Spinner className="text-muted-foreground" />
-            </div>
-          }
+        <div
+          className="contents"
+          onKeyDownCapture={(e) => {
+            const field = e.target as HTMLInputElement;
+            if (e.key !== "Backspace" || field.tagName !== "INPUT" || field.value !== "" || !paged) return;
+            e.preventDefault();
+            usePalette.setState({ stack: [], direct: false });
+          }}
         >
-          <Palette close={() => onOpenChange(false)} />
-        </Suspense>
+          {paged ? (
+            <div className="contents" ref={(slot) => usePalette.setState({ slot })} />
+          ) : (
+            <Suspense
+              fallback={
+                <div className="grid h-40 place-items-center">
+                  <Spinner className="text-muted-foreground" />
+                </div>
+              }
+            >
+              <Palette close={closePalette} />
+            </Suspense>
+          )}
+        </div>
       </CommandDialogContent>
     </CommandDialog>
+  );
+}
+
+const PageTitle = createContext<string | null>(null);
+
+/**
+ * A page of ⌘K: whoever needs the person to pick mounts it beside the button that opens it
+ * (`openPalette(id)`), so what it shows stays theirs, live; the palette draws it while it is the
+ * page showing. Its body is a `Command` with a `PaletteInput`, as the root's.
+ */
+export function PalettePage({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const showing = usePalette((s) => s.open && s.stack.at(-1) === id);
+  const slot = usePalette((s) => s.slot);
+  if (!showing || !slot) return null;
+  return createPortal(<PageTitle value={title}>{children}</PageTitle>, slot);
+}
+
+/** The page's field: its name in a chip before what is typed, where the person is. */
+export function PaletteInput(props: ComponentProps<typeof CommandInput>) {
+  const title = use(PageTitle);
+  return (
+    <CommandInput {...props}>
+      {title && (
+        <InputGroupAddon>
+          <Badge variant="secondary">{title}</Badge>
+        </InputGroupAddon>
+      )}
+    </CommandInput>
   );
 }
 

@@ -191,7 +191,6 @@ export function ImportPage() {
               <SectionActions>
                 <AddData
                   onToggle={toggle}
-                  onUpload={uploads ? (chosen) => void drop(uploads, chosen) : undefined}
                   opening={sources.some((c) => c.name === opening) ? opening : undefined}
                   picked={files}
                   sources={sources}

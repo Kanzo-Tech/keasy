@@ -4,8 +4,7 @@ import { api, RDF } from "../support/stack/api";
 test("an RDF file imports as a graph: read, named, built as GraphAr, and opened", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/graphs");
-  await page.getByRole("button", { name: "More ways to create graphs" }).click();
-  await page.getByRole("menuitem", { name: "Import RDF" }).click();
+  await page.getByRole("link", { name: "Import RDF" }).click();
   await expect(page).toHaveURL(/\/graphs\/new\/import$/);
 
   // Add from a connection: a page of ⌘K, one search over every connection's RDF files.

@@ -3,6 +3,10 @@
 import { type ComponentType, useMemo, useRef, useState } from "react";
 import {
   Button,
+  Editable,
+  EditableArea,
+  EditableInput,
+  EditablePreview,
   Field,
   FieldGroup,
   FieldLabel,
@@ -34,7 +38,6 @@ import { lower, WORDS } from "@/lib/vocabulary";
 import { ProblemView } from "@/components/problem-view";
 import { Boundary, Loading } from "@/components/boundary";
 import { settled } from "@/lib/api/settled";
-import { TitleInput } from "@/components/title-input";
 import { type Place, type Provider, parsePlace, placeName, placeUrl } from "./place";
 
 const PROVIDERS: { id: Provider; name: string; scheme: string; console: string; detail: string; Logo: ComponentType<{ className?: string }>; tint: string }[] = [
@@ -114,16 +117,25 @@ function NewConnection() {
         <Button aria-label="Back" onClick={() => router.push("/connections")} size="icon-sm" type="button" variant="ghost">
           <ArrowLeft />
         </Button>
-        <TitleInput
-          aria-label="Name"
+        <Editable
+          className="w-auto min-w-0 max-w-md"
           invalid={!!problem}
-          onChange={(event) => {
+          onValueChange={({ value }) => {
             reset();
-            setName(event.target.value);
+            setName(value);
           }}
           placeholder={suggested || "New connection"}
+          translations={{ input: "Name", edit: "Rename" }}
           value={name}
-        />
+        >
+          <EditableArea className="w-auto">
+            <EditableInput asChild>
+              <Input autoComplete="off" className="font-semibold sm:text-base" size="sm" spellCheck={false} />
+            </EditableInput>
+            {/* The placeholder is the name it will be given, not a prompt: it reads as the name. */}
+            <EditablePreview className="font-semibold sm:text-base data-placeholder-shown:text-foreground" size="sm" variant="ghost" />
+          </EditableArea>
+        </Editable>
         <Button
           className="ms-auto"
           disabled={!body || pending}

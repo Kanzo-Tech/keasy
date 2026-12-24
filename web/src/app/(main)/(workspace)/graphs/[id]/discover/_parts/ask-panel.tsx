@@ -11,7 +11,7 @@ import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useModel, useModelLoad } from "@/lib/ai";
+import { useModelLoad } from "@/lib/ai";
 import { coded } from "@/lib/errors";
 import { useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
@@ -53,7 +53,6 @@ function AskEmpty() {
 function useStarters(asked: boolean) {
   const { name: catalog, graph, engine } = useAttachedGraph();
   const { selection } = useMosaic();
-  const model = useModel();
   const queryClient = useQueryClient();
   // Asked once the model is ready: offers are not worth waiting on its download for.
   const ready = useModelLoad().state === "ready";
@@ -62,7 +61,7 @@ function useStarters(asked: boolean) {
   const queryKey = [...graphKey(catalog), "starters", String(selection.predicate(null) ?? "")];
   const starters = useQuery({
     queryKey,
-    queryFn: ({ signal }) => askOffers({ model, graph, engine, selection, signal }),
+    queryFn: () => askOffers({ graph, engine, selection }),
     staleTime: Infinity,
     retry: false,
     enabled: ready && !asked,

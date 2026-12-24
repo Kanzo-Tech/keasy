@@ -10,7 +10,7 @@ import { keymap } from "@codemirror/view";
 import { DataTableContent, DataTableRoot, sortableHeader, useDataTable } from "@kanzo-tech/ui/table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { clauseSemiJoin, column, isIn, literal, onRelation, Query, sql, verbatim, type ClauseSource } from "@kanzo-tech/mosaic";
-import { useMosaic } from "@kanzo-tech/analytics";
+import { useMosaic } from "@kanzo-tech/mosaic/react";
 import { useGraphPrefs, verticesOf } from "@kanzo-tech/graph";
 import { GRAPH_KEY, useAttachedGraph } from "@/lib/fossil/graph";
 import { PAGE_TABLE } from "@/lib/ui/table-heights";

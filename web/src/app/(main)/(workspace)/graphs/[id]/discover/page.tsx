@@ -28,7 +28,6 @@ import {
   FilterBar,
   MosaicClients,
   TileEditorAside,
-  useMosaic,
   useTileEditorOpen,
 } from "@kanzo-tech/analytics";
 import {
@@ -110,6 +109,7 @@ export default function DiscoverPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   // The model Ask runs on starts downloading as the graph opens, not as its panel does.
   usePreloadModel();
+  const [failure, setFailure] = useState<unknown>(undefined);
   // Opening the graph is the one door: a missing graph (404), one that has not completed (409) and an
   // unreadable output all fail it, and the boundary shows that failure in place of the workspace.
   return (
@@ -125,9 +125,20 @@ export default function DiscoverPage({ params }: { params: Promise<{ id: string 
         }
         frame={(failure) => <ShellMain className="p-4">{failure}</ShellMain>}
       >
-        <GraphProvider graphId={id}>
-          <Workspace id={id} />
-        </GraphProvider>
+        {/* The page's one failure handler: the provider hands it every client's failure, the graph's
+            included. A canvas that cannot draw shows why in its own region; anything else that
+            failed leaves the page drawn, so the toast is where it is said. */}
+        <GraphFailure value={failure}>
+          <GraphProvider
+            graphId={id}
+            onFailure={(error) => {
+              setFailure(error);
+              toastError(error, "Discover could not do that");
+            }}
+          >
+            <Workspace id={id} />
+          </GraphProvider>
+        </GraphFailure>
       </Boundary>
     </>
   );
@@ -187,7 +198,6 @@ function DiscoverFooter() {
 function Workspace({ id }: { id: string }) {
   const { graph } = useAttachedGraph();
   useEffect(() => visit(id), [id]);
-  const { engine, selection } = useMosaic();
   const { look, sim, placement, title, timeline: chosen } = useGraphPrefs();
   // The timeline's column is a preference, kept across graphs: `birthday`, chosen on the Nobel graph,
   // is still chosen on the flights graph, which has no such column, and its count failed with a
@@ -207,7 +217,6 @@ function Workspace({ id }: { id: string }) {
   // mounted where it is, so the dashboard keeps what the reader filtered. A third of the page to
   // start: at 28% a laptop's dock cut Info's tiles and Settings' cards to a narrow column.
   const [sizes, setSizes] = useState([66, 34]);
-  const [failure, setFailure] = useState<unknown>(undefined);
   // The tile *Open on the dashboard* last asked to see, brought into view once the Dashboard draws it.
   const [shown, setShown] = useState<AnswerAdded | undefined>(undefined);
 
@@ -215,7 +224,6 @@ function Workspace({ id }: { id: string }) {
   const activeLabel = PANELS.find((p) => p.id === panel)?.label ?? "";
 
   return (
-    <GraphFailure value={failure}>
     <DashboardStoreProvider
       // The dock stays as it is, unlike the view switch, which closes it: the reader came from Ask.
       onOpen={(added) => {
@@ -224,21 +232,7 @@ function Workspace({ id }: { id: string }) {
         setShown(added);
       }}
     >
-    <GraphRoot
-      engine={engine}
-      filterBy={selection}
-      graph={graph}
-      look={look}
-      sim={sim}
-      title={title}
-      onFailure={(error) => {
-        // A canvas that cannot draw shows why in its own region; a selection or search that failed
-        // leaves the graph drawn, so the toast is where it is said.
-        setFailure(error);
-        toastError(error, "The graph could not do that");
-      }}
-      {...placement}
-    >
+    <GraphRoot look={look} sim={sim} title={title} {...placement}>
       <HeaderEnd>
         {/* Switching to the dashboard closes the dock: a dashboard is judged at full width. Reopen it
             from the footer strip. */}
@@ -365,6 +359,5 @@ function Workspace({ id }: { id: string }) {
       </ShellFooter>
     </GraphRoot>
     </DashboardStoreProvider>
-    </GraphFailure>
   );
 }

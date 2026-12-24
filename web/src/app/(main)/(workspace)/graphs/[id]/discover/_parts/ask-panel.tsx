@@ -4,7 +4,8 @@ import { Suspense, useCallback } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
-import { useClauses, useMosaic } from "@kanzo-tech/analytics";
+import { useClauses } from "@kanzo-tech/analytics";
+import { useMosaic } from "@kanzo-tech/mosaic/react";
 import { Badge, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { clauseLabel } from "@kanzo-tech/mosaic";
 import { Chat, ChatSkeleton } from "@kanzo-tech/ai";

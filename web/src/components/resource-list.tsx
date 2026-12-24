@@ -24,7 +24,6 @@ import {
 } from "@kanzo-tech/ui/table";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { Boundary, Loading } from "@/components/boundary";
-import { TableSkeleton } from "@/components/skeletons";
 import { settled } from "@/lib/api/settled";
 import { PAGE_TABLE } from "@/lib/ui/table-heights";
 
@@ -57,7 +56,7 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
     <Boundary
       fallback={
         <Loading>
-          <TableSkeleton />
+          <ListTable {...props} loading rows={[]} />
         </Loading>
       }
     >
@@ -66,20 +65,9 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
   );
 }
 
-function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, also = [], href, noun, filters }: ResourceListProps<T, D, E, K>) {
-  const router = useRouter();
+function Rows<T, D, E, K extends QueryKey>(props: ResourceListProps<T, D, E, K>) {
+  const { query, empty, create, also = [] } = props;
   const rows = settled(useSuspenseQuery(query));
-  // TanStack's page reset is queued as a microtask from inside render, so a reset that lands before
-  // this component first commits is a state update React refuses (a facet filter's row model is what
-  // reaches it), and every poll that changes a row sent the reader back to page one. The page resets
-  // where it should: when the reader filters.
-  const table = useDataTable({
-    columns,
-    data: rows,
-    autoResetPageIndex: false,
-    onColumnFiltersChange: () => table.setPageIndex(0),
-  });
-
   if (rows.length === 0) {
     return (
       <EmptyRoot>
@@ -108,6 +96,35 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, also
       </EmptyRoot>
     );
   }
+  return <ListTable {...props} rows={rows} />;
+}
+
+/**
+ * The list's table with its toolbar: the rows, or — while they load — kanzo-ui's loading rows under
+ * the same header and toolbar, so nothing moves when they arrive.
+ */
+function ListTable<T, D, E, K extends QueryKey>({
+  columns,
+  create,
+  also = [],
+  href,
+  noun,
+  filters,
+  rows,
+  loading,
+}: ResourceListProps<T, D, E, K> & { rows: T[]; loading?: boolean }) {
+  const router = useRouter();
+  // TanStack's page reset is queued as a microtask from inside render, so a reset that lands before
+  // this component first commits is a state update React refuses (a facet filter's row model is what
+  // reaches it), and every poll that changes a row sent the reader back to page one. The page resets
+  // where it should: when the reader filters.
+  const table = useDataTable({
+    columns,
+    data: rows,
+    autoResetPageIndex: false,
+    onColumnFiltersChange: () => table.setPageIndex(0),
+  });
+
   return (
     <DataTableRoot className={PAGE_TABLE.root} table={table}>
       <DataTableToolbar>
@@ -137,6 +154,7 @@ function Rows<T, D, E, K extends QueryKey>({ query, columns, empty, create, also
       <DataTableContent<T>
         className={PAGE_TABLE.content}
         empty={`No ${noun} match this filter.`}
+        loading={loading}
         maxHeight={PAGE_TABLE.maxHeight}
         onRowClick={(row) => router.push(href(row))}
         stickyHeader

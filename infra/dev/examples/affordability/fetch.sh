@@ -56,12 +56,10 @@ rate="bcfda59a5b1fb6356997459e90651c2fa0dc0f65b9e50ecf6e8a941a5d5cb272"
 term="262b0ace55329f0b259fa233725cc62f6e5afb775f8d45600db570e1f952c95c"
 # IGN, population nuclei (OGC API Features, collection `nuc`), without their outlines, in pages of
 # 10,000: a point per nucleus and whether it is the capital of the State or of a community. As in
-# the housing example, where a region is drawn is its capital's point.
+# the housing example, where a region is drawn is its capital's point. Not pinned: each answer
+# carries the time it was served (`timeStamp`), so no two downloads share a digest; what is pinned
+# is regions.json, the points taken from it.
 nuclei="https://api-features.ign.es/collections/nuc/items?f=json&skipGeometry=true&limit=10000"
-nuclei_pages="0 de20e5f47d9c524f4503d7a4136be1216e68708b354e186571598e509f599770
-10000 156b1d75d08348bf3bebb77780d06a5f27f0833e25fe8bbb678447787f4bfe63
-20000 46f62371093e1e98eae5ee3596dfef39df1ea0ab2c273cd457ab2893783bdfa9
-30000 1307c19744385d2e9d4e3c6165beea67015a2ae1dcf780b1ea7dc271a648c3a7"
 # Banco de España, housing market indicators (its statistical table si_1_5), quarterly, Spain, 1987
 # on: the years of the median household's gross income a free-market home of 93.75 m² costs, and the
 # share of that household's income the first year's payments take on a standard loan of 80 % of its
@@ -89,8 +87,13 @@ fetch "$api/28189?nult=30&tip=AM" "$wages_age" "$cache/ine-28189.json"
 fetch "$api/24457?nult=400&tip=AM" "$rate" "$cache/ine-24457.json"
 fetch "$api/24458?nult=400&tip=AM" "$term" "$cache/ine-24458.json"
 fetch "$indicators_url" "$indicators" "$cache/bde-si_1_5.csv"
-echo "$nuclei_pages" | while read -r offset digest; do
-  fetch "$nuclei&offset=$offset" "$digest" "$cache/ign-nuc-$offset.json"
+# The nuclei come in pages of 10,000; the last one is short.
+offset=0
+while :; do
+  page="$cache/ign-nuc-$offset.json"
+  curl -fsSL --retry 5 --retry-all-errors -o "$page" "$nuclei&offset=$offset"
+  [ "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["features"]))' "$page")" = 10000 ] || break
+  offset=$((offset + 10000))
 done
 
 rm -f "$out/regions.json" "$out/region-years.json" "$out/years.json" "$out/.sha256"

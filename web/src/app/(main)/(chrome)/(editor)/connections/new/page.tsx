@@ -146,7 +146,7 @@ function NewConnection() {
       </EditorHeader>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+        <div className="flex w-full flex-col gap-8 p-6">
           <SectionHeader>
             <SectionTitleGroup>
               <SectionTitle level={1}>Connect a storage location</SectionTitle>
@@ -294,7 +294,7 @@ function Connected({ connection }: { connection: Schemas["ConnectionView"] }) {
   ];
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <div className="flex w-full flex-col gap-8 p-6">
         <SectionHeader>
           <SectionIcon className="text-success">
             <CircleCheck />

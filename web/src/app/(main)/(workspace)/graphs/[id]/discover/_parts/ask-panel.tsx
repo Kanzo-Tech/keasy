@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
 import { useClauses } from "@kanzo-tech/analytics";
 import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { Badge } from "@kanzo-tech/ui";
+import { Badge, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
+import { clauseLabel } from "@kanzo-tech/mosaic";
 import { Chat, ChatSkeleton } from "@kanzo-tech/ai";
 import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
@@ -82,16 +83,26 @@ function useAdding() {
 
 /**
  * What the next question is asked over, in the composer: *Filtered* while the page holds a filter,
- * and nothing while it does not — every question then reads the whole graph. Not how many: that is
- * the page's one count, the filter bar's readout.
+ * and nothing while it does not — every question then reads the whole graph. Its tooltip says what
+ * that means for the question, naming the filter as its chips do. Not how many: that is the page's
+ * one count, the filter bar's readout.
  */
 function SubsetPill() {
   const { selection } = useMosaic();
-  if (useClauses(selection).length === 0) return null;
+  const clauses = useClauses(selection);
+  if (clauses.length === 0) return null;
   return (
-    <Badge pill variant="outline">
-      Filtered
-    </Badge>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge pill tabIndex={0} variant="outline">
+          Filtered
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>
+        Your next question has a filter applied: it reads only what {clauses.map(clauseLabel).join("; ")} keeps, not the
+        whole graph. Each answer above says the filter it was asked with, which may differ.
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

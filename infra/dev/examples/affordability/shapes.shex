@@ -2,7 +2,8 @@
 # mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE and MIVAU, see its NOTICE).
 #
 # A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code. A
-# region-year is one region in one calendar year, in its region and in Spain's year, and carries:
+# region-year is one region in one calendar year, in its region and in Spain's year, named by both
+# (`schema:name`, "Aragón 2019"), and carries:
 #
 # - `appraisedPerM2`: the mean appraised value of free-market housing, €/m², the mean of the
 #   year's four quarters (MIVAU). An appraisal for a mortgage, not a price paid.
@@ -13,7 +14,7 @@
 #   domestic work). Ceuta and Melilla are not surveyed, and the latest year is not published yet,
 #   so they are optional.
 #
-# A year is Spain's, with the same measures and what is published for Spain alone: the mean gross
+# A year is Spain's, named as the INE names Spain and the year, with the same measures and what is published for Spain alone: the mean gross
 # annual earnings of workers aged 25 to 29 (`wage25to29`), and the mean interest rate (%) and term
 # (years) of the mortgages on homes constituted that year (`mortgageRate`, `mortgageTerm`; the
 # INE's mortgage statistics start in 2009).
@@ -31,6 +32,7 @@ af:Region {
 }
 
 af:Year {
+  schema:name        xsd:string ;
   af:year            xsd:integer ;
   af:appraisedPerM2  xsd:double ;
   af:salesIndex      xsd:double ;
@@ -46,6 +48,7 @@ af:Year {
 }
 
 af:RegionYear {
+  schema:name        xsd:string ;
   af:year            xsd:integer ;
   af:region          @af:Region ;
   af:inYear          @af:Year ;

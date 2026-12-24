@@ -21,6 +21,7 @@ Regions : Region(RegionRow.code) from RegionRow
     code = RegionRow.code
 
 Years : Year(YearRow.year) from YearRow
+    name           = YearRow.name
     year           = YearRow.year
     appraisedPerM2 = YearRow.appraisedPerM2
     salesIndex     = YearRow.salesIndex
@@ -35,6 +36,7 @@ Years : Year(YearRow.year) from YearRow
     mortgageTerm   = YearRow.mortgageTerm
 
 RegionYears : RegionYear(RegionYearRow.id) from RegionYearRow
+    name           = RegionYearRow.name
     year           = RegionYearRow.year
     region         = Region(RegionYearRow.region)
     inYear         = Year(RegionYearRow.year)

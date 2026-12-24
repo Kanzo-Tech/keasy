@@ -51,8 +51,8 @@ rate="bcfda59a5b1fb6356997459e90651c2fa0dc0f65b9e50ecf6e8a941a5d5cb272"
 term="262b0ace55329f0b259fa233725cc62f6e5afb775f8d45600db570e1f952c95c"
 # What the derivation below writes from those six: 19 regions, their years, Spain's years.
 regions_json="74b3ac3ecd5d03e4cd78bcbdc44018af3e16fedc6c68eab5059052e7263e3651"
-region_years_json="4cffbcb89d6154fce6b0cdd542d7e04c98235ba4d27ea3da91052037d8836975"
-years_json="5b21ce3e7631cccccc7160c3469d284a8dd20c2f5cff6a8853ba5c54d6b7fd34"
+region_years_json="d684aae44730de2c7cd8102dc15d5a61e7b05a49027ff7e84806d82a5e439eb4"
+years_json="547207acb3d6145add0658422ba99e8063374e37965c210ef6c3e2df1c678c21"
 out="$here/data"
 stamp="$regions_json $region_years_json $years_json"
 
@@ -78,10 +78,11 @@ rm -f "$out/regions.json" "$out/region-years.json" "$out/years.json" "$out/.sha2
 # or nothing.
 #
 # - regions.json: code, name (the INE's).
-# - region-years.json: region, year, `appraisedPerM2` (MIVAU, €/m²), `salesIndex` (INE, 2015 = 100),
+# - region-years.json: region, year, a `name` that is the region's and the year (what a vertex is
+#   labelled by), `appraisedPerM2` (MIVAU, €/m²), `salesIndex` (INE, 2015 = 100),
 #   and the gross annual earnings per worker `wageMedian`, `wageMean`, `wageP10`, `wageP25`,
 #   `wageP75`, `wageP90` (€), where the survey has reached that year.
-# - years.json: Spain's, the same measures, the mean gross annual earnings of workers aged 25 to 29
+# - years.json: Spain's, named as the INE names Spain and the year, the same measures, the mean gross annual earnings of workers aged 25 to 29
 #   (`wage25to29`), and the mean interest rate (%) and term (years) of the mortgages on homes
 #   constituted that year (`mortgageRate`, `mortgageTerm`: the mean of its months; none before 2009).
 python3 - "$cache" "$out" <<'PY'
@@ -159,11 +160,12 @@ def measures(code, year):
     return {k: v for k, v in row.items() if v is not None}
 
 regions = [{"code": c, "name": names[c]} for c in sorted(names) if c != "00"]
-region_years = [{"id": f"{r['code']}-{y}", "region": r["code"], "year": y, **measures(r["code"], y)}
+region_years = [{"id": f"{r['code']}-{y}", "region": r["code"], "year": y, "name": f"{r['name']} {y}",
+                 **measures(r["code"], y)}
                 for r in regions for y in years]
 spain = []
 for y in years:
-    row = {"year": y, **measures("00", y)}
+    row = {"year": y, "name": f"{names['00']} {y}", **measures("00", y)}
     for key, by in (("wage25to29", young), ("mortgageRate", rate), ("mortgageTerm", term)):
         if y in by:
             row[key] = round(by[y], 2)

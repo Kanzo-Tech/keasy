@@ -3,13 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
+import { MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
-  Editable,
-  EditableArea,
-  EditableInput,
-  EditablePreview,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
@@ -19,7 +15,6 @@ import {
   Resizable,
   ResizablePanel,
   ResizableResizeTrigger,
-  Input,
   ShellAside,
   ShellDockItem,
   ShellDockSwitcher,
@@ -61,6 +56,7 @@ import { useGraphEditorStore } from "./graph-editor-store";
 import { everyFile } from "./sources";
 import { type EditorApi, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
+import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
  *  a pause, short enough that leaving the tab does not lose a paragraph. */
@@ -418,54 +414,41 @@ function Studio({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ShellHeader className="@container h-14 min-w-0 flex-row items-center gap-2 px-3">
-        <Button aria-label={back.label} asChild size="icon-sm" variant="ghost">
-          <Link href={back.href}>
-            <ArrowLeft />
-          </Link>
-        </Button>
-        <Editable
-          edit={naming}
-          invalid={!!nameError || !!folderError}
-          onEditChange={({ edit }) => setNaming(edit)}
-          onValueChange={({ value }) => store.setName(value)}
-          placeholder={suggested || `Unnamed ${lower(WORDS.graph)}`}
-          translations={{ input: "Name", edit: "Rename" }}
-          value={store.name}
-        >
-          <EditableArea>
-            <EditableInput asChild>
-              <Input autoComplete="off" spellCheck={false} />
-            </EditableInput>
-            <EditablePreview />
-          </EditableArea>
-        </Editable>
-        <div className="ms-auto flex items-center gap-1.5">
-          {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
-              where the blocker is fixed. */}
-          <Tooltip disabled={!blocker || building}>
-            <TooltipTrigger asChild>
-              <span
-                className="inline-flex"
-                onClick={() => blocker?.show?.()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") blocker?.show?.();
-                }}
-                role="presentation"
-                tabIndex={blocker ? 0 : undefined}
-              >
-                <Button disabled={!!blocker || building} onClick={() => void buildGraph()} size="sm">
-                  <Show fallback={<Play />} when={building}>
-                    <Spinner />
-                  </Show>
-                  Build graph
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>{blocker?.reason}</TooltipContent>
-          </Tooltip>
-        </div>
-      </ShellHeader>
+      <EditorHeader
+        back={back}
+        name={{
+          value: store.name,
+          onValueChange: store.setName,
+          placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
+          invalid: !!nameError || !!folderError,
+          edit: naming,
+          onEditChange: setNaming,
+        }}
+      >
+        {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
+            where the blocker is fixed. */}
+        <Tooltip disabled={!blocker || building}>
+          <TooltipTrigger asChild>
+            <span
+              className="inline-flex"
+              onClick={() => blocker?.show?.()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") blocker?.show?.();
+              }}
+              role="presentation"
+              tabIndex={blocker ? 0 : undefined}
+            >
+              <Button disabled={!!blocker || building} onClick={() => void buildGraph()} size="sm">
+                <Show fallback={<Play />} when={building}>
+                  <Spinner />
+                </Show>
+                Build graph
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{blocker?.reason}</TooltipContent>
+        </Tooltip>
+      </EditorHeader>
 
       <Resizable
         className="min-h-0 flex-1"

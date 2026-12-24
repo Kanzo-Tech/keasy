@@ -7,10 +7,6 @@ import {
   DataListItem,
   DataListItemLabel,
   DataListItemValue,
-  Editable,
-  EditableArea,
-  EditableInput,
-  EditablePreview,
   Field,
   FieldGroup,
   FieldLabel,
@@ -32,14 +28,13 @@ import {
   SectionIcon,
   SectionTitle,
   SectionTitleGroup,
-  ShellHeader,
   Spinner,
 } from "@kanzo-tech/ui";
-import { ArrowLeft, CircleCheck, FileInput, FolderOpen, Plus } from "lucide-react";
+import { CircleCheck, FileInput, FolderOpen, Plus } from "lucide-react";
 import { FaAws } from "react-icons/fa";
 import { SiGooglecloud } from "react-icons/si";
 import { VscAzure } from "react-icons/vsc";
-import { Link, useRouter } from "@kanzo-tech/navigation/next";
+import { Link } from "@kanzo-tech/navigation/next";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 import { $api, connectionsQuery, type Schemas } from "@/lib/api/client";
@@ -49,6 +44,7 @@ import { ProblemView } from "@/components/problem-view";
 import { Boundary, Loading } from "@/components/boundary";
 import { settled } from "@/lib/api/settled";
 import { type Place, type Provider, parsePlace, placeName, placeUrl } from "./place";
+import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
 
 const PROVIDERS: { id: Provider; name: string; scheme: string; console: string; detail: string; Logo: ComponentType<{ className?: string }>; tint: string }[] = [
   { id: "s3", name: "Amazon S3", scheme: "s3://", console: "AWS console", detail: "Or any S3-compatible store", Logo: FaAws, tint: "text-[#FF9900]" },
@@ -74,7 +70,6 @@ export default function NewConnectionPage() {
 }
 
 function NewConnection() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [place, setPlace] = useState<Place | null>(null);
   const folder = useRef<HTMLInputElement>(null);
@@ -123,29 +118,19 @@ function NewConnection() {
         if (body) create.mutate({ body });
       }}
     >
-      <ShellHeader className="h-14 min-w-0 flex-row items-center gap-2 px-3">
-        <Button aria-label="Back" onClick={() => router.push("/connections")} size="icon-sm" type="button" variant="ghost">
-          <ArrowLeft />
-        </Button>
-        <Editable
-          invalid={!!problem}
-          onValueChange={({ value }) => {
+      <EditorHeader
+        back={{ href: "/connections", label: "Back to connections" }}
+        name={{
+          value: name,
+          onValueChange: (value) => {
             reset();
             setName(value);
-          }}
-          placeholder={suggested || "New connection"}
-          translations={{ input: "Name", edit: "Rename" }}
-          value={name}
-        >
-          <EditableArea>
-            <EditableInput asChild>
-              <Input autoComplete="off" spellCheck={false} />
-            </EditableInput>
-            <EditablePreview />
-          </EditableArea>
-        </Editable>
+          },
+          placeholder: suggested || "New connection",
+          invalid: !!problem,
+        }}
+      >
         <Button
-          className="ms-auto"
           disabled={!body || pending}
           isLoading={test.isPending}
           onClick={() => body && test.mutate({ body, params: { query: { dry_run: true } } })}
@@ -158,7 +143,7 @@ function NewConnection() {
         <Button disabled={!body || pending} isLoading={create.isPending} size="sm" type="submit">
           {create.isPending ? "Connecting…" : "Connect"}
         </Button>
-      </ShellHeader>
+      </EditorHeader>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">

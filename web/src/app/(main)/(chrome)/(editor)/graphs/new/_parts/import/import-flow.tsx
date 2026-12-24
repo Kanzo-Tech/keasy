@@ -3,20 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, CircleAlert, FileText, Play, X } from "lucide-react";
+import { Check, CircleAlert, FileText, Play, X } from "lucide-react";
 import {
   Button,
-  Editable,
-  EditableArea,
-  EditableInput,
-  EditablePreview,
   EmptyDescription,
   EmptyHeader,
   EmptyIndicator,
   EmptyRoot,
   EmptyTitle,
   FormatByte,
-  Input,
   SectionActions,
   SectionBody,
   SectionDescription,
@@ -25,7 +20,6 @@ import {
   SectionTitle,
   SectionTitleGroup,
   ShellFooter,
-  ShellHeader,
   Spinner,
 } from "@kanzo-tech/ui";
 import { type ColumnDef, DataTableContent, DataTableRoot, useDataTable } from "@kanzo-tech/ui/table";
@@ -43,6 +37,7 @@ import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-g
 import { GraphOutput } from "@/components/graph-output";
 import { freshFolder } from "../folder";
 import { AddData } from "./add-data";
+import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
 
 interface Picked {
   /** `@connection/path`, as the import names it. */
@@ -184,28 +179,12 @@ export function ImportPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ShellHeader className="h-14 min-w-0 flex-row items-center gap-2 px-3">
-        <Button aria-label="Back" onClick={() => router.push("/graphs")} size="icon-sm" variant="ghost">
-          <ArrowLeft />
-        </Button>
-        <Editable
-          onValueChange={({ value }) => setName(value)}
-          placeholder={suggested}
-          translations={{ input: "Name", edit: "Rename" }}
-          value={name}
-        >
-          <EditableArea>
-            <EditableInput asChild>
-              <Input autoComplete="off" spellCheck={false} />
-            </EditableInput>
-            <EditablePreview />
-          </EditableArea>
-        </Editable>
-        <Button className="ms-auto" disabled={!current || busy !== null} onClick={build} size="sm">
+      <EditorHeader back={{ href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` }} name={{ value: name, onValueChange: setName, placeholder: suggested }}>
+        <Button disabled={!current || busy !== null} onClick={build} size="sm">
           {busy === "building" ? <Spinner /> : <Play />}
           {busy === "building" ? "Building…" : "Build graph"}
         </Button>
-      </ShellHeader>
+      </EditorHeader>
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         <SectionRoot className="gap-4" fill={false}>
           <SectionHeader>

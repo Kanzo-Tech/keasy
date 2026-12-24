@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
-  Clipboard,
-  ClipboardTrigger,
   cn,
   Resizable,
   ResizablePanel,
@@ -153,13 +151,10 @@ export function StudioEditor({
 
         onView={setView}
         value={program}
+        // A long line scrolls, as code editors do, and keeps its shape: a program's lines are read
+        // as lines, and a wrapped one reads as two. The line numbers stay put as it scrolls.
+        wrap={false}
       />
-
-      <div className="absolute end-3 top-3 z-10">
-        <Clipboard className={cn(FLOATING, "w-auto")} timeout={1200} value={program}>
-          <ClipboardTrigger aria-label="Copy the program" />
-        </Clipboard>
-      </div>
 
       <Show when={definition !== null}>
         <div className={cn(FLOATING, "absolute bottom-3 end-3 z-10 px-2 py-1 font-mono text-xs")}>

@@ -6,6 +6,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
+  Clipboard,
+  ClipboardTrigger,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
@@ -509,6 +511,10 @@ function Studio({
         />
         <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
         <span className="ms-auto" />
+        {/* In the status bar, not over the editor: a line that scrolls sideways runs under anything floated there. */}
+        <Clipboard className="w-auto" timeout={1200} value={store.script}>
+          <ClipboardTrigger aria-label="Copy the program" />
+        </Clipboard>
         <GraphOutput
           folder={folder}
           invalid={!!folderError}

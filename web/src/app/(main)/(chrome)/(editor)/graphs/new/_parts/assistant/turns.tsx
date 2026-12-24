@@ -2,7 +2,7 @@
 
 import { Lightbulb } from "lucide-react";
 import { useId, useState } from "react";
-import { Message, MessageContent, Tool, ToolHeader, type ToolPart, Working } from "@kanzo-tech/ai";
+import { Message, MessageContent, Tool, ToolContent, ToolHeader, type ToolPart, Working } from "@kanzo-tech/ai";
 import {
   Badge,
   Button,
@@ -10,7 +10,6 @@ import {
   QuestionChoice,
   QuestionChoices,
   QuestionPrompt,
-  ShellFooter,
 } from "@kanzo-tech/ui";
 import { ProblemView } from "@/components/problem-view";
 import { type SentSource, takenLabel } from "./conversation";
@@ -212,8 +211,8 @@ export function PlanTurn({
   return (
     <Tool aria-label="Build graph" data-plan={part.state} part={part} translations={PLAN_WORDS}>
       <ToolHeader>Build graph</ToolHeader>
-      {/* Not behind the header's toggle: an approval asked for is read and answered in place. */}
-      <ShellFooter className="gap-3 p-3">
+      {/* Open while it awaits approval: an approval asked for is read and answered in place. */}
+      <ToolContent className="gap-3">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">Types</dt>
           <dd>{things.length > 0 ? listed(things.map((t) => t.name)) : "None found yet"}</dd>
@@ -242,7 +241,7 @@ export function PlanTurn({
             </Button>
           </div>
         )}
-      </ShellFooter>
+      </ToolContent>
     </Tool>
   );
 }

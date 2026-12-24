@@ -8,13 +8,13 @@ import { ClientError } from "@/lib/errors";
 import { GRAPH_NAME } from "@/lib/fossil/attach";
 import { closeAll, putInto, type Into } from "@/lib/fossil/run";
 
-import { type Loaded, loadTriples, type RdfFile, shexOf, type Structure, structureOf, tablesOf } from "./import";
+import { loadTriples, type RdfFile, shexOf, structureOf, tablesOf } from "./import";
 
 /**
  * keasy's door to an import (`./import.ts`): the files a graph's import names, read through the
  * connections they name under credentials vended for the run, loaded into the page's engine, and
  * written as GraphAr where a program's run writes it (`putInto`). *Import RDF* reads the same way
- * before anything is created, to show the person the structure (`readImport`).
+ * before anything is created, to know the files make a graph (`readImport`).
  */
 
 export type GraphImport = Schemas["GraphImport"];
@@ -61,11 +61,6 @@ export async function readFiles(files: readonly string[], { host, engine, signal
 let imports = 0;
 const tableFor = () => `rdf_import_${++imports}`;
 
-/** What reading an import found: its triples, and the graph they make. */
-export interface Read extends Loaded {
-  readonly structure: Structure;
-}
-
 /** Drop what an import left in the engine. */
 async function dropTables(engine: Engine, table: string): Promise<void> {
   const signal = new AbortController().signal;
@@ -75,12 +70,12 @@ async function dropTables(engine: Engine, table: string): Promise<void> {
   }
 }
 
-/** Read `spec` and answer the structure it makes, writing nothing: what *Import RDF* shows before it imports. */
-export async function readImport(spec: GraphImport, { host, engine, signal }: { host: Host; engine: Engine; signal: AbortSignal }): Promise<Read> {
+/** Read `spec` as the import will, writing nothing: it rejects with the reason when the files make no graph. */
+export async function readImport(spec: GraphImport, { host, engine, signal }: { host: Host; engine: Engine; signal: AbortSignal }): Promise<void> {
   const table = tableFor();
   try {
-    const loaded = await loadTriples(engine, table, await readFiles(spec.files, { host, engine, signal }), signal);
-    return { ...loaded, structure: await structureOf(engine, table, signal, { names: spec.names ?? {} }) };
+    await loadTriples(engine, table, await readFiles(spec.files, { host, engine, signal }), signal);
+    await structureOf(engine, table, signal, { names: spec.names ?? {} });
   } finally {
     await dropTables(engine, table);
   }
@@ -88,20 +83,18 @@ export async function readImport(spec: GraphImport, { host, engine, signal }: { 
 
 /**
  * Import `spec` into `into`, as a run of a program would be written: read, structured, and written as
- * GraphAr with its mapping and the ShEx it conforms to. Into memory, it answers the files by their
- * path in the graph.
+ * GraphAr with its mapping and the ShEx it conforms to.
  */
 export async function importInto(
   spec: GraphImport,
   { host, engine, into, signal }: { host: Host; engine: Engine; into: Into; signal: AbortSignal },
-): Promise<Map<string, Uint8Array>> {
+): Promise<void> {
   const table = tableFor();
   try {
     await loadTriples(engine, table, await readFiles(spec.files, { host, engine, signal }), signal);
     const structure = await structureOf(engine, table, signal, { names: spec.names ?? {} });
-    const { put, files } = await putInto(host, into, signal);
+    const put = await putInto(host, into, signal);
     await write(engine, put, { shapes: { syntax: "shexc", text: shexOf(structure) }, tables: tablesOf(structure, table) }, { name: GRAPH_NAME, signal });
-    return files;
   } finally {
     await dropTables(engine, table);
   }

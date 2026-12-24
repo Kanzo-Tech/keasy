@@ -8,7 +8,7 @@ import { ClientError } from "@/lib/errors";
 /**
  * How keasy attaches a graph: an Apache GraphAr graph `@kanzo-tech/graphar/write` wrote
  * (`lib/fossil/run.ts`), read by `@kanzo-tech/graphar`'s `attach` over the files the host reaches —
- * the job's prefix, under the credential `mount` vends, or the preview's bytes in memory. What it
+ * the job's prefix, under the credential `mount` vends. What it
  * means as RDF is `rdf(graph)` (`@kanzo-tech/graphar/rdf`), from the mapping the writer named in the
  * graph document's `extra_info`.
  */
@@ -76,44 +76,6 @@ export async function attachJob(job: string, { engine, host, signal }: { engine:
     {
       resolve,
       release: () => mounted.close(),
-    },
-    signal,
-  );
-}
-
-/** How many graphs from memory have been attached in this realm: each takes a prefix of its own. */
-let fromMemory = 0;
-
-/**
- * The files a preview wrote into memory (`lib/fossil/run.ts`), by their path in the graph, registered with the engine under a prefix of this attachment's
- * own, so a second attach under the same name does not take the files of the one it replaces; giving
- * the attachment back drops them. The engine copies the bytes.
- */
-export async function attachFiles(
-  name: string,
-  { engine, files, signal }: { engine: Engine; files: ReadonlyMap<string, Uint8Array>; signal?: AbortSignal },
-): Promise<Graph> {
-  const base = `fossil-memory/${++fromMemory}/`;
-  const registered: string[] = [];
-  return attached(
-    engine,
-    name,
-    {
-      resolve: async (paths) => {
-        const names: string[] = [];
-        for (const path of paths) {
-          const bytes = files.get(path);
-          if (bytes === undefined) throw new Error(`The preview wrote no ${path}`);
-          const file = `${base}${path}`;
-          if (!registered.includes(file)) {
-            await engine.registerFileBuffer(file, bytes);
-            registered.push(file);
-          }
-          names.push(file);
-        }
-        return names;
-      },
-      release: () => engine.dropFiles(registered.splice(0)),
     },
     signal,
   );

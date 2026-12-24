@@ -11,17 +11,18 @@ import { GRAPH_NAME } from "./attach";
 import type { Program } from "./program";
 
 /**
- * keasy's one door to running a program — a graph's, written under its job, and the assistant's
- * preview, written into memory. fossil runs nothing: `program.compile()` is the program's `Plan`, a
+ * keasy's one door to running a program, written under its graph's job. fossil runs nothing: `program.compile()` is the program's `Plan`, a
  * DuckDB query a vertex type (its subjects, a typed column a property) and an edge type (source,
  * destination), the tables GraphAr stores. `@kanzo-tech/graphar/write` runs them on the page's engine,
  * over the sources read under the credentials `mount` vends per connection, `COPY`s every chunk to
- * Parquet in DuckDB, and hands each file to `put`: under the job, `@fossil-lang/storage`'s `writer`
- * (the host never signs a URL); into memory, a map the preview attaches from.
+ * Parquet in DuckDB, and hands each file to `put`, `@fossil-lang/storage`'s `writer` under the job
+ * (the host never signs a URL).
  */
 
-/** Where a run's graph goes: under a job, or into memory, a preview's. */
-export type Into = { job: string } | "memory";
+/** Where a run's graph goes: under its job. */
+export interface Into {
+  job: string;
+}
 
 /** What a run is asked with. */
 export interface RunInto {
@@ -46,13 +47,12 @@ export function shapesOf(plan: Pick<Plan, "shapes">): Shapes {
 
 /**
  * Run `program` — its text, with the documents keasy keeps beside it — into `into` (see {@link Into}): its sources described, its plan's tables written as GraphAr by `engine`, over
- * the sources it names, each connection mounted `read` for the run and given back after. Into memory, it
- * answers the files by their path in the graph.
+ * the sources it names, each connection mounted `read` for the run and given back after.
  *
  * Rejects with fossil's `FossilError` — `run/does-not-compile`, a storage code — the writer's refusal
  * of a graph that breaks its shapes, or `signal`'s reason.
  */
-export async function runInto(program: Program, { host, engine, into, signal }: RunInto): Promise<Map<string, Uint8Array>> {
+export async function runInto(program: Program, { host, engine, into, signal }: RunInto): Promise<void> {
   const opened = await open(RUN_URI, { host, text: program.script, documents: program.documents, ...(signal ? { signal } : {}) });
   let plan: Plan;
   const mounts: Mount[] = [];
@@ -73,9 +73,8 @@ export async function runInto(program: Program, { host, engine, into, signal }: 
     opened.close();
   }
   try {
-    const { put, files } = await putInto(host, into, signal);
+    const put = await putInto(host, into, signal);
     await write(engine, put, { shapes: shapesOf(plan), tables: plan }, { name: GRAPH_NAME, ...(signal ? { signal } : {}) });
-    return files;
   } finally {
     await closeAll(mounts);
   }
@@ -83,18 +82,15 @@ export async function runInto(program: Program, { host, engine, into, signal }: 
 
 /**
  * Where a run puts its graph's files: under the job, through `@fossil-lang/storage`'s `writer` (the
- * host never signs a URL), or into `files`, a map in memory a preview attaches from. A program's run
- * and an import's are written alike.
+ * host never signs a URL). A program's run and an import's are written alike.
  */
-export async function putInto(host: Host, into: Into, signal?: AbortSignal): Promise<{ put: Put; files: Map<string, Uint8Array> }> {
-  const files = new Map<string, Uint8Array>();
-  if (into === "memory") return { put: async (path, bytes) => void files.set(path, bytes), files };
+export async function putInto(host: Host, into: Into, signal?: AbortSignal): Promise<Put> {
   const job = await writer(host, into, { signal });
   if (job.prefixes.length !== 1) {
     throw new ClientError("storage/ambiguous-prefix", "This graph's storage is ambiguous.", `job ${into.job} was vended ${job.prefixes.length} prefixes, not one`);
   }
   const prefix = job.prefixes[0]!;
-  return { put: (path, bytes, options) => job.put(`${prefix}${path}`, bytes, options), files };
+  return (path, bytes, options) => job.put(`${prefix}${path}`, bytes, options);
 }
 
 /** Give every mount back. The run's own outcome is what is reported: a mount that also failed to close adds nothing the person can act on. */

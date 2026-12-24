@@ -3,9 +3,9 @@
 import { Suspense, useCallback } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { MessageCircleIcon } from "lucide-react";
 import { useClauses, useMosaic } from "@kanzo-tech/analytics";
-import { Badge, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot } from "@kanzo-tech/ui";
+import { Badge } from "@kanzo-tech/ui";
 import { Chat, ChatSkeleton } from "@kanzo-tech/ai";
 import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
@@ -17,6 +17,7 @@ import { useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
 import { useDashboardStore } from "./dashboard-store";
+import { DockEmpty } from "./dock-empty";
 
 /**
  * The Ask panel — `@kanzo-tech/ai/data` over the graph (`useGraphAsk`, which the assistant's chat
@@ -37,18 +38,7 @@ export function AskPanel() {
 }
 
 function AskEmpty() {
-  return (
-    <EmptyRoot>
-      <EmptyHeader>
-        <EmptyIndicator>
-          <Sparkles />
-        </EmptyIndicator>
-        <EmptyDescription className="text-xs">
-          Ask about the graph. Every answer is a tile over what is in view.
-        </EmptyDescription>
-      </EmptyHeader>
-    </EmptyRoot>
-  );
+  return <DockEmpty icon={<MessageCircleIcon />}>Ask about the graph. Every answer is a tile over what is in view.</DockEmpty>;
 }
 
 /**
@@ -134,8 +124,8 @@ function AskChat() {
         empty={<AskEmpty />}
         // An offer is sent as Ask's spec, as it is: a starter is not re-asked of the model.
         message={askEdit}
-        // The offers ask the model: until it is ready, the badge says why there are none.
-        notice={load.state === "ready" ? starters.failure : undefined}
+        // The offers are read off the schema, with no model: a failure is theirs, whatever the model's state.
+        notice={starters.failure}
         proposing={starters.proposing}
         proposals={starters.proposals}
         translations={{ placeholder: "Ask in English about your data…" }}

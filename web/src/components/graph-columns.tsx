@@ -1,11 +1,11 @@
 "use client";
 
-import { Badge } from "@kanzo-tech/ui";
+import { Badge, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { type ColumnDef, facetFilterFn, sortableHeader } from "@kanzo-tech/ui/table";
 import type { Schemas } from "@/lib/api/client";
 import { titleOf } from "@/lib/errors";
 import { runProblem, STATUS } from "@/lib/graphs";
-import { formatDate, formatGraphDuration } from "@/lib/ui/format";
+import { formatDate, formatDay, formatGraphDuration } from "@/lib/ui/format";
 
 type Graph = Schemas["Graph"];
 type GraphStatus = Schemas["GraphStatus"];
@@ -33,7 +33,19 @@ export const GRAPH_COLUMNS: ColumnDef<Graph>[] = [
   {
     accessorKey: "created_at",
     header: sortableHeader("Created"),
-    cell: ({ getValue }) => <span className="text-muted-foreground">{formatDate(getValue<string>())}</span>,
+    cell: ({ getValue }) => {
+      const at = getValue<string>();
+      return (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <time className="text-muted-foreground" dateTime={at}>
+              {formatDay(at)}
+            </time>
+          </TooltipTrigger>
+          <TooltipContent>{formatDate(at)}</TooltipContent>
+        </Tooltip>
+      );
+    },
   },
   {
     id: "created_by",

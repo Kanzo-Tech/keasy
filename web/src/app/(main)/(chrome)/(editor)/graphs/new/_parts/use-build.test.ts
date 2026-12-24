@@ -20,7 +20,19 @@ describe("keasy's build steps", () => {
     const graph = await keasySteps({ name: "Nobel" }).create({ script: "program", documents: { "types.shexj": "{}" } });
     expect(calls).toEqual(["/v1/graphs", "/v1/graphs/{id}/submit", "/v1/graphs/{id}/run"]);
     expect(POST.mock.calls[0]![1].body).toMatchObject({ script: "program", documents: { "types.shexj": "{}" }, name: "Nobel", sink_connection: "out" });
+    expect(POST.mock.calls[1]![1].body).toMatchObject({ name: "Nobel", folder: (POST.mock.calls[0]![1].body as { folder: string }).folder });
     expect(graph.id).toBe("g1");
+  });
+
+  it("submit the editor's own draft, saved first, rather than make one", async () => {
+    POST.mockClear();
+    calls.length = 0;
+    const draft = vi.fn(async () => "d1");
+    const graph = await keasySteps({ name: "Nobel", folder: "nobel", draft }).create({ script: "program", documents: {} });
+    expect(draft).toHaveBeenCalledOnce();
+    expect(calls).toEqual(["/v1/graphs/{id}/submit", "/v1/graphs/{id}/run"]);
+    expect(POST.mock.calls[0]![1]).toMatchObject({ params: { path: { id: "d1" } }, body: { name: "Nobel", folder: "nobel" } });
+    expect(graph.id).toBe("d1");
   });
 
   it("make it with the conversation it was built from", async () => {

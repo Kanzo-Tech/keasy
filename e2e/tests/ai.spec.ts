@@ -109,9 +109,10 @@ test("16 an answer the spec does not admit is refused in the reply, and the mode
 
 test("the assistant on a browser without WebGPU says so as llm/unavailable, not as no suggestions", async ({ page }) => {
   await withoutWebGPU(page);
+  // New graph is the Assistant's, and it writes the program in the editor beside it.
   await page.goto("/graphs/new");
-  await page.getByText("Assistant", { exact: true }).click();
-  await expect(page).toHaveURL(/\/graphs\/new\/assistant(\?conversation=[\w-]+)?$/);
+  await page.getByRole("button", { name: "write the program yourself" }).click();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
   await expectModelProblem(page, "llm/unavailable", { within: 20_000 });
 });
 

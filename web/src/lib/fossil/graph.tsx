@@ -28,8 +28,7 @@ export const GRAPH_GC_MS = 5 * 60_000;
 
 /**
  * A graph attached under {@link AttachedGraph.name} to the page's one engine: a graph's output,
- * graphar's `attach` over the credential {@link host} vends for it (`lib/fossil/attach.ts`) — or the
- * assistant's preview, written in memory (`lib/fossil/preview.ts`). SQL names it
+ * graphar's `attach` over the credential {@link host} vends for it (`lib/fossil/attach.ts`). SQL names it
  * `"<name>"."<Type>"`; its `Graph` describes its types, edges and properties, and every read of it
  * is SQL the engine runs. What it means as RDF is `rdf(graph)` (`rdfQuery`). Everything read off a
  * graph is keyed and named by `name`.
@@ -58,7 +57,20 @@ export interface AttachedGraph {
  * are not that floor: a page whose first draw has not committed in five has failed already.
  */
 export function graphQuery(graphId: string) {
-  return graphOf(graphId, (attachedTo, signal) => attachJob(graphId, { engine: attachedTo, host, signal }));
+  return graphOf(graphId, async (attachedTo, signal) => typed(await attachJob(graphId, { engine: attachedTo, host, signal }), signal));
+}
+
+/**
+ * The graph with what its mapping says of each property's datatype (`rdf(graph)`'s types), so a
+ * year declared `xsd:gYear` — which GraphAr keeps as text — is a time to `@kanzo-tech/graph`: the
+ * Timeline offers it and counts it as a year (`isYear`). Until #200 the mapping reached the page by
+ * another road and the Nobel prizes' year played on the timeline; reading graphs through graphar
+ * dropped it. The same graph otherwise, its methods and all: a graph with no mapping, or one that
+ * does not read, is given as it is — the page draws without the datatypes rather than not at all.
+ */
+async function typed(graph: Graph, signal: AbortSignal): Promise<Graph> {
+  const read = await rdf(graph, { signal }).catch(() => null);
+  return read ? { ...graph, vertexTypes: read.vertexTypes, edgeTypes: read.edgeTypes } : graph;
 }
 
 /**

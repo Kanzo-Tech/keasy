@@ -36,10 +36,9 @@ demo("flights-map", "OpenFlights put on a map: the force layout's scatter, then 
     await graph.ready();
     await graph.pause();
     const settings = await discover.settings();
-    await settings.marks("Legible");
-    await settings.edges("Hidden");
+    await settings.pointSize("Big");
+    await settings.edges("None");
     await settings.labels("None");
-    await settings.backdrop({ vignette: true, grid: true });
     await discover.panel("Info");
     return { discover, graph, settings };
   },

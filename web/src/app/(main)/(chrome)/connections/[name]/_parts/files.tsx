@@ -10,7 +10,6 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-  cn,
   FileUpload,
   FileUploadDropzone,
   FileUploadHiddenInput,
@@ -31,7 +30,6 @@ import {
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
 import { Boundary, Loading } from "@/components/boundary";
-import { TableSkeleton } from "@/components/skeletons";
 import { $api, invalidate } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import type { Connection } from "@/lib/connections";
@@ -55,7 +53,7 @@ export function FilesTab({ connection }: { connection: Connection }) {
       <Boundary
         fallback={
           <Loading>
-            <TableSkeleton />
+            <FilesLoading />
           </Loading>
         }
         key={folder}
@@ -90,6 +88,46 @@ function Trail({ name, folder }: { name: string; folder: string }) {
         ))}
       </BreadcrumbList>
     </Breadcrumb>
+  );
+}
+
+/** A file or a folder: its name, and its size. */
+const COLUMNS: ColumnDef<Listed>[] = [
+  {
+    accessorKey: "name",
+    header: sortableHeader("Name"),
+    cell: ({ row }) => {
+      const { name: shown, folder: isFolder } = row.original;
+      const Icon = isFolder ? Folder : FileText;
+      return (
+        <span className="inline-flex items-center gap-2 font-mono text-xs">
+          <Icon aria-hidden className="size-4 text-muted-foreground" />
+          {shown}
+        </span>
+      );
+    },
+  },
+  {
+    accessorKey: "size",
+    header: sortableHeader("Size"),
+    cell: ({ getValue }) => (
+      <span className="text-muted-foreground tabular-nums">
+        <FormatByte value={getValue<number>()} />
+      </span>
+    ),
+  },
+];
+
+/** The folder's table while it loads: the same header and search, over kanzo-ui's loading rows. */
+function FilesLoading() {
+  const table = useDataTable({ columns: COLUMNS, data: [] as Listed[] });
+  return (
+    <DataTableRoot className="flex min-h-0 flex-1 flex-col" table={table}>
+      <DataTableToolbar>
+        <DataTableSearch column="name" placeholder="Search files..." />
+      </DataTableToolbar>
+      <DataTableContent<Listed> className="flex min-h-0 flex-col" loading maxHeight="100%" stickyHeader />
+    </DataTableRoot>
   );
 }
 
@@ -137,40 +175,7 @@ function Files({ connection, folder }: { connection: Connection; folder: string 
     }
   };
 
-  const columns = useMemo<ColumnDef<Listed>[]>(
-    () => [
-      {
-        accessorKey: "name",
-        header: sortableHeader("Name"),
-        cell: ({ row }) => {
-          const { name: shown, path, folder: isFolder } = row.original;
-          const Icon = isFolder ? Folder : FileText;
-          return (
-            <span
-              className={cn(
-                "inline-flex items-center gap-2 rounded px-1 font-mono text-xs transition-colors duration-1000",
-                fresh.has(path) && "bg-primary/15",
-              )}
-            >
-              <Icon aria-hidden className="size-4 text-muted-foreground" />
-              {shown}
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "size",
-        header: sortableHeader("Size"),
-        cell: ({ getValue }) => (
-          <span className="text-muted-foreground tabular-nums">
-            <FormatByte value={getValue<number>()} />
-          </span>
-        ),
-      },
-    ],
-    [fresh],
-  );
-  const table = useDataTable({ columns, data: rows, autoResetPageIndex: false });
+  const table = useDataTable({ columns: COLUMNS, data: rows, autoResetPageIndex: false });
 
   const list = (
     <DataTableRoot className="flex min-h-0 flex-1 flex-col" table={table}>
@@ -186,6 +191,7 @@ function Files({ connection, folder }: { connection: Connection; folder: string 
       <DataTableContent<Listed>
         className="flex min-h-0 flex-col"
         empty={folder ? "This folder is empty." : "No files yet."}
+        isRowFresh={(row) => fresh.has(row.path)}
         maxHeight="100%"
         onRowClick={(row) => row.folder && router.push(filesHref(name, row.path))}
         stickyHeader
@@ -208,10 +214,7 @@ function Files({ connection, folder }: { connection: Connection; folder: string 
         toast.create({ type: "error", title: `Not uploaded: ${files.map((f) => f.file.name).join(", ")}`, description: "Up to 5 GB each." })
       }
     >
-      <FileUploadDropzone
-        className="min-h-0 flex-1 cursor-default items-stretch justify-start gap-3 p-3 text-left text-foreground hover:border-input hover:bg-field hover:text-foreground"
-        disableClick
-      >
+      <FileUploadDropzone className="min-h-0 flex-1 gap-3" disableClick variant="region">
         {list}
         <p className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs">
           <Upload aria-hidden className="size-3.5" />

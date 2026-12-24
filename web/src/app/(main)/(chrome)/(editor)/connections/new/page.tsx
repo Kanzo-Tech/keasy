@@ -241,7 +241,7 @@ function NewConnection() {
               </p>
 
               {url && (
-                <DataList className="rounded-lg border bg-muted/40 px-4 py-1">
+                <DataList variant="muted">
                   <DataListItem>
                     <DataListItemLabel>Location</DataListItemLabel>
                     <DataListItemValue className="break-all font-mono">{url}</DataListItemValue>

@@ -149,7 +149,7 @@ export function StudioEditor({
         lineNumbers
         onChange={onProgramChange}
         // A placeholder, in the placeholder's ink, and gone at the first key: never text that reads as the program.
-        placeholder="Type @ to pick a file, or add files in the Assistant and it writes the program."
+        placeholder="Type @ to pick a file"
 
         onView={setView}
         value={program}

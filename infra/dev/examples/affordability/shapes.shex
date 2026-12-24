@@ -1,0 +1,60 @@
+# What a home costs and what a job pays in Spain, as shapes: the input vocabulary of
+# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE and MIVAU, see its NOTICE).
+#
+# A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code. A
+# region-year is one region in one calendar year, in its region and in Spain's year, and carries:
+#
+# - `appraisedPerM2`: the mean appraised value of free-market housing, €/m², the mean of the
+#   year's four quarters (MIVAU). An appraisal for a mortgage, not a price paid.
+# - `salesIndex`: the INE's Housing Price Index, prices of the sales notarised, 2015 = 100, the mean
+#   of the year's four quarters. An index: it says how a price moved, not what it was.
+# - `wageMedian`, `wageMean`, `wageP10`, `wageP25`, `wageP75`, `wageP90`: gross annual earnings
+#   per worker, € (the INE's Annual Wage Structure Survey: part-time included; not agriculture or
+#   domestic work). Ceuta and Melilla are not surveyed, and the latest year is not published yet,
+#   so they are optional.
+#
+# A year is Spain's, with the same measures and what is published for Spain alone: the mean gross
+# annual earnings of workers aged 25 to 29 (`wage25to29`), and the mean interest rate (%) and term
+# (years) of the mortgages on homes constituted that year (`mortgageRate`, `mortgageTerm`; the
+# INE's mortgage statistics start in 2009).
+#
+# The INE publishes no vocabulary for these, so they are the example's own, under `af:` — a
+# `.example` namespace (RFC 2606). `af:code` is the INE's code, kept as text: it has a leading zero.
+
+PREFIX schema: <https://schema.org/>
+PREFIX af:     <https://affordability.example/vocab#>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+
+af:Region {
+  schema:name  xsd:string ;
+  af:code      xsd:string
+}
+
+af:Year {
+  af:year            xsd:integer ;
+  af:appraisedPerM2  xsd:double ;
+  af:salesIndex      xsd:double ;
+  af:wageMedian      xsd:double ? ;
+  af:wageMean        xsd:double ? ;
+  af:wageP10         xsd:double ? ;
+  af:wageP25         xsd:double ? ;
+  af:wageP75         xsd:double ? ;
+  af:wageP90         xsd:double ? ;
+  af:wage25to29      xsd:double ? ;
+  af:mortgageRate    xsd:double ? ;
+  af:mortgageTerm    xsd:double ?
+}
+
+af:RegionYear {
+  af:year            xsd:integer ;
+  af:region          @af:Region ;
+  af:inYear          @af:Year ;
+  af:appraisedPerM2  xsd:double ? ;
+  af:salesIndex      xsd:double ;
+  af:wageMedian      xsd:double ? ;
+  af:wageMean        xsd:double ? ;
+  af:wageP10         xsd:double ? ;
+  af:wageP25         xsd:double ? ;
+  af:wageP75         xsd:double ? ;
+  af:wageP90         xsd:double ?
+}

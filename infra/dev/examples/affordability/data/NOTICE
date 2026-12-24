@@ -1,0 +1,16 @@
+Contains data from the Instituto Nacional de Estadística (INE, https://www.ine.es), offered under
+Creative Commons Attribution 4.0 (CC BY 4.0) by its legal notice: https://www.ine.es/aviso_legal
+Source: INE. No endorsement by the INE is implied.
+
+It also contains data from the Ministerio de Vivienda y Agenda Urbana (MIVAU, https://www.mivau.gob.es),
+offered under CC BY 4.0 by its entry in the national catalogue:
+https://datos.gob.es/es/catalogo/e05233601-valor-tasado-de-la-vivienda
+Source: MIVAU, Valor tasado de la vivienda. No endorsement by the MIVAU is implied.
+
+The three JSON files in this folder are derived from INE tables, read through its JSON API
+(servicios.ine.es/wstempus): 25171 (Housing Price Index), 28191 and 28189 (Annual Wage Structure
+Survey, by community and by age) and 24457 and 24458 (Mortgage statistics, mean interest rate and
+term), and from the MIVAU's CSV VDP006_01 (appraised value of free-market housing). They are not
+committed: infra/dev/examples/affordability/fetch.sh derives them, and it is the full description
+of how: a projection of the tables' values, yearly means of their quarters or months, joined by the
+INE's community code, nothing altered.

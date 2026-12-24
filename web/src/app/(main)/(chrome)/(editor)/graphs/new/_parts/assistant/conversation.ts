@@ -1,16 +1,16 @@
 /**
  * The assistant's conversation as data: which turns are said, in order, from what the hook answers
  * (`AssistantData`) and what the person has replied. Nothing is drawn here: the transcript is derived
- * again on every change, so a pick changed above re-reads everything below it. What the assistant
- * found is the panel's (*Data*, *Preview*); the thread is what was said and decided. What is kept of it is
- * its structure (`messagesOf`), and a conversation kept is opened again from that (`restore`) — the
- * counts, rows and sentences are the profile's to say again (docs/design/assistant.md, *the
- * conversation is kept*).
+ * again on every change, so a pick changed above re-reads everything below it. The program it writes
+ * is the editor's, beside it; the thread is what was said and decided, and ends on the plan — *Build
+ * graph*, waiting on the person's approval. What is kept of it is its structure (`messagesOf`), and a
+ * conversation kept is opened again from that (`restore`) — the counts, rows and sentences are the
+ * profile's to say again (docs/design/assistant.md, *the conversation is kept*).
  */
 
 import type { AssistantMessage, FileReference, StoredParts } from "@/lib/assistant-conversation";
 import type { Program } from "@/lib/fossil/program";
-import { type AssistantData, type BuildProgress, type DecisionItem, optionOf, type Question } from "./model";
+import { type AssistantData, type BuildProgress, type DecisionItem, optionOf } from "./model";
 
 /** What the person has replied, beyond the picks and choices the hook keeps. */
 export interface Replies {
@@ -19,11 +19,9 @@ export interface Replies {
    * sent, `""` when nothing was said about them.
    */
   about: string | undefined;
-  /** The person asked for the graph: *Build the graph* is their message. */
-  built: boolean;
 }
 
-export const NO_REPLIES: Replies = { about: undefined, built: false };
+export const NO_REPLIES: Replies = { about: undefined };
 
 /** The files a connection contributed to the first message, as its chip counts them. */
 export interface SentSource {
@@ -36,24 +34,16 @@ export type Turn =
   | { kind: "sent"; sources: SentSource[]; about: string }
   | { kind: "understood" }
   | { kind: "assumed"; item: DecisionItem }
-  /** What would you like to know? Kept with the program written by then, which the preview runs. */
-  | { kind: "ask" }
-  /** The preview has answers: below it the person is asking their data. */
-  | { kind: "checkpoint" }
-  | { kind: "asked"; question: Question }
-  | { kind: "build" }
-  | { kind: "build-reply" };
+  /** The program is written: *Build graph*, as a call waiting on the person's approval. Kept with the program. */
+  | { kind: "plan" };
 
-/**
- * What the composer takes: the first message, nothing while the files are read, then a question at
- * any time — `null` once the conversation is closed.
- */
-export type Waiting = "send" | "reading" | "ask" | null;
+/** What the composer takes: the first message, or nothing while the files are read and after. */
+export type Waiting = "send" | "reading" | null;
 
 export interface Conversation {
   turns: Turn[];
   waiting: Waiting;
-  /** The graph was built from it: it stays as it was built, and the composer gives way. */
+  /** The graph was built from it: it stays as it was built. */
   closed: boolean;
 }
 
@@ -79,14 +69,13 @@ export function graphName(files: readonly FileReference[]): string {
 
 /**
  * The transcript so far, and what the composer takes. Nothing blocks it, the build included: each
- * decision is said as the option assumed, which the person changes in place. Once the preview has answers (`previewed`) a checkpoint says the conversation
- * has turned to asking the data, and the questions follow it.
+ * decision is said as the option assumed, which the person changes in place, and once the program is
+ * written the plan asks to build it.
  */
 export function converse(
   data: Pick<AssistantData, "selected" | "reading" | "decisions"> & {
-    questions: readonly Question[];
-    /** The preview has answered at least once. */
-    previewed?: boolean;
+    /** The program the mapping wrote, `null` until it has. */
+    program: Program | null;
     /** The build's progress, when one has been asked for in this tab. */
     build?: BuildProgress | null;
   },
@@ -102,26 +91,8 @@ export function converse(
   turns.push({ kind: "understood" });
   // Each decision is said under what was understood, as the line of what was assumed.
   for (const item of data.decisions ?? []) turns.push({ kind: "assumed", item });
-
-  turns.push({ kind: "ask" });
-  if (data.previewed) turns.push({ kind: "checkpoint" });
-  turns.push(...data.questions.map((question) => ({ kind: "asked" as const, question })));
-  if (!replies.built && !data.build) return stop("ask");
-  turns.push({ kind: "build-reply" }, { kind: "build" });
-  const closed = data.build?.state === "done";
-  return stop(closed ? null : "ask", closed);
-}
-
-/** What the composer's field says, by what it takes. */
-export function placeholderOf(waiting: Waiting, previewed: boolean): string {
-  switch (waiting) {
-    case "reading":
-      return "Reading your files…";
-    case "ask":
-      return previewed ? "Ask anything about your data" : "Ask anything about your data; I'll answer once the preview is ready";
-    default:
-      return "";
-  }
+  if (data.program !== null) turns.push({ kind: "plan" });
+  return stop(null, data.build?.state === "done");
 }
 
 /** The label of the option a decision stands at. */
@@ -135,7 +106,7 @@ type Part = AssistantMessage["parts"][number];
 const data = <K extends keyof StoredParts>(name: K, value: StoredParts[K]) => ({ type: `data-${name}`, data: value }) as Part;
 
 /** The person's turns; every other kind is the assistant's. */
-const PERSON = new Set<Turn["kind"]>(["sent", "asked", "build-reply"]);
+const PERSON = new Set<Turn["kind"]>(["sent"]);
 
 /** A decision as it stands at `item`: the option taken, and whether it was taken without asking. */
 const decisionPart = (item: DecisionItem) =>
@@ -146,8 +117,6 @@ function messageId(turn: Turn): string {
   switch (turn.kind) {
     case "assumed":
       return `${turn.kind}:${turn.item.decision.id}`;
-    case "asked":
-      return `asked:${turn.question.id}`;
     default:
       return turn.kind;
   }
@@ -161,11 +130,7 @@ function partsOf(turn: Turn, { files, program }: { files: readonly FileReference
       return [data("files", { files: files.map(({ connection, path }) => ({ connection, path })) }), data("about", { text: turn.about })];
     case "assumed":
       return [decisionPart(turn.item)];
-    case "asked": {
-      const { id, text, spec } = turn.question;
-      return [data("question", { id, text, ...(spec ? { spec } : {}) })];
-    }
-    case "ask":
+    case "plan":
       return program === null ? [] : [data("program", { program: program.script, documents: { ...program.documents } })];
     default:
       return [];
@@ -174,8 +139,7 @@ function partsOf(turn: Turn, { files, program }: { files: readonly FileReference
 
 /**
  * The transcript as it is kept: a message per turn, each with its kind and what the person picked,
- * chose or typed — the files as locations, the decisions with the option taken, the questions, the
- * program previewed. Nothing the turns show of the data: no count, no row, no sentence.
+ * chose or typed — the files as locations, the decisions with the option taken, the program planned. Nothing the turns show of the data: no count, no row, no sentence.
  */
 export function messagesOf(
   turns: readonly Turn[],
@@ -194,14 +158,13 @@ export interface Restored {
   files: FileReference[];
   /** The options the person chose, by decision: what the hook raises the decisions with again. */
   chosen: Record<string, string>;
-  questions: Question[];
-  /** The program last written, which the preview runs until the mapping writes it again. */
+  /** The program last written, the editor's until the mapping writes it again. */
   program: Program | null;
 }
 
 /**
  * Where a kept conversation stood: the files picked, what it is about, the person's choices (an
- * assumption stays the default's to make again), the questions kept, and the program. The last word on each wins, as the conversation said it.
+ * assumption stays the default's to make again), and the program. The last word on each wins, as the conversation said it.
  */
 export function restore(messages: readonly AssistantMessage[]): Restored {
   const kinds = new Set<string>();
@@ -209,7 +172,6 @@ export function restore(messages: readonly AssistantMessage[]): Restored {
   let about: string | undefined;
   let program: Program | null = null;
   const chosen: Record<string, string> = {};
-  const questions = new Map<string, Question>();
   for (const message of messages)
     for (const part of message.parts)
       switch (part.type) {
@@ -228,21 +190,11 @@ export function restore(messages: readonly AssistantMessage[]): Restored {
           else delete chosen[decision.id];
           break;
         }
-        case "data-question":
-          // Whether it is answered is the preview's to say again.
-          questions.set(part.data.id, { ...part.data, answerable: null });
-          break;
         case "data-program":
           program = { script: part.data.program, documents: part.data.documents };
           break;
       }
   const sent = files.length > 0 && kinds.has("sent");
-  // Asking for the graph is not restored: a conversation reopened is not mid-build.
-  return {
-    replies: { about: sent ? (about ?? "") : undefined, built: false },
-    files,
-    chosen,
-    questions: [...questions.values()],
-    program,
-  };
+  // The plan's approval is not restored: a conversation reopened is not mid-build.
+  return { replies: { about: sent ? (about ?? "") : undefined }, files, chosen, program };
 }

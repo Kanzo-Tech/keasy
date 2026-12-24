@@ -17,6 +17,17 @@ export const STATUS: Record<GraphStatus, { label: string; variant: React.Compone
   cancelled: { label: "Cancelled", variant: "secondary" },
 };
 
+/**
+ * The graph that already writes to `folder` in `sink`, other than `self`: a folder holds one graph's
+ * output, and only drafts may share one (the server's `graph/folder-taken`). Asked before a build
+ * from the graphs the page already lists, so Build says so before anything is made; the server's
+ * refusal still decides a race. *What would reverse it:* a list too long to load on a build screen —
+ * then the server answers whether a folder is free, by itself.
+ */
+export function folderHolder(graphs: readonly Graph[], sink: string, folder: string, self?: string): Graph | undefined {
+  return graphs.find((g) => g.id !== self && g.status !== "draft" && g.sink_connection === sink && g.folder === folder);
+}
+
 /** Whether a run is under way: the one status a page polls for, since it ends on its own. */
 export function isRunning(status: GraphStatus): boolean {
   return status === "running";

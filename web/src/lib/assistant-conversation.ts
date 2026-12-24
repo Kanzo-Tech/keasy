@@ -5,7 +5,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { useKeptChat } from "@kanzo-tech/ai";
-import type { AskSpec } from "@kanzo-tech/ai/data";
 import type { Decision } from "@kanzo-tech/ai/task";
 import { $api, http, type Schemas } from "@/lib/api/client";
 import { queryClient } from "@/lib/api/query-client";
@@ -41,16 +40,6 @@ export interface DecisionPart {
 }
 
 /**
- * A question the person kept, and the spec it is asked as — a chip's, or the one Ask wrote when it
- * answered — so it is asked again with no model. Ask keeps the same of its own chat (`askKeep`).
- */
-export interface QuestionPart {
-  id: string;
-  text: string;
-  spec?: AskSpec;
-}
-
-/**
  * Every data part a stored message may carry, by name (`data-<name>`). Each holds structure: what
  * the turn was, what was offered in keasy's words, and what the person chose or typed.
  */
@@ -63,7 +52,6 @@ export type StoredParts = {
   /** The person's *what is it about?* sentence; `""` when skipped. */
   about: { text: string };
   decision: DecisionPart;
-  question: QuestionPart;
   /**
    * The program the mapping wrote — prelude and mappings — and the documents kept beside it, by the
    * reference it writes: the types, as ShExJ. Structure, as the program is: IRIs and datatypes.
@@ -108,9 +96,6 @@ const KEPT: { [K in keyof StoredParts]: (data: Json) => StoredParts[K] | null } 
       assumed: assumed === true,
     };
   },
-  // A spec is paths and the conditions the person asked under, as Ask's own `askKeep` keeps it.
-  question: ({ id, text, spec }) =>
-    str(id) && str(text) ? { id, text, ...(isObject(spec) && Array.isArray(spec.match) && isObject(spec.show) ? { spec: spec as unknown as AskSpec } : {}) } : null,
   program: ({ program, documents }) =>
     str(program)
       ? { program, documents: isObject(documents) ? Object.fromEntries(Object.entries(documents).filter((e): e is [string, string] => str(e[1]))) : {} }
@@ -187,8 +172,11 @@ export interface AssistantConversation {
   decisions: TakenDecision[];
 }
 
-/** A chat never saved: there is nothing under its id yet. */
-const isUnsaved = (error: unknown) => (error as { code?: unknown } | null)?.code === "conversation/not-found";
+/**
+ * Nothing is kept under the id: a chat never saved, or one that is gone — deleted, or its workspace
+ * seeded again. Loading, it is a new chat; opened by `?conversation=`, New graph says it is gone.
+ */
+export const notFound = (error: unknown) => (error as { code?: unknown } | null)?.code === "conversation/not-found";
 
 /**
  * The assistant's conversation `opened`, or a new one: what the chat resumes from and saves to.
@@ -211,7 +199,7 @@ export function useAssistantConversation(opened?: string | null): AssistantConve
         const { data } = await http.GET("/v1/conversations/{id}", { params: { path: { id: at } }, signal });
         return stored(data!.messages);
       } catch (error) {
-        if (isUnsaved(error)) return [];
+        if (notFound(error)) return [];
         throw error;
       }
     },

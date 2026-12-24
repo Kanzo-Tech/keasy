@@ -6,6 +6,9 @@ import {
   Avatar,
   AvatarFallback,
   Badge,
+  EmptyDescription,
+  EmptyRoot,
+  Card,
   Button,
   FormatNumber,
   SectionActions,
@@ -190,9 +193,9 @@ function Body() {
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground text-sm">
-            {filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} here yet.`}
-          </p>
+          <EmptyRoot className="border p-8 md:p-8">
+            <EmptyDescription>{filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} here yet.`}</EmptyDescription>
+          </EmptyRoot>
         )}
       </section>
 
@@ -230,15 +233,16 @@ function Byline({ graph }: { graph: Graph }) {
   );
 }
 
+/** A card that opens something: kanzo-ui's `Card`, the one surface a card has, and a hover that says it opens. */
+const LIFT = "group transition-colors hover:border-foreground/25";
+
 /** The graph last explored here: what it holds, and the way back in. */
 function Resume({ graph }: { graph: Graph }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Continue exploring</h2>
-      <Link
-        className="group flex flex-col gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/25"
-        href={exploreHref(graph)}
-      >
+      <Card asChild className={`${LIFT} gap-4 p-4`}>
+        <Link href={exploreHref(graph)}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h3 className="truncate font-semibold text-lg leading-snug">{name(graph)}</h3>
@@ -255,7 +259,8 @@ function Resume({ graph }: { graph: Graph }) {
           </GraphProvider>
         </Boundary>
         <Byline graph={graph} />
-      </Link>
+        </Link>
+      </Card>
     </section>
   );
 }
@@ -273,16 +278,18 @@ function Holds({ graph }: { graph: Graph }) {
       <Mix types={types} />
       <div className="flex flex-wrap gap-1.5">
         {types.slice(0, TYPES_SHOWN).map((t, i) => (
-          <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs" key={t.type}>
+          <Badge key={t.type} variant="outline">
             <span className="size-2 rounded-full" style={{ background: `var(--chart-${(i % 8) + 1})` }} />
             {t.type}
             <span className="font-medium tabular-nums">
               <FormatNumber notation="compact" value={t.count} />
             </span>
-          </span>
+          </Badge>
         ))}
         {types.length > TYPES_SHOWN && (
-          <span className="rounded-md border px-2 py-0.5 text-muted-foreground text-xs">+{types.length - TYPES_SHOWN}</span>
+          <Badge className="text-muted-foreground" variant="outline">
+            +{types.length - TYPES_SHOWN}
+          </Badge>
         )}
       </div>
       <dl className="grid grid-cols-3 gap-2">
@@ -338,10 +345,8 @@ function Brief() {
 
 function GraphCard({ graph }: { graph: Graph }) {
   return (
-    <Link
-      className="group flex flex-col gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-foreground/25"
-      href={exploreHref(graph)}
-    >
+    <Card asChild className={`${LIFT} gap-3 p-3`}>
+      <Link href={exploreHref(graph)}>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-medium">{name(graph)}</span>
         {graph.status !== "completed" && (
@@ -368,7 +373,8 @@ function GraphCard({ graph }: { graph: Graph }) {
           </span>
         )}
       </div>
-    </Link>
+      </Link>
+    </Card>
   );
 }
 
@@ -397,16 +403,16 @@ function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
       </span>
     </>
   );
-  const look =
-    "flex items-center gap-3 rounded-xl border border-dashed p-3 transition-colors hover:border-solid hover:border-foreground/25";
-  return graph ? (
-    <Link className={look} href={exploreHref(graph)}>
-      {body}
-    </Link>
-  ) : (
-    <button className={look} disabled={build.isPending} onClick={() => build.mutate()} type="button">
-      {body}
-    </button>
+  return (
+    <Card asChild className={`${LIFT} flex-row items-center gap-3 p-3`}>
+      {graph ? (
+        <Link href={exploreHref(graph)}>{body}</Link>
+      ) : (
+        <button disabled={build.isPending} onClick={() => build.mutate()} type="button">
+          {body}
+        </button>
+      )}
+    </Card>
   );
 }
 

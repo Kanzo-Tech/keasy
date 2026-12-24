@@ -11,7 +11,6 @@ import {
   Network,
   Plus,
   Settings2,
-  Sparkles,
   Upload,
   Workflow,
   type LucideIcon,
@@ -208,7 +207,6 @@ function useEntries(): Entry[] {
       ...(editor
         ? [
             { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", to: { href: "/graphs/new" }, icon: Plus },
-            { value: "new:assistant", label: `New ${lower(WORDS.graph)} with the assistant`, group: "Create", to: { href: "/graphs/new/assistant" }, icon: Sparkles },
             { value: "new:import", label: "Import RDF", group: "Create", to: { href: "/graphs/new/import" }, icon: FileInput },
             {
               value: "new:upload",
@@ -258,7 +256,7 @@ function Palette({ close }: { close: () => void }) {
     >
       <CommandInput placeholder="Search graphs, connections, pages…" />
       <CommandContent>
-        <CommandEmpty>Nothing matches “{text}”.</CommandEmpty>
+        <CommandEmpty>No results found.</CommandEmpty>
         <CommandList>
           {collection.group().map(([group, items]) => (
             <CommandGroup heading={group} key={group}>
@@ -340,28 +338,28 @@ function UploadTargets() {
         router.push(picked.href);
       }}
     >
-      <PaletteInput placeholder={targets.length > 0 ? "Upload to…" : ""} />
-      <CommandContent>
-        {targets.length === 0 ? (
-          <p className="px-3 py-4 text-muted-foreground text-sm">No connection accepts uploads.</p>
-        ) : (
-          <CommandEmpty>No connection matches “{text}”.</CommandEmpty>
-        )}
-        <CommandList>
-          {found.map((item) => (
-            <CommandItem item={item} key={item.value}>
-              {item.value === TURN_ON.value ? <Settings2 aria-hidden /> : <Database aria-hidden />}
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.url && <span className="shrink-0 truncate font-mono text-muted-foreground text-xs">{item.url}</span>}
-            </CommandItem>
-          ))}
-        </CommandList>
-      </CommandContent>
-      <CommandFooter>
-        <span className="flex items-center gap-1.5">
-          <Kbd>↵</Kbd> to open its Files
-        </span>
-      </CommandFooter>
+      <PaletteInput placeholder={targets.length > 0 || found.length > 0 ? "Upload to…" : "No connection accepts uploads yet"} />
+      {(targets.length > 0 || found.length > 0) && (
+        <CommandContent>
+          <CommandEmpty>No results found.</CommandEmpty>
+          <CommandList>
+            {found.map((item) => (
+              <CommandItem item={item} key={item.value}>
+                {item.value === TURN_ON.value ? <Settings2 aria-hidden /> : <Database aria-hidden />}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.url && <span className="shrink-0 truncate font-mono text-muted-foreground text-xs">{item.url}</span>}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </CommandContent>
+      )}
+      {found.length > 0 && (
+        <CommandFooter>
+          <span className="flex items-center gap-1.5">
+            <Kbd>↵</Kbd> to open its Files
+          </span>
+        </CommandFooter>
+      )}
     </Command>
   );
 }

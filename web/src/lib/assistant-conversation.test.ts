@@ -51,7 +51,8 @@ describe("what a stored conversation keeps", () => {
         parts: [
           { type: "data-decision", id: "d", data: { decision: share, option: "two", assumed: false, example: ["Marie Curie"] } },
           { type: "data-files", data: { files: [{ connection: "lake", path: "nobel/laureates.csv", size: 1234, head: "id,name\n1,Marie" }] } },
-          { type: "data-question", data: { id: "q1", text: "Prizes by category?", spec: { match: [{ as: "award", type: "Award" }], show: { kind: "chart", type: "bar", x: "award.category", y: { op: "count" } } }, answerable: true, rows: [[1]] } },
+          // A part the conversation no longer keeps is dropped, as any it does not name.
+          { type: "data-question", data: { id: "q1", text: "Prizes by category?" } },
           { type: "data-program", data: { program: "use @lake/nobel/laureates.csv", documents: { "types.shexj": "{}", stray: 3 } } },
         ],
       },
@@ -59,7 +60,6 @@ describe("what a stored conversation keeps", () => {
     expect(message.parts).toEqual([
       { type: "data-decision", id: "d", data: { decision: { ...share, options: share.options.map(({ id, label }) => ({ id, label })) }, option: "two", assumed: false } },
       { type: "data-files", data: { files: [{ connection: "lake", path: "nobel/laureates.csv" }] } },
-      { type: "data-question", data: { id: "q1", text: "Prizes by category?", spec: { match: [{ as: "award", type: "Award" }], show: { kind: "chart", type: "bar", x: "award.category", y: { op: "count" } } } } },
       { type: "data-program", data: { program: "use @lake/nobel/laureates.csv", documents: { "types.shexj": "{}" } } },
     ]);
   });

@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowRight, Check, CircleHelp, CircleX, Lightbulb, MessageCircleQuestion } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { useId, useState } from "react";
-import { Link } from "@kanzo-tech/navigation/next";
-import { Checkpoint, CheckpointIcon, Message, MessageContent, Working } from "@kanzo-tech/ai";
+import { Message, MessageContent, Tool, ToolHeader, type ToolPart, Working } from "@kanzo-tech/ai";
 import {
   Badge,
   Button,
@@ -11,22 +10,11 @@ import {
   QuestionChoice,
   QuestionChoices,
   QuestionPrompt,
-  Suggestion,
-  Suggestions,
+  ShellFooter,
 } from "@kanzo-tech/ui";
 import { ProblemView } from "@/components/problem-view";
-import { askHref } from "@/app/(main)/(workspace)/graphs/[id]/discover/_parts/ask-handoff";
 import { type SentSource, takenLabel } from "./conversation";
-import {
-  type BuildProgress,
-  type DecisionItem,
-  optionOf,
-  type Question as AskedQuestion,
-  type QuestionOffer,
-  type TaskFailure,
-  type Thing,
-} from "./model";
-import { ROWS } from "./preview-tab";
+import { type BuildProgress, type DecisionItem, optionOf, type TaskFailure, type Thing } from "./model";
 import { listed } from "./tasks/model";
 
 /** The assistant's turn: its words first, then what it carries. */
@@ -36,31 +24,6 @@ export function Said({ children }: { children: React.ReactNode }) {
       <MessageContent className="gap-3">{children}</MessageContent>
     </Message>
   );
-}
-
-/**
- * The person's reply: what they sent or wrote, as their message — the files, what it is about, a
- * question. A choice made on a turn's options is not said again here: it stays selected in its turn,
- * which is where it is changed. A question can be removed under it while the questions are asked.
- */
-export function Reply({ children, onRemove }: { children: React.ReactNode; onRemove?: () => void }) {
-  return (
-    <Message data-reply="" role="user">
-      <MessageContent>{children}</MessageContent>
-      {onRemove && (
-        <div className="flex basis-full justify-end">
-          <Button className="-mt-3 text-muted-foreground text-xs" onClick={onRemove} size="sm" variant="ghost">
-            Remove
-          </Button>
-        </div>
-      )}
-    </Message>
-  );
-}
-
-/** A heading inside a turn: what the block under it is. */
-function Label({ children }: { children: React.ReactNode }) {
-  return <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{children}</h3>;
 }
 
 // ── What the person sent, and the work under way ────────────────────────────
@@ -101,15 +64,18 @@ export function WorkingLine({ children }: { children: string }) {
 // ── What is in it ───────────────────────────────────────────────────────────
 
 /**
- * What was understood, in one short line — the kinds of thing, whose cards and counts are the panel's,
- * under *Data* — and under it what was assumed (`children`).
+ * What was understood, in one short line — the kinds of thing, and that the program beside it is
+ * written from them — the files the graph leaves out, and under it what was assumed (`children`).
  */
 export function UnderstoodTurn({
   things,
+  leftOut = [],
   problems = [],
   children,
 }: {
   things: readonly Thing[];
+  /** The files the program leaves out: said, never dropped in silence. */
+  leftOut?: readonly string[];
   problems?: readonly { id: string; problem: unknown }[];
   children?: React.ReactNode;
 }) {
@@ -118,8 +84,12 @@ export function UnderstoodTurn({
       {things.length === 0 ? (
         <p>I could not find anything to read in these files.</p>
       ) : (
-        <p>
-          I found {listed(things.map((t) => t.name))}. Details are under <span className="font-medium">Data</span>.
+        <p>I found {listed(things.map((t) => t.name))}, and wrote the program for them beside this.</p>
+      )}
+      {leftOut.length > 0 && (
+        <p className="text-muted-foreground text-sm" data-left-out="">
+          I left out {listed(leftOut)}: nothing tells one of {leftOut.length === 1 ? "its" : "their"} rows from another, and
+          nothing links to {leftOut.length === 1 ? "it" : "them"}.
         </p>
       )}
       {problems.map(({ id, problem }) => (
@@ -158,23 +128,27 @@ export function DecisionChoice({ item, onChoose }: { item: DecisionItem; onChoos
 }
 
 /**
- * A decision, said as what was taken, in what was understood — *I assumed: A fraction of the prize
- * · Change* — with its options behind **Change**, the one door to them: picking another is how it
- * changes.
+ * A decision, said as what was taken, in what was understood — *I assumed: A value of its own ·
+ * Change* — with why, in grey under it, from the evidence fossil weighed, and its options behind
+ * **Change**, the one door to them: picking another is how it changes.
  */
 export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (option: string) => void }) {
   const [open, setOpen] = useState(false);
   const options = useId();
   return (
     <div aria-label={item.decision.question} className="flex flex-col gap-3" data-decision={item.decision.id} role="group">
-      <p className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
-        <Lightbulb aria-hidden className="size-4" />
+      {/* The icon beside the sentence, not above it: in a narrow dock the sentence wraps under itself. */}
+      <p className="flex items-start gap-1.5 text-muted-foreground text-sm" data-assumption={item.decision.id}>
+        <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          I assumed: <span className="font-semibold text-foreground">{takenLabel(item)}</span>
+          I assumed for {item.about}: <span className="font-semibold text-foreground">{takenLabel(item)}</span>{" "}
+          <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
+            Change
+          </Button>
+          <span className="block text-xs" data-why="">
+            {item.why}
+          </span>
         </span>
-        <Button aria-controls={options} aria-expanded={open} className="h-auto p-0 text-sm" onClick={() => setOpen(!open)} variant="link">
-          Change
-        </Button>
       </p>
       <div hidden={!open} id={options}>
         {open && <DecisionChoice item={item} onChoose={onChoose} />}
@@ -183,131 +157,94 @@ export function Assumption({ item, onChoose }: { item: DecisionItem; onChoose: (
   );
 }
 
-// ── Questions ───────────────────────────────────────────────────────────────
+// ── The plan ────────────────────────────────────────────────────────────────
 
-const ANSWERABLE = {
-  yes: { icon: Check, label: "These files can answer it", variant: "success" },
-  no: { icon: CircleX, label: "These files cannot answer it", variant: "warning" },
-  unknown: { icon: CircleHelp, label: "Not checked yet", variant: "outline" },
-} as const;
+/** What the plan's call says of itself, in the AI SDK's states: its approval asked, then the build's. */
+const PLAN_WORDS = { "approval-requested": "Awaiting approval", "approval-responded": "Building", "output-available": "Built", "output-denied": "Not now" };
 
-/** Whether these files can answer a question, as a chip. */
-export function Answerable({ answerable }: { answerable: boolean | null }) {
-  const { icon: Icon, label, variant } = ANSWERABLE[answerable === null ? "unknown" : answerable ? "yes" : "no"];
-  return (
-    <Badge className="self-start" variant={variant}>
-      <Icon aria-hidden />
-      {label}
-    </Badge>
-  );
-}
-
-/**
- * "What would you like to know?" — the questions on offer as chips, while the conversation is open;
- * each is answered under *Preview*. The field under the conversation takes the person's own at any time.
- */
-export function AskTurn({
-  offers,
-  questions,
-  live,
-  onAsk,
-}: {
-  offers: readonly QuestionOffer[] | null;
-  questions: readonly AskedQuestion[];
-  live: boolean;
-  onAsk: (question: Pick<AskedQuestion, "id" | "text" | "spec">) => void;
-}) {
-  const kept = new Set(questions.map((q) => q.text));
-  const open = (offers ?? []).filter((o) => !kept.has(o.text));
-  return (
-    <Said>
-      <p className="font-medium text-base">What would you like to know?</p>
-      {live && (offers === null || open.length > 0) && (
-        <Suggestions pending={offers === null ? 3 : 0}>
-          {open.map((o) => (
-            <Suggestion description={o.rationale} key={o.id} onSelect={() => onAsk(o)} value={o.text} />
-          ))}
-        </Suggestions>
-      )}
-    </Said>
-  );
-}
-
-/**
- * The checkpoint: the preview has answers, and from here the person is asking their data. A marker
- * in the thread — `@kanzo-tech/ai`'s `Checkpoint` with no way back, since it is not a state to return to.
- */
-export function CheckpointTurn() {
-  return (
-    <Checkpoint data-checkpoint="">
-      <CheckpointIcon />
-      Your data is ready to ask · first {ROWS} rows
-    </Checkpoint>
-  );
-}
-
-// ── The graph ───────────────────────────────────────────────────────────────
-
-/**
- * The whole graph, once the person asked for it from the panel (`useBuild`): under way, the working
- * line says so; failed, its problem and a retry; done, a tinted panel — **Ask your data** as the
- * primary action, **Open the graph**, and the person's questions to take to Discover.
- */
-export function BuildTurn({
-  build,
-  onBuild,
-  questions,
-}: {
-  build: BuildProgress | null;
-  onBuild: () => void;
-  questions: readonly AskedQuestion[];
-}) {
-  if (build === null) return null;
+/** The plan as the AI SDK's tool part `Tool` draws: one call, `Build graph`, and where it stands. */
+function planPart(build: BuildProgress | null, declined: boolean): ToolPart {
+  const call = { type: "dynamic-tool", toolName: "Build graph", toolCallId: "build-graph", input: {} } as const;
+  if (build === null) {
+    return declined
+      ? { ...call, state: "output-denied", approval: { id: call.toolCallId, approved: false } }
+      : { ...call, state: "approval-requested", approval: { id: call.toolCallId } };
+  }
   switch (build.state) {
     case "building":
-      return null;
-    case "failed":
-      return (
-        <Said>
-          <p>I could not build your graph.</p>
-          <ProblemView error={build.problem} onRetry={onBuild} />
-        </Said>
-      );
+      return { ...call, state: "approval-responded", approval: { id: call.toolCallId, approved: true } };
     case "done":
-      return (
-        <section className="flex flex-col gap-3 rounded-box border border-success/30 bg-success/7 p-4" data-built-panel="">
-          <p className="font-semibold text-base">Your graph is ready to explore.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="lg">
-              <Link href={askHref(build.graphId)}>
-                <MessageCircleQuestion />
-                Ask your data
-              </Link>
+      return { ...call, state: "output-available", output: { graph: build.graphId } };
+    case "failed":
+      return { ...call, state: "output-error", errorText: "The graph could not be built" };
+  }
+}
+
+/**
+ * The plan, once the program is written: *Build graph* as a call waiting on the person's approval,
+ * as Claude asks before it acts — what the graph will hold, what it reads and where it lands, with
+ * **Build** and **Not now**. **Build** is the header's *Build graph*; **Not now** leaves it there.
+ * Building, it says so, and the page goes on to the graph's summary; failed, why, with a retry.
+ */
+export function PlanTurn({
+  build,
+  declined,
+  things,
+  sources,
+  destination,
+  blocked,
+  onBuild,
+  onDecline,
+}: {
+  build: BuildProgress | null;
+  /** The person said **Not now**. */
+  declined: boolean;
+  things: readonly Thing[];
+  sources: readonly SentSource[];
+  /** Where the graph lands, `@sink/folder/`, or `null` while it is not chosen. */
+  destination: string | null;
+  /** Why it cannot be built yet, as the header's *Build graph* says it, or `null`. */
+  blocked: string | null;
+  onBuild: () => void;
+  onDecline: () => void;
+}) {
+  const part = planPart(build, declined);
+  return (
+    <Tool aria-label="Build graph" data-plan={part.state} part={part} translations={PLAN_WORDS}>
+      <ToolHeader>Build graph</ToolHeader>
+      {/* Not behind the header's toggle: an approval asked for is read and answered in place. */}
+      <ShellFooter className="gap-3 p-3">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          <dt className="text-muted-foreground">Types</dt>
+          <dd>{things.length > 0 ? listed(things.map((t) => t.name)) : "None found yet"}</dd>
+          <dt className="text-muted-foreground">From</dt>
+          <dd className="flex flex-wrap gap-1.5">
+            {sources.map((source) => (
+              // Wraps rather than run past the dock's edge.
+              <Badge className="h-auto whitespace-normal" key={source.connection} variant="secondary">
+                {chipOf(source)}
+              </Badge>
+            ))}
+          </dd>
+          <dt className="text-muted-foreground">To</dt>
+          <dd className="font-mono text-xs">{destination ?? "Pick where it lands, in the status bar"}</dd>
+        </dl>
+        {build?.state === "failed" && <ProblemView error={build.problem} onRetry={onBuild} />}
+        {build === null && !declined && (
+          // The header's Build graph and this one are one action: held up, both are off, and the
+          // header's tooltip and the fields marked in red say why — not a sentence here too.
+          <div className="flex gap-2">
+            <Button disabled={!!blocked} onClick={onBuild} size="sm" title={blocked ?? undefined}>
+              Build
             </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href={`/graphs/${build.graphId}`}>Open the graph</Link>
+            <Button onClick={onDecline} size="sm" variant="outline">
+              Not now
             </Button>
           </div>
-          {questions.length > 0 && (
-            <section className="flex flex-col gap-2 pt-1">
-              <Label>Start from your questions</Label>
-              <ul className="flex flex-col gap-1.5">
-                {questions.map((q) => (
-                  <li key={q.id}>
-                    <Button asChild className="h-auto w-full justify-start py-2 text-start whitespace-normal" variant="outline">
-                      <Link href={askHref(build.graphId, q.text)}>
-                        <span className="flex-1">{q.text}</span>
-                        <ArrowRight className="text-muted-foreground" />
-                      </Link>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </section>
-      );
-  }
+        )}
+      </ShellFooter>
+    </Tool>
+  );
 }
 
 const FAILED: Record<TaskFailure["task"], string> = {

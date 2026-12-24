@@ -9,6 +9,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  Button,
   Menu,
   MenuContent,
   MenuItem,
@@ -92,11 +93,10 @@ export function Trail({ crumbs }: { crumbs: Crumb[] }) {
                 <>
                   <BreadcrumbItem className={NARROW}>
                     <Menu>
-                      <MenuTrigger
-                        aria-label="Show the hidden crumbs"
-                        className="flex size-6 items-center justify-center rounded-md hover:text-foreground"
-                      >
-                        <BreadcrumbEllipsis />
+                      <MenuTrigger asChild>
+                        <Button aria-label="Show the hidden crumbs" size="icon-sm" variant="ghost">
+                          <BreadcrumbEllipsis />
+                        </Button>
                       </MenuTrigger>
                       <MenuContent>
                         {middle.map((c) => (

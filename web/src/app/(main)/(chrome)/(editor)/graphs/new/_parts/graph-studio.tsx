@@ -425,7 +425,6 @@ function Studio({
           </Link>
         </Button>
         <Editable
-          className="w-auto min-w-0 max-w-md"
           edit={naming}
           invalid={!!nameError || !!folderError}
           onEditChange={({ edit }) => setNaming(edit)}
@@ -434,11 +433,11 @@ function Studio({
           translations={{ input: "Name", edit: "Rename" }}
           value={store.name}
         >
-          <EditableArea className="w-auto">
+          <EditableArea>
             <EditableInput asChild>
-              <Input autoComplete="off" size="sm" spellCheck={false} />
+              <Input autoComplete="off" spellCheck={false} />
             </EditableInput>
-            <EditablePreview size="sm" variant="ghost" />
+            <EditablePreview />
           </EditableArea>
         </Editable>
         <div className="ms-auto flex items-center gap-1.5">

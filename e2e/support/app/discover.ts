@@ -145,10 +145,9 @@ export class DiscoverPage extends ComponentHarness {
     await graph.pause();
     const settings = await this.settings();
     await settings.placement("Map", { x: "long", y: "lat" });
-    await settings.marks("Legible");
-    await settings.edges("Hidden");
+    await settings.pointSize("Big");
+    await settings.edges("None");
     await settings.labels("None");
-    await settings.backdrop({ vignette: true, grid: true });
     return graph;
   }
 

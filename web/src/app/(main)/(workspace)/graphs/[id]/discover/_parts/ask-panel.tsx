@@ -3,20 +3,21 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { MessageCircleIcon } from "lucide-react";
 import { useClauses, useMosaic } from "@kanzo-tech/analytics";
-import { Badge, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot } from "@kanzo-tech/ui";
+import { Badge } from "@kanzo-tech/ui";
 import { Chat, ChatSkeleton } from "@kanzo-tech/ai";
 import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useModel, useModelLoad } from "@/lib/ai";
+import { useModelLoad } from "@/lib/ai";
 import { coded } from "@/lib/errors";
 import { useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { hasAsked, isHanded, useHandedQuestion } from "./ask-handoff";
 import { useDashboardStore } from "./dashboard-store";
+import { DockEmpty } from "./dock-empty";
 
 /**
  * The Ask panel — `@kanzo-tech/ai/data` over the graph (`useGraphAsk`, which the assistant's chat
@@ -37,18 +38,7 @@ export function AskPanel() {
 }
 
 function AskEmpty() {
-  return (
-    <EmptyRoot>
-      <EmptyHeader>
-        <EmptyIndicator>
-          <Sparkles />
-        </EmptyIndicator>
-        <EmptyDescription className="text-xs">
-          Ask about the graph. Every answer is a tile over what is in view.
-        </EmptyDescription>
-      </EmptyHeader>
-    </EmptyRoot>
-  );
+  return <DockEmpty icon={<MessageCircleIcon />}>Ask about the graph. Every answer is a tile over what is in view.</DockEmpty>;
 }
 
 /**
@@ -63,7 +53,6 @@ function AskEmpty() {
 function useStarters(asked: boolean) {
   const { name: catalog, graph, engine } = useAttachedGraph();
   const { selection } = useMosaic();
-  const model = useModel();
   const queryClient = useQueryClient();
   // Asked once the model is ready: offers are not worth waiting on its download for.
   const ready = useModelLoad().state === "ready";
@@ -72,7 +61,7 @@ function useStarters(asked: boolean) {
   const queryKey = [...graphKey(catalog), "starters", String(selection.predicate(null) ?? "")];
   const starters = useQuery({
     queryKey,
-    queryFn: ({ signal }) => askOffers({ model, graph, engine, selection, signal }),
+    queryFn: () => askOffers({ graph, engine, selection }),
     staleTime: Infinity,
     retry: false,
     enabled: ready && !asked,

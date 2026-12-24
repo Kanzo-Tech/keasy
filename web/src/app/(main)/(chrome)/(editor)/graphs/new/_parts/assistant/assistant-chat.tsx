@@ -38,7 +38,7 @@ export function AssistantStart({ session, onWrite }: { session: AssistantSession
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-6 overflow-auto px-4 py-8" data-start="">
       <h2 className="text-center font-semibold text-2xl tracking-tight">What would you like to explore?</h2>
       <Composer {...assistant} onSend={send} />
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4">
+      <div className="flex w-full flex-col items-center gap-4">
         <ExampleStarts
           connections={assistant.connections}
           list={assistant.list}
@@ -216,7 +216,7 @@ function Composer({
   const [draft, setDraft] = useState("");
   const canSend = selected.size > 0;
   return (
-    <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+    <div className="w-full shrink-0 px-4 pb-4">
       <PromptInput
         className="bg-card"
         onSubmit={(e) => {

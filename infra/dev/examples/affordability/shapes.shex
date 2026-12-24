@@ -1,23 +1,33 @@
 # What a home costs and what a job pays in Spain, as shapes: the input vocabulary of
-# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE and MIVAU, see its NOTICE).
+# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE, MIVAU and IGN, see its
+# NOTICE).
 #
-# A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code. A
-# region-year is one region in one calendar year, in its region and in Spain's year, named by both
-# (`schema:name`, "Aragón 2019"), and carries:
+# A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code, at
+# schema.org's `latitude` and `longitude` (WGS 84, degrees) of the IGN's point for its capital. A
+# region-year is one region in one calendar year, 2000 to the current one, in its region and in
+# Spain's year, named by both (`schema:name`, "Aragón 2019"), drawn at its region's point, and
+# carries the mean of `quarters` quarters (4, and in the current year those published so far) of:
 #
-# - `appraisedPerM2`: the mean appraised value of free-market housing, €/m², the mean of the
-#   year's four quarters (MIVAU). An appraisal for a mortgage, not a price paid.
-# - `salesIndex`: the INE's Housing Price Index, prices of the sales notarised, 2015 = 100, the mean
-#   of the year's four quarters. An index: it says how a price moved, not what it was.
+# - `appraisedPerM2`: the mean appraised value of free-market housing, €/m² (MIVAU). An appraisal
+#   for a mortgage, not a price paid.
+# - `salesIndex`: the INE's Housing Price Index, prices of the sales notarised, 2015 = 100, from
+#   2007. An index: it says how a price moved, not what it was.
+# - `salary`: the INE's wage cost per worker (Quarterly Labour Cost Survey), a month's times twelve,
+#   €: the mean gross pay, extra payments included, in industry, construction and services. Ceuta
+#   and Melilla are not surveyed, so it is optional.
 # - `wageMedian`, `wageMean`, `wageP10`, `wageP25`, `wageP75`, `wageP90`: gross annual earnings
 #   per worker, € (the INE's Annual Wage Structure Survey: part-time included; not agriculture or
-#   domestic work). Ceuta and Melilla are not surveyed, and the latest year is not published yet,
-#   so they are optional.
+#   domestic work), 2008 to the last survey, full years only. Optional.
 #
-# A year is Spain's, named as the INE names Spain and the year, with the same measures and what is published for Spain alone: the mean gross
-# annual earnings of workers aged 25 to 29 (`wage25to29`), and the mean interest rate (%) and term
-# (years) of the mortgages on homes constituted that year (`mortgageRate`, `mortgageTerm`; the
-# INE's mortgage statistics start in 2009).
+# A year is Spain's, named as the INE names Spain and the year, at the point of the capital of the
+# State, from 1987, with the same measures where they are published (the appraised value from 1995,
+# the wage cost from 2000) and what is published for Spain alone: the mean gross annual earnings of
+# workers aged 25 to 29 (`wage25to29`), the mean interest rate (%) and term (years) of the mortgages
+# on homes constituted that year (`mortgageRate`, `mortgageTerm`; the INE's mortgage statistics
+# start in 2009), and the Banco de España's two housing indicators: `priceToIncome`, the years of
+# the median household's gross income a free-market home of 93.75 m² costs, and `householdEffort`,
+# the share (%) of that household's income the first year's payments take on a standard loan of
+# 80 % of its value.
 #
 # The INE publishes no vocabulary for these, so they are the example's own, under `af:` — a
 # `.example` namespace (RFC 2606). `af:code` is the INE's code, kept as text: it has a leading zero.
@@ -27,15 +37,23 @@ PREFIX af:     <https://affordability.example/vocab#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 
 af:Region {
-  schema:name  xsd:string ;
-  af:code      xsd:string
+  schema:name       xsd:string ;
+  af:code           xsd:string ;
+  schema:latitude   xsd:double ;
+  schema:longitude  xsd:double
 }
 
 af:Year {
   schema:name        xsd:string ;
   af:year            xsd:integer ;
-  af:appraisedPerM2  xsd:double ;
-  af:salesIndex      xsd:double ;
+  schema:latitude    xsd:double ;
+  schema:longitude   xsd:double ;
+  af:quarters        xsd:integer ;
+  af:appraisedPerM2  xsd:double ? ;
+  af:salesIndex      xsd:double ? ;
+  af:salary          xsd:double ? ;
+  af:priceToIncome   xsd:double ;
+  af:householdEffort xsd:double ;
   af:wageMedian      xsd:double ? ;
   af:wageMean        xsd:double ? ;
   af:wageP10         xsd:double ? ;
@@ -52,8 +70,12 @@ af:RegionYear {
   af:year            xsd:integer ;
   af:region          @af:Region ;
   af:inYear          @af:Year ;
+  schema:latitude    xsd:double ;
+  schema:longitude   xsd:double ;
+  af:quarters        xsd:integer ;
   af:appraisedPerM2  xsd:double ? ;
-  af:salesIndex      xsd:double ;
+  af:salesIndex      xsd:double ? ;
+  af:salary          xsd:double ? ;
   af:wageMedian      xsd:double ? ;
   af:wageMean        xsd:double ? ;
   af:wageP10         xsd:double ? ;

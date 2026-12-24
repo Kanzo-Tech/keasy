@@ -1,6 +1,7 @@
 // What a home costs and what a job pays in Spain, by autonomous community and year (`make seed`:
-// the MIVAU's appraised values, and the INE's Housing Price Index, wage survey and mortgage
-// statistics, derived into three JSON files; data/NOTICE), mapped onto shapes.shex.
+// the MIVAU's appraised values, the Banco de España's housing indicators, the INE's Housing Price Index, labour cost and wage surveys and
+// mortgage statistics, and the IGN's capitals, derived into three JSON files; data/NOTICE), mapped
+// onto shapes.shex.
 //
 // The graph keasy.github.io's affordability story is drawn from: a region-year is a vertex in its
 // region and in Spain's year, so one filter on a chart narrows the graph and the other charts with
@@ -17,31 +18,43 @@ YearRow       := io.json("@Housing and wages/data/years.json")
 RegionYearRow := io.json("@Housing and wages/data/region-years.json")
 
 Regions : Region(RegionRow.code) from RegionRow
-    name = RegionRow.name
-    code = RegionRow.code
+    name      = RegionRow.name
+    code      = RegionRow.code
+    latitude  = RegionRow.latitude
+    longitude = RegionRow.longitude
 
 Years : Year(YearRow.year) from YearRow
-    name           = YearRow.name
-    year           = YearRow.year
-    appraisedPerM2 = YearRow.appraisedPerM2
-    salesIndex     = YearRow.salesIndex
-    wageMedian     = YearRow.wageMedian
-    wageMean       = YearRow.wageMean
-    wageP10        = YearRow.wageP10
-    wageP25        = YearRow.wageP25
-    wageP75        = YearRow.wageP75
-    wageP90        = YearRow.wageP90
-    wage25to29     = YearRow.wage25to29
-    mortgageRate   = YearRow.mortgageRate
-    mortgageTerm   = YearRow.mortgageTerm
+    name            = YearRow.name
+    year            = YearRow.year
+    latitude        = YearRow.latitude
+    longitude       = YearRow.longitude
+    quarters        = YearRow.quarters
+    appraisedPerM2  = YearRow.appraisedPerM2
+    salesIndex      = YearRow.salesIndex
+    salary          = YearRow.salary
+    priceToIncome   = YearRow.priceToIncome
+    householdEffort = YearRow.householdEffort
+    wageMedian      = YearRow.wageMedian
+    wageMean        = YearRow.wageMean
+    wageP10         = YearRow.wageP10
+    wageP25         = YearRow.wageP25
+    wageP75         = YearRow.wageP75
+    wageP90         = YearRow.wageP90
+    wage25to29      = YearRow.wage25to29
+    mortgageRate    = YearRow.mortgageRate
+    mortgageTerm    = YearRow.mortgageTerm
 
 RegionYears : RegionYear(RegionYearRow.id) from RegionYearRow
     name           = RegionYearRow.name
     year           = RegionYearRow.year
     region         = Region(RegionYearRow.region)
     inYear         = Year(RegionYearRow.year)
+    latitude       = RegionYearRow.latitude
+    longitude      = RegionYearRow.longitude
+    quarters       = RegionYearRow.quarters
     appraisedPerM2 = RegionYearRow.appraisedPerM2
     salesIndex     = RegionYearRow.salesIndex
+    salary         = RegionYearRow.salary
     wageMedian     = RegionYearRow.wageMedian
     wageMean       = RegionYearRow.wageMean
     wageP10        = RegionYearRow.wageP10

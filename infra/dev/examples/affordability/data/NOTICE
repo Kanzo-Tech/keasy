@@ -7,10 +7,22 @@ offered under CC BY 4.0 by its entry in the national catalogue:
 https://datos.gob.es/es/catalogo/e05233601-valor-tasado-de-la-vivienda
 Source: MIVAU, Valor tasado de la vivienda. No endorsement by the MIVAU is implied.
 
+It also contains data from the Instituto Geográfico Nacional (IGN, https://www.ign.es): CC BY 4.0
+ign.es, by the IGN's terms of use (Orden FOM/2807/2015). Source: IGN, Nomenclátor Geográfico de
+Municipios y Entidades de Población, population nuclei (api-features.ign.es, collection `nuc`).
+No endorsement by the IGN is implied.
+
+It also contains data from the Banco de España (https://www.bde.es): its housing market indicators
+(statistical table si_1_5, the price of a home over the median household's income and the theoretical
+effort), reproduced faithfully as its legal notice requires (https://www.bde.es/wbe/es/pie/aviso-legal/).
+Source: Banco de España. It can be obtained free of charge at bde.es.
+
 The three JSON files in this folder are derived from INE tables, read through its JSON API
-(servicios.ine.es/wstempus): 25171 (Housing Price Index), 28191 and 28189 (Annual Wage Structure
-Survey, by community and by age) and 24457 and 24458 (Mortgage statistics, mean interest rate and
-term), and from the MIVAU's CSV VDP006_01 (appraised value of free-market housing). They are not
-committed: infra/dev/examples/affordability/fetch.sh derives them, and it is the full description
-of how: a projection of the tables' values, yearly means of their quarters or months, joined by the
-INE's community code, nothing altered.
+(servicios.ine.es/wstempus): 25171 (Housing Price Index), 59392 (Quarterly Labour Cost Survey, wage
+cost per worker), 28191 and 28189 (Annual Wage Structure Survey, by community and by age) and 24457
+and 24458 (Mortgage statistics, mean interest rate and term), from the MIVAU's CSV VDP006_01
+(appraised value of free-market housing), the Banco de España's CSV si_1_5 (its housing indicators),
+and the IGN's points for the capital of each community and of the State. They are not committed:
+infra/dev/examples/affordability/fetch.sh derives them, and it is the full description of how: a
+projection of the tables' values, yearly means of their quarters or months (the current year's, of
+the quarters published), joined by the INE's community code, nothing altered.

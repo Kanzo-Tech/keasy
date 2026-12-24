@@ -7,7 +7,7 @@ import type { TableExpr } from "@kanzo-tech/mosaic";
 import type { Graph } from "@kanzo-tech/graphar";
 import { rdf } from "@kanzo-tech/graphar/rdf";
 import { verticesOf } from "@kanzo-tech/graph";
-import { MosaicProvider } from "@kanzo-tech/analytics";
+import { MosaicProvider } from "@kanzo-tech/mosaic/react";
 import { settled } from "@/lib/api/settled";
 import { toastError } from "@/lib/errors";
 import { attachJob } from "@/lib/fossil/attach";
@@ -115,9 +115,9 @@ function chartFailed(error: unknown) {
  * attached while the page is on screen, so every page that reads a graph's output reads it through
  * this.
  */
-export function GraphProvider({ graphId, children }: { graphId: string; children: ReactNode }) {
+export function GraphProvider({ graphId, onFailure, children }: { graphId: string; onFailure?: (error: unknown) => void; children: ReactNode }) {
   const graph = settled(useSuspenseQuery(graphQuery(graphId)));
-  return <GraphScope graph={graph}>{children}</GraphScope>;
+  return <GraphScope graph={graph} onFailure={onFailure}>{children}</GraphScope>;
 }
 
 /**
@@ -134,13 +134,20 @@ export function rdfQuery(graph: AttachedGraph) {
 }
 
 /**
- * An attached graph to everything under it — a graph's, or a preview's — and its `Graph` to the page's
- * `MosaicProvider`. `crossfilter={false}` where nothing on the page follows a filter: a preview's answers.
+ * An attached graph to everything under it — a graph's, or a preview's — and its engine, `Graph` and
+ * crossfilter to the page's one `MosaicProvider`, which the charts, Ask and `GraphRoot` all read.
+ * `crossfilter={false}` where nothing on the page follows a filter: a preview's answers. `onFailure`
+ * is every client's, the graph's included; a page with no failure of its own to show toasts it.
  */
-export function GraphScope({ graph, crossfilter, children }: { graph: AttachedGraph; crossfilter?: boolean; children: ReactNode }) {
+export function GraphScope({ graph, crossfilter, onFailure = chartFailed, children }: {
+  graph: AttachedGraph;
+  crossfilter?: boolean;
+  onFailure?: (error: unknown) => void;
+  children: ReactNode;
+}) {
   return (
     <GraphContext value={graph}>
-      <MosaicProvider crossfilter={crossfilter} engine={graph.engine} graph={graph.graph} onFailure={chartFailed}>
+      <MosaicProvider crossfilter={crossfilter} engine={graph.engine} graph={graph.graph} onFailure={onFailure}>
         {children}
       </MosaicProvider>
     </GraphContext>

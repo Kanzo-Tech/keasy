@@ -39,6 +39,8 @@ interface Copy {
 
 /** Why a failure that says so happened: `data.reason`. */
 const reasonOf = (data: unknown) => (data as { reason?: unknown } | undefined)?.reason;
+/** `data.after`, a wait in milliseconds, in whole seconds. */
+const secondsOf = (data: unknown) => Math.round(Number((data as { after?: unknown } | undefined)?.after) / 1000);
 
 /**
  * The edge's sign-out, back to this host's root, which the edge turns into a sign-in: what a session
@@ -76,6 +78,12 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
         : "Ask and the assistant run their model on this device, through WebGPU, which this browser does not offer. The rest of keasy works the same.",
   },
   "llm/failed": { title: "The model call failed. Please try again." },
+  // The model in the page was still writing when its deadline passed (`data.after`, ms), and was
+  // stopped: a long answer from a small model is one that is going wrong (@kanzo-tech/llm/local).
+  "llm/silent": {
+    title: "No answer in time.",
+    detail: (data) => `The model was stopped after ${secondsOf(data)} s without an answer. Nothing was lost: send again to try once more.`,
+  },
   // The model answered and its context cut it off: what it wrote is not an answer, and a shorter ask
   // can be one (`data.reason` `context`, @kanzo-tech/llm).
   // What would reverse it: a cut-off answer a retry with less would have fixed without the person;

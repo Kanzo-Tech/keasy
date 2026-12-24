@@ -1,7 +1,7 @@
 import { AnswerHarness, ComponentHarness, type By } from "@kanzo-tech/testing";
 
 /** The composer's placeholder, which is its accessible name. */
-const COMPOSER = "Ask about your data…";
+const COMPOSER = "Ask in English about your data…";
 
 /**
  * **The Ask panel** — keasy's dock panel round `@kanzo-tech/ai`'s data agent. Its answers are the

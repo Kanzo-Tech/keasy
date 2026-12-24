@@ -96,9 +96,10 @@ test("16 an answer the spec does not admit is refused in the reply, and the mode
   const spec = { match: [{ as: "person", type: "Person" }], where: [{ field: "person.shoeSize", in: ["42"] }], show: { kind: "stat", measure: { op: "count" } } };
   await scriptModel(page, { turns: [{ when: question(words), reply: { text: JSON.stringify({ spec }) } }] });
   await (await askPanel(page, env, builtGraph)).send(words);
-  // The reply is Ask's whole sentence (`translations.failed`); what was wrong is the write step's
-  // detail, and the model reads it (below).
-  await expect(page.getByText(/I couldn't answer that over this data\./)).toBeVisible({ timeout: 15_000 });
+  // The person reads that it could not; why is the model's to read, below.
+  await expect(page.getByText("I couldn't answer that over this data. Try asking it another way, or start from one of the suggestions.")).toBeVisible({
+    timeout: 15_000,
+  });
   // No card: nothing was read on the engine.
   await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
   const asked = (await promptsOf(page)).filter((prompt) => prompt.includes(question(words)));

@@ -17,6 +17,14 @@ export interface Example {
 /** Where an example keeps the files a graph is made from, under its connection. */
 export const EXAMPLE_DATA = "data/";
 
+/**
+ * Where an example keeps its shape document, under its connection: the vocabulary its graph is
+ * written in, which names its properties (`yearOpened`, `rideTo`). Started from the example, the
+ * assistant is handed it beside the data, as a vocabulary file a person would pick, so it names what
+ * it maps as the shapes do rather than as the columns are spelt.
+ */
+export const EXAMPLE_SHAPES = "shapes/";
+
 export const EXAMPLES: readonly Example[] = [
   { connection: "Nobel laureates", title: "Nobel prizes", blurb: "Laureates, prizes and where they worked", emoji: "🏆", prompt: "Nobel prizes, the people who won them and where they worked" },
   { connection: "Spanish housing", title: "Empty homes in Spain", blurb: "Provinces and municipalities, from the INE", emoji: "🏠", prompt: "Empty homes, rents and tourist flats in Spain's provinces and municipalities" },

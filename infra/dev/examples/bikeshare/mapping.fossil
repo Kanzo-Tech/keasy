@@ -29,7 +29,7 @@ Stations : Station(StationRow.id) from StationRow
 
 // A ride is one more mapping of the station it leaves from, joined to rides.csv, so it writes what
 // the type requires again; a station no pair leaves is in the graph because `Stations` is.
-Rides : Station(StationRow.id) from StationRow.join(RideRow, on = StationRow.id == RideRow.src)
+Rides : Station(StationRow.id) from StationRow.join(RideRow, on = StationRow.id == RideRow.start_station_id)
     type          = "https://bikeshare.example/vocab#Station"
     name          = StationRow.name
     lat           = StationRow.lat
@@ -40,4 +40,4 @@ Rides : Station(StationRow.id) from StationRow.join(RideRow, on = StationRow.id 
     members       = StationRow.members
     electric      = StationRow.electric
     medianMinutes = StationRow.median_minutes
-    rideTo        = Station(RideRow.dst)
+    rideTo        = Station(RideRow.end_station_id)

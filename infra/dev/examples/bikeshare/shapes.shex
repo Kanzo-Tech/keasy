@@ -9,7 +9,9 @@
 # `bs:since` is the year a station was first in service, as fetch.sh reads it off the trips: an
 # `xsd:gYear`, as Nobel's award has its year, so a timeline over it plays the network growing. It is
 # on the station, not on a relation, because it is the station that appears. The month's figures
-# (`bs:trips` and the rest) are November 2026's, the month `bs:rideTo` is counted over.
+# (`bs:trips` and the rest) are November 2026's, the month `bs:rideTo` is counted over. The shares
+# and the median are `xsd:double`, not `xsd:decimal`: they are measurements, and GraphAr keeps a
+# decimal as text, which Discover offers as no axis.
 #
 # `a [bs:Station]` is the station's class: a type is a shape, so the class is a field the mapping
 # writes, and a rule's sh:targetClass finds it.
@@ -27,8 +29,8 @@ bs:Station {
   bs:since          xsd:gYear ;
   bs:trips          xsd:integer ;
   bs:arrivals       xsd:integer ;
-  bs:members        xsd:decimal ;
-  bs:electric       xsd:decimal ;
-  bs:medianMinutes  xsd:decimal ;
+  bs:members        xsd:double ;
+  bs:electric       xsd:double ;
+  bs:medianMinutes  xsd:double ;
   bs:rideTo         @bs:Station *
 }

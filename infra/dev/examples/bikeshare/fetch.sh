@@ -32,8 +32,8 @@ if command -v sha256sum >/dev/null; then sha256() { sha256sum "$@"; }
 else sha256() { shasum -a 256 "$@"; }; fi
 
 # What the derivation below writes: 2,393 stations, 40,089 pairs.
-stations_csv="9eeeb2a3325492cce1a91e800a4fa205b48de16579d6b652b1e257381b3d3708"
-rides_csv="b367464c49b904636b4e3c152ec7e5181d435e1f9fb1736741f54505d74b3656"
+stations_csv="ffac7978fc6ca1240d580fb9ae46223d09ea0640643e2748370993404fa50aae"
+rides_csv="5e77e9923d52388177efdfca22400db4f228ae36a6260a544b395d4ae64a74b4"
 out="$here/data"
 stamp="$stations_csv $rides_csv"
 
@@ -51,7 +51,7 @@ else
 command -v python3 >/dev/null || { echo "seed: needs python3" >&2; exit 1; }
 echo "seed: reading New York's bike share trips, a December a year from 2013 and November 2026"
 python3 - "$out" <<'PY'
-import collections, csv, datetime, io, math, re, statistics, sys, urllib.request, zipfile
+import collections, csv, datetime, http.client, io, math, re, statistics, sys, urllib.request, zipfile
 
 out = sys.argv[1]
 BASE = "https://s3.amazonaws.com/tripdata"
@@ -89,7 +89,7 @@ class Remote(io.RawIOBase):
             try:
                 data = urllib.request.urlopen(request, timeout=60).read()
                 break
-            except OSError:
+            except (OSError, http.client.HTTPException):  # a reset, or a body cut short
                 if attempt == 4:
                     raise
         buffer[: len(data)] = data
@@ -138,18 +138,25 @@ def start(trip):
         return None
 
 
-# Where a trip started, each December: a grid of about 100 m, so a station looks only next door.
+# Where each station stood, each December: the commonest place a trip from it started, as for
+# November 2026 below, since an electric bike's own fix scatters round its dock (December 2022's
+# trips start from some 480K distinct places, one station's spread over metres). Kept on a grid of
+# about 100 m, so a station looks only next door.
 cell = lambda lat, lng: (math.floor(lat * 1000), math.floor(lng * 1000))
 seen = {}
 for year in range(2013, 2026):
     z = archive(str(year) if year < 2024 else f"{year}12")
-    grid = collections.defaultdict(set)
+    at_station = collections.defaultdict(collections.Counter)
     for trip in trips(z, f"{year}12"):
         at = trip["start_station_id"] not in ("", "NULL") and start(trip)
         if at:
-            grid[cell(*at)].add((round(at[0], 5), round(at[1], 5)))
+            at_station[trip["start_station_id"]][(round(at[0], 5), round(at[1], 5))] += 1
+    grid = collections.defaultdict(set)
+    for places_ in at_station.values():
+        (lat, lng), _ = places_.most_common(1)[0]
+        grid[cell(lat, lng)].add((lat, lng))
     seen[year] = grid
-    print(f"seed: December {year}: {sum(map(len, grid.values()))} places trips started from", file=sys.stderr)
+    print(f"seed: December {year}: {len(at_station)} stations trips started from", file=sys.stderr)
 
 
 def near(grid, lat, lng):
@@ -198,7 +205,9 @@ with open(f"{out}/stations.csv", "w", encoding="utf-8", newline="") as f:
     w.writerows(stations)
 with open(f"{out}/rides.csv", "w", encoding="utf-8", newline="") as f:
     w = csv.writer(f, lineterminator="\n")
-    w.writerow(["src", "dst"])
+    # The system's own names for a trip's two ends: a column named for what it holds is how a
+    # reader (and the assistant, by HoPF's name feature) tells it references a station's id.
+    w.writerow(["start_station_id", "end_station_id"])
     w.writerows(sorted(p for p, n in pairs.items() if n >= MIN_RIDES))
 PY
 fi

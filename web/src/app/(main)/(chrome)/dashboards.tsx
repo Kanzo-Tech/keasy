@@ -57,10 +57,10 @@ function greeting(hour = new Date().getHours()) {
 }
 
 /**
- * The workspace as a way into Discover, measured by how soon someone is exploring a graph: the graph
- * they were last exploring, one click from where they left it; the workspace's graphs as cards that
- * open in Discover; and the public examples for a workspace with nothing of its own yet. After
- * Notion's *Jump back in*, Vercel's project cards and Linear's views.
+ * The workspace as a way into Discover, measured by how soon someone is exploring a graph: the
+ * first example large, then the other examples, each built from its own program and one click from
+ * Discover; under them the workspace's own graphs. Building an example step by step is the
+ * assistant's, which offers the same examples. No previews: what a card shows is read off its graph.
  */
 export function Dashboard() {
   const { session, can } = useSession();
@@ -129,44 +129,43 @@ function Body() {
   const me = useSession().session?.user.id;
   const [filter, setFilter] = useState<Filter>("recent");
 
-  // The graph last explored here, or else the newest that can be.
-  const resume = useMemo(() => {
-    const byId = new Map(graphs.map((g) => [g.id, g]));
-    const visited = visits.map((v) => byId.get(v.id)).find((g) => g?.status === "completed");
-    return visited ?? graphs.find((g) => g.status === "completed");
-  }, [graphs, visits]);
+  const [featured, ...rest] = EXAMPLES;
+  // Each example's graph, as its card opens it. A graph an example card opens is not counted again
+  // among the workspace's own.
+  const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.connection, builtFrom(e, graphs)])), [graphs]);
 
   // One card a name: the newest graph of a name is the one meant. Those explored here come first.
   const cards = useMemo(() => {
+    const shown = new Set([...built.values()].map((g) => g?.id));
     const opened = new Map(visits.map((v, i) => [v.id, i]));
     const seen = new Set<string>();
     const latest = graphs.filter((g) => {
       const key = name(g);
-      if (seen.has(key)) return false;
+      if (seen.has(key) || shown.has(g.id)) return false;
       seen.add(key);
       return true;
     });
-    const shown =
+    const picked =
       filter === "mine"
         ? latest.filter((g) => g.owner.id === me)
         : filter === "failed"
           ? latest.filter((g) => g.status === "failed")
           : [...latest].sort((a, b) => (opened.get(a.id) ?? Infinity) - (opened.get(b.id) ?? Infinity));
-    return shown.filter((g) => g.id !== resume?.id).slice(0, CARDS);
-  }, [graphs, visits, filter, me, resume]);
+    return picked.slice(0, CARDS);
+  }, [graphs, visits, filter, me, built]);
 
   return (
     <>
-      {resume && <Resume graph={resume} />}
+      {featured && <Featured example={featured} graph={built.get(featured.connection)} />}
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-medium">Start with an example</h2>
-          <span className="text-muted-foreground text-xs">Public data, ready to explore in one click</span>
+          <h2 className="font-medium">More examples</h2>
+          <span className="text-muted-foreground text-xs">Public data, built and ready to explore</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {EXAMPLES.map((example) => (
-            <ExampleCard example={example} graph={builtFrom(example, graphs)} key={example.connection} />
+          {rest.map((example) => (
+            <ExampleCard example={example} graph={built.get(example.connection)} key={example.connection} />
           ))}
         </div>
       </section>
@@ -194,11 +193,10 @@ function Body() {
           </div>
         ) : (
           <EmptyRoot className="border p-8 md:p-8">
-            <EmptyDescription>{filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} here yet.`}</EmptyDescription>
+            <EmptyDescription>{filter === "failed" ? "Nothing has failed." : `No ${lower(WORDS.graphs)} of your own yet.`}</EmptyDescription>
           </EmptyRoot>
         )}
       </section>
-
     </>
   );
 }
@@ -236,32 +234,48 @@ function Byline({ graph }: { graph: Graph }) {
 /** A card that opens something: kanzo-ui's `Card`, the one surface a card has, and a hover that says it opens. */
 const LIFT = "group transition-colors hover:border-foreground/25";
 
-/** The graph last explored here: what it holds, and the way back in. */
-function Resume({ graph }: { graph: Graph }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Continue exploring</h2>
-      <Card asChild className={`${LIFT} gap-4 p-4`}>
-        <Link href={exploreHref(graph)}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="truncate font-semibold text-lg leading-snug">{name(graph)}</h3>
-            <Sources graph={graph} />
-          </div>
-          <span className="flex shrink-0 items-center gap-1 text-primary text-sm">
-            {WORDS.explore}
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-          </span>
+/**
+ * The example the dashboard leads with, as large as the graph it opens: what that graph holds and the
+ * way in, or, before it is built, the one click that builds it. No picture of it: the figures are the
+ * graph's own.
+ */
+function Featured({ example, graph }: { example: Example; graph?: Graph }) {
+  const build = useBuild(example);
+  const head = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="truncate font-semibold text-lg leading-snug">{example.title}</h2>
+          <span className="truncate text-muted-foreground text-sm">{example.blurb}</span>
         </div>
+      </div>
+      <span className="flex shrink-0 items-center gap-1 text-primary text-sm">
+        {graph ? WORDS.explore : build.isPending ? <Spinner className="size-4" /> : "Build it"}
+        {!build.isPending && <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />}
+      </span>
+    </div>
+  );
+  if (!graph)
+    return (
+      <Card asChild className={`${LIFT} gap-4 p-4 text-start`}>
+        <button disabled={build.isPending} onClick={() => build.mutate()} type="button">
+          {head}
+        </button>
+      </Card>
+    );
+  return (
+    <Card asChild className={`${LIFT} gap-4 p-4`}>
+      <Link href={exploreHref(graph)}>
+        {head}
         <Boundary fallback={<Skeleton className="h-24 w-full" />}>
           <GraphProvider graphId={graph.id}>
             <Holds graph={graph} />
           </GraphProvider>
         </Boundary>
         <Byline graph={graph} />
-        </Link>
-      </Card>
-    </section>
+      </Link>
+    </Card>
   );
 }
 
@@ -379,12 +393,7 @@ function GraphCard({ graph }: { graph: Graph }) {
 }
 
 function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
-  const router = useRouter();
-  const build = useMutation({
-    mutationFn: () => buildExample(example),
-    meta: { failure: `Could not build ${example.title}`, invalidates: ["/v1/graphs"] },
-    onSuccess: (href) => router.push(href),
-  });
+  const build = useBuild(example);
   const body = (
     <>
       <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
@@ -414,6 +423,16 @@ function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
       )}
     </Card>
   );
+}
+
+/** Builds `example` from its own program and opens what it made. */
+function useBuild(example: Example) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: () => buildExample(example),
+    meta: { failure: `Could not build ${example.title}`, invalidates: ["/v1/graphs"] },
+    onSuccess: (href) => router.push(href),
+  });
 }
 
 /**

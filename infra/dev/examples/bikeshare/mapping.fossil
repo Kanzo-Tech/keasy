@@ -3,7 +3,7 @@
 // 20 times; Citi Bike's data licence, data/NOTICE), mapped onto shapes.shex.
 //
 // A dev graph with a place and a time on every vertex: `long` and `lat` are WGS 84 decimal degrees,
-// numeric, for Discover's Map placement (x = long, y = lat), and `since` is the year the station was
+// numeric, for Discover's Map placement (x = long, y = lat), and `yearOpened` is the year the station was
 // first in service, for a timeline that plays the network from Lower Manhattan out. The month's
 // figures are columns to filter and chart by: `members` and `electric` are the share of its trips,
 // in per cent.
@@ -20,7 +20,7 @@ Stations : Station(StationRow.id) from StationRow
     name          = StationRow.name
     lat           = StationRow.lat
     long          = StationRow.lon
-    since         = StationRow.since
+    yearOpened    = StationRow.year_opened
     trips         = StationRow.trips
     arrivals      = StationRow.arrivals
     members       = StationRow.members
@@ -34,7 +34,7 @@ Rides : Station(StationRow.id) from StationRow.join(RideRow, on = StationRow.id 
     name          = StationRow.name
     lat           = StationRow.lat
     long          = StationRow.lon
-    since         = StationRow.since
+    yearOpened    = StationRow.year_opened
     trips         = StationRow.trips
     arrivals      = StationRow.arrivals
     members       = StationRow.members

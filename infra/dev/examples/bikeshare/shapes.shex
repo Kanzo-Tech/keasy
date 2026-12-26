@@ -6,7 +6,7 @@
 # placement lays the 2,393 stations out as the city they cover. The rest is the dataset's own, under
 # `bs:` — a `.example` namespace (RFC 2606), as the system publishes none.
 #
-# `bs:since` is the year a station was first in service, as fetch.sh reads it off the trips: an
+# `bs:yearOpened` is the year a station was first in service, as fetch.sh reads it off the trips: an
 # `xsd:gYear`, as Nobel's award has its year, so a timeline over it plays the network growing. It is
 # on the station, not on a relation, because it is the station that appears. The month's figures
 # (`bs:trips` and the rest) are November 2026's, the month `bs:rideTo` is counted over. The shares
@@ -26,7 +26,7 @@ bs:Station {
   schema:name       xsd:string ;
   geo:lat           xsd:double ;
   geo:long          xsd:double ;
-  bs:since          xsd:gYear ;
+  bs:yearOpened     xsd:gYear ;
   bs:trips          xsd:integer ;
   bs:arrivals       xsd:integer ;
   bs:members        xsd:double ;

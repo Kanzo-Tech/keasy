@@ -32,7 +32,7 @@ if command -v sha256sum >/dev/null; then sha256() { sha256sum "$@"; }
 else sha256() { shasum -a 256 "$@"; }; fi
 
 # What the derivation below writes: 2,393 stations, 40,089 pairs.
-stations_csv="ffac7978fc6ca1240d580fb9ae46223d09ea0640643e2748370993404fa50aae"
+stations_csv="3cc500bdd2f47a515a16a8c5e606abedd6d9afbf74d0b65778f70f4f50fe0885"
 rides_csv="5e77e9923d52388177efdfca22400db4f228ae36a6260a544b395d4ae64a74b4"
 out="$here/data"
 stamp="$stations_csv $rides_csv"
@@ -201,7 +201,9 @@ for s in sorted(name):
 
 with open(f"{out}/stations.csv", "w", encoding="utf-8", newline="") as f:
     w = csv.writer(f, lineterminator="\n")
-    w.writerow(["id", "name", "lat", "lon", "since", "trips", "arrivals", "members", "electric", "median_minutes"])
+    # `year_opened`: a name that says year, so the assistant reads the column as one (fossil's
+    # YEAR_WORDS) and not as a number.
+    w.writerow(["id", "name", "lat", "lon", "year_opened", "trips", "arrivals", "members", "electric", "median_minutes"])
     w.writerows(stations)
 with open(f"{out}/rides.csv", "w", encoding="utf-8", newline="") as f:
     w = csv.writer(f, lineterminator="\n")

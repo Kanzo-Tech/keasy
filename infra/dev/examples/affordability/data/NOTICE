@@ -1,0 +1,36 @@
+Contains data from the Instituto Nacional de Estadística (INE, https://www.ine.es), offered under
+Creative Commons Attribution 4.0 (CC BY 4.0) by its legal notice: https://www.ine.es/aviso_legal
+Source: INE. No endorsement by the INE is implied.
+
+It also contains data from the Ministerio de Vivienda y Agenda Urbana (MIVAU, https://www.mivau.gob.es),
+offered under CC BY 4.0 by its entry in the national catalogue:
+https://datos.gob.es/es/catalogo/e05233601-valor-tasado-de-la-vivienda
+Source: MIVAU, Valor tasado de la vivienda. No endorsement by the MIVAU is implied.
+
+It also contains data from the Banco de España (https://www.bde.es): its housing market indicators
+(statistical table si_1_5, the price of a home over the median household's income and the theoretical
+effort), reproduced faithfully as its legal notice requires (https://www.bde.es/wbe/es/pie/aviso-legal/).
+Source: Banco de España. It can be obtained free of charge at bde.es.
+
+It also contains data from the OECD (https://www.oecd.org): its Analytical house price indicators for
+Spain (the OECD Data Explorer, dataflow DF_HOUSE_PRICES), which its terms let anyone extract, copy,
+adapt and share for any purpose, citing the source (https://www.oecd.org/en/about/terms-conditions.html).
+Source: OECD, Analytical house price indicators. No endorsement by the OECD is implied.
+
+It also contains data from the Consejo General del Notariado (https://www.notariado.org): the annex
+of tables of its Centro de Información Estadística del Notariado's report of December 2025 (home
+sales and mortgage loans to buy a home, annual, by community). The Notariado publishes these series
+for the public and states no licence for them; they are cited as their source, and the counts are
+reproduced as published. Source: Centro de Información Estadística del Notariado.
+
+The three JSON files in this folder are derived from INE tables, read through its JSON API
+(servicios.ine.es/wstempus): 25171 (Housing Price Index), 59392 (Quarterly Labour Cost Survey, wage
+cost per worker), 28191 and 28189 (Annual Wage Structure Survey, by community and by age), 24457
+and 24458 (Mortgage statistics, mean interest rate and term) and 50272 (Property Transfer
+Statistics, who sells and who holds a home sold), from the MIVAU's CSV VDP006_01 (appraised value
+of free-market housing), the Banco de España's CSV si_1_5 (its housing indicators), the OECD's CSV
+of its house price indicators for Spain, and the Notariado's workbook of annual series. They are not
+committed: infra/dev/examples/affordability/fetch.sh derives them, and it is the full description of how: a
+projection of the tables' values, yearly means of their quarters or months (the current year's, of
+the quarters published), joined by the INE's community code, and one quotient (years of pay: the
+price of 90 m² over a year's wage cost), nothing altered.

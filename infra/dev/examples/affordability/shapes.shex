@@ -1,12 +1,12 @@
 # What a home costs and what a job pays in Spain, as shapes: the input vocabulary of
-# mapping.fossil, over what `make seed` derives (data/; CC BY 4.0, INE, MIVAU and IGN, see its
-# NOTICE).
+# mapping.fossil, over what `make seed` derives (data/; INE, MIVAU, OECD, Banco de España and
+# Notariado, see its NOTICE).
 #
-# A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code, at
-# schema.org's `latitude` and `longitude` (WGS 84, degrees) of the IGN's point for its capital. A
+# A region is an autonomous community (or Ceuta, or Melilla), by the INE's two-digit code. A
 # region-year is one region in one calendar year, 2000 to the current one, in its region and in
-# Spain's year, named by both (`schema:name`, "Aragón 2019"), drawn at its region's point, and
-# carries the mean of `quarters` quarters (4, and in the current year those published so far) of:
+# Spain's year, followed by the same region's next year (`af:next`), named by both (`schema:name`,
+# "Aragón 2019"), and carries the mean of `quarters` quarters (4, and in the current year those
+# published so far) of:
 #
 # - `appraisedPerM2`: the mean appraised value of free-market housing, €/m² (MIVAU). An appraisal
 #   for a mortgage, not a price paid.
@@ -15,21 +15,28 @@
 # - `salary`: the INE's wage cost per worker (Quarterly Labour Cost Survey), a month's times twelve,
 #   €: the mean gross pay, extra payments included, in industry, construction and services. Ceuta
 #   and Melilla are not surveyed, so it is optional.
+# - `yearsOfPay`: what a home of 90 m² at the appraised value costs in years of that pay,
+#   90 × appraisedPerM2 / salary. Where the graph places the year.
 # - `wageMedian`, `wageMean`, `wageP10`, `wageP25`, `wageP75`, `wageP90`: gross annual earnings
 #   per worker, € (the INE's Annual Wage Structure Survey: part-time included; not agriculture or
 #   domestic work), 2008 to the last survey, full years only. Optional.
+# - `sales`, `mortgagedSales`: the homes sold that year before a notary, and the mortgage loans
+#   signed before one to buy a home (the Notariado's), 2007 to its last full year. Optional.
 #
-# A year is Spain's, named as the INE names Spain and the year, at the point of the capital of the
-# State, from 1987, with the same measures where they are published (the appraised value from 1995,
-# the wage cost from 2000) and what is published for Spain alone: the mean gross annual earnings of
-# workers aged 25 to 29 (`wage25to29`), the mean interest rate (%) and term (years) of the mortgages
-# on homes constituted that year (`mortgageRate`, `mortgageTerm`; the INE's mortgage statistics
-# start in 2009), and the Banco de España's two housing indicators: `priceToIncome`, the years of
-# the median household's gross income a free-market home of 93.75 m² costs, and `householdEffort`,
-# the share (%) of that household's income the first year's payments take on a standard loan of
-# 80 % of its value.
+# A year is Spain's, named as the INE names Spain and the year, from 1977, followed by the next,
+# with the same measures where they are published (the appraised value from 1995, the wage cost
+# from 2000, the notaries' from 2007) and what is published for Spain alone: the OECD's house price
+# indicators, each an index (2015 = 100) — the price over the disposable income per head
+# (`oecdPriceToIncome`), over rents (`oecdPriceToRent`) and over consumer prices (`oecdRealPrice`) —
+# whose prices until 1986 are the capital's area's; the Banco de España's two housing indicators
+# from 1987: `priceToIncome`, the years of the median household's gross income a free-market home of
+# 93.75 m² costs, and `householdEffort`, the share (%) of that household's income the first year's
+# payments take on a standard loan of 80 % of its value; the mean gross annual earnings of workers
+# aged 25 to 29 (`wage25to29`); the mean interest rate (%) and term (years) of the mortgages on
+# homes constituted that year (`mortgageRate`, `mortgageTerm`, from 2009); and `companyBuyers`, the
+# share (%) of the homes sold that a company holds after (the INE's, from 2007).
 #
-# The INE publishes no vocabulary for these, so they are the example's own, under `af:` — a
+# The publishers have no vocabulary for these, so they are the example's own, under `af:` — a
 # `.example` namespace (RFC 2606). `af:code` is the INE's code, kept as text: it has a leading zero.
 
 PREFIX schema: <https://schema.org/>
@@ -37,32 +44,36 @@ PREFIX af:     <https://affordability.example/vocab#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 
 af:Region {
-  schema:name       xsd:string ;
-  af:code           xsd:string ;
-  schema:latitude   xsd:double ;
-  schema:longitude  xsd:double
+  schema:name xsd:string ;
+  af:code     xsd:string
 }
 
 af:Year {
-  schema:name        xsd:string ;
-  af:year            xsd:integer ;
-  schema:latitude    xsd:double ;
-  schema:longitude   xsd:double ;
-  af:quarters        xsd:integer ;
-  af:appraisedPerM2  xsd:double ? ;
-  af:salesIndex      xsd:double ? ;
-  af:salary          xsd:double ? ;
-  af:priceToIncome   xsd:double ;
-  af:householdEffort xsd:double ;
-  af:wageMedian      xsd:double ? ;
-  af:wageMean        xsd:double ? ;
-  af:wageP10         xsd:double ? ;
-  af:wageP25         xsd:double ? ;
-  af:wageP75         xsd:double ? ;
-  af:wageP90         xsd:double ? ;
-  af:wage25to29      xsd:double ? ;
-  af:mortgageRate    xsd:double ? ;
-  af:mortgageTerm    xsd:double ?
+  schema:name          xsd:string ;
+  af:year              xsd:integer ;
+  af:next              @af:Year ? ;
+  af:quarters          xsd:integer ;
+  af:appraisedPerM2    xsd:double ? ;
+  af:salesIndex        xsd:double ? ;
+  af:salary            xsd:double ? ;
+  af:yearsOfPay        xsd:double ? ;
+  af:oecdPriceToIncome xsd:double ;
+  af:oecdPriceToRent   xsd:double ;
+  af:oecdRealPrice     xsd:double ;
+  af:priceToIncome     xsd:double ? ;
+  af:householdEffort   xsd:double ? ;
+  af:wageMedian        xsd:double ? ;
+  af:wageMean          xsd:double ? ;
+  af:wageP10           xsd:double ? ;
+  af:wageP25           xsd:double ? ;
+  af:wageP75           xsd:double ? ;
+  af:wageP90           xsd:double ? ;
+  af:wage25to29        xsd:double ? ;
+  af:mortgageRate      xsd:double ? ;
+  af:mortgageTerm      xsd:double ? ;
+  af:sales             xsd:double ? ;
+  af:mortgagedSales    xsd:double ? ;
+  af:companyBuyers     xsd:double ?
 }
 
 af:RegionYear {
@@ -70,16 +81,18 @@ af:RegionYear {
   af:year            xsd:integer ;
   af:region          @af:Region ;
   af:inYear          @af:Year ;
-  schema:latitude    xsd:double ;
-  schema:longitude   xsd:double ;
+  af:next            @af:RegionYear ? ;
   af:quarters        xsd:integer ;
   af:appraisedPerM2  xsd:double ? ;
   af:salesIndex      xsd:double ? ;
   af:salary          xsd:double ? ;
+  af:yearsOfPay      xsd:double ? ;
   af:wageMedian      xsd:double ? ;
   af:wageMean        xsd:double ? ;
   af:wageP10         xsd:double ? ;
   af:wageP25         xsd:double ? ;
   af:wageP75         xsd:double ? ;
-  af:wageP90         xsd:double ?
+  af:wageP90         xsd:double ? ;
+  af:sales           xsd:double ? ;
+  af:mortgagedSales  xsd:double ?
 }

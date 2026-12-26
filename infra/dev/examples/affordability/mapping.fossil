@@ -1,11 +1,14 @@
 // What a home costs and what a job pays in Spain, by autonomous community and year (`make seed`:
-// the MIVAU's appraised values, the Banco de España's housing indicators, the INE's Housing Price Index, labour cost and wage surveys and
-// mortgage statistics, and the IGN's capitals, derived into three JSON files; data/NOTICE), mapped
-// onto shapes.shex.
+// the MIVAU's appraised values, the INE's Housing Price Index, labour cost and wage surveys, mortgage
+// and property transfer statistics, the OECD's and the Banco de España's housing indicators, and the
+// notaries' sales and mortgage loans, derived into three JSON files; data/NOTICE), mapped onto
+// shapes.shex.
 //
 // The graph keasy.github.io's affordability story is drawn from: a region-year is a vertex in its
 // region and in Spain's year, so one filter on a chart narrows the graph and the other charts with
-// it. What is published for Spain alone (the wages by age, the mortgages) is on the year.
+// it, and each year is followed by the next, so a region's years and Spain's are a chain the graph
+// draws as a line. What is published for Spain alone (the OECD's and the bank's indicators, the
+// wages by age, the mortgages, who buys) is on the year.
 
 type { Region, Year, RegionYear } := io.shex("@Housing and wages/shapes/shapes.shex")
 
@@ -18,46 +21,52 @@ YearRow       := io.json("@Housing and wages/data/years.json")
 RegionYearRow := io.json("@Housing and wages/data/region-years.json")
 
 Regions : Region(RegionRow.code) from RegionRow
-    name      = RegionRow.name
-    code      = RegionRow.code
-    latitude  = RegionRow.latitude
-    longitude = RegionRow.longitude
+    name = RegionRow.name
+    code = RegionRow.code
 
 Years : Year(YearRow.year) from YearRow
-    name            = YearRow.name
-    year            = YearRow.year
-    latitude        = YearRow.latitude
-    longitude       = YearRow.longitude
-    quarters        = YearRow.quarters
-    appraisedPerM2  = YearRow.appraisedPerM2
-    salesIndex      = YearRow.salesIndex
-    salary          = YearRow.salary
-    priceToIncome   = YearRow.priceToIncome
-    householdEffort = YearRow.householdEffort
-    wageMedian      = YearRow.wageMedian
-    wageMean        = YearRow.wageMean
-    wageP10         = YearRow.wageP10
-    wageP25         = YearRow.wageP25
-    wageP75         = YearRow.wageP75
-    wageP90         = YearRow.wageP90
-    wage25to29      = YearRow.wage25to29
-    mortgageRate    = YearRow.mortgageRate
-    mortgageTerm    = YearRow.mortgageTerm
+    name              = YearRow.name
+    year              = YearRow.year
+    next              = Year(YearRow.next)
+    quarters          = YearRow.quarters
+    appraisedPerM2    = YearRow.appraisedPerM2
+    salesIndex        = YearRow.salesIndex
+    salary            = YearRow.salary
+    yearsOfPay        = YearRow.yearsOfPay
+    oecdPriceToIncome = YearRow.oecdPriceToIncome
+    oecdPriceToRent   = YearRow.oecdPriceToRent
+    oecdRealPrice     = YearRow.oecdRealPrice
+    priceToIncome     = YearRow.priceToIncome
+    householdEffort   = YearRow.householdEffort
+    wageMedian        = YearRow.wageMedian
+    wageMean          = YearRow.wageMean
+    wageP10           = YearRow.wageP10
+    wageP25           = YearRow.wageP25
+    wageP75           = YearRow.wageP75
+    wageP90           = YearRow.wageP90
+    wage25to29        = YearRow.wage25to29
+    mortgageRate      = YearRow.mortgageRate
+    mortgageTerm      = YearRow.mortgageTerm
+    sales             = YearRow.sales
+    mortgagedSales    = YearRow.mortgagedSales
+    companyBuyers     = YearRow.companyBuyers
 
 RegionYears : RegionYear(RegionYearRow.id) from RegionYearRow
     name           = RegionYearRow.name
     year           = RegionYearRow.year
     region         = Region(RegionYearRow.region)
     inYear         = Year(RegionYearRow.year)
-    latitude       = RegionYearRow.latitude
-    longitude      = RegionYearRow.longitude
+    next           = RegionYear(RegionYearRow.next)
     quarters       = RegionYearRow.quarters
     appraisedPerM2 = RegionYearRow.appraisedPerM2
     salesIndex     = RegionYearRow.salesIndex
     salary         = RegionYearRow.salary
+    yearsOfPay     = RegionYearRow.yearsOfPay
     wageMedian     = RegionYearRow.wageMedian
     wageMean       = RegionYearRow.wageMean
     wageP10        = RegionYearRow.wageP10
     wageP25        = RegionYearRow.wageP25
     wageP75        = RegionYearRow.wageP75
     wageP90        = RegionYearRow.wageP90
+    sales          = RegionYearRow.sales
+    mortgagedSales = RegionYearRow.mortgagedSales

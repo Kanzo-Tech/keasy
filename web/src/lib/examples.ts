@@ -20,6 +20,7 @@ export const EXAMPLE_DATA = "data/";
 export const EXAMPLES: readonly Example[] = [
   { connection: "Nobel laureates", title: "Nobel prizes", blurb: "Laureates, prizes and where they worked", emoji: "🏆", prompt: "Nobel prizes, the people who won them and where they worked" },
   { connection: "Spanish housing", title: "Empty homes in Spain", blurb: "Provinces and municipalities, from the INE", emoji: "🏠", prompt: "Empty homes, rents and tourist flats in Spain's provinces and municipalities" },
+  { connection: "NYC bike share", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },
   { connection: "OpenFlights", title: "Flights of the world", blurb: "Airports and the routes between them", emoji: "✈️", prompt: "Airports and the direct flights between them" },
   { connection: "LDBC SNB", title: "A social network", blurb: "LDBC's people, forums and posts", emoji: "👥" },
 ];

@@ -17,6 +17,10 @@
       "target": { "url": "s3://keasy-dev/examples/housing/", "direction": "source" }
     },
     {
+      "name": "NYC bike share",
+      "target": { "url": "s3://keasy-dev/examples/bikeshare/", "direction": "source" }
+    },
+    {
       "name": "Uploads",
       "target": { "url": "s3://keasy-dev/uploads/", "direction": "source", "uploads": true }
     },

@@ -1,0 +1,43 @@
+// New York's bike share stations and the trips between them (`make seed`: the 2,393 stations some
+// trip of November 2026 started from, and the 40,089 ordered pairs that month rode between at least
+// 20 times; Citi Bike's data licence, data/NOTICE), mapped onto shapes.shex.
+//
+// A dev graph with a place and a time on every vertex: `long` and `lat` are WGS 84 decimal degrees,
+// numeric, for Discover's Map placement (x = long, y = lat), and `since` is the year the station was
+// first in service, for a timeline that plays the network from Lower Manhattan out. The month's
+// figures are columns to filter and chart by: `members` and `electric` are the share of its trips,
+// in per cent.
+
+type { Station } := io.shex("@NYC bike share/shapes/shapes.shex")
+
+Station(id: Text) := "https://bikeshare.example/station/{id}"
+
+StationRow := io.csv("@NYC bike share/data/stations.csv")
+RideRow    := io.csv("@NYC bike share/data/rides.csv")
+
+Stations : Station(StationRow.id) from StationRow
+    type          = "https://bikeshare.example/vocab#Station"
+    name          = StationRow.name
+    lat           = StationRow.lat
+    long          = StationRow.lon
+    since         = StationRow.since
+    trips         = StationRow.trips
+    arrivals      = StationRow.arrivals
+    members       = StationRow.members
+    electric      = StationRow.electric
+    medianMinutes = StationRow.median_minutes
+
+// A ride is one more mapping of the station it leaves from, joined to rides.csv, so it writes what
+// the type requires again; a station no pair leaves is in the graph because `Stations` is.
+Rides : Station(StationRow.id) from StationRow.join(RideRow, on = StationRow.id == RideRow.src)
+    type          = "https://bikeshare.example/vocab#Station"
+    name          = StationRow.name
+    lat           = StationRow.lat
+    long          = StationRow.lon
+    since         = StationRow.since
+    trips         = StationRow.trips
+    arrivals      = StationRow.arrivals
+    members       = StationRow.members
+    electric      = StationRow.electric
+    medianMinutes = StationRow.median_minutes
+    rideTo        = Station(RideRow.dst)

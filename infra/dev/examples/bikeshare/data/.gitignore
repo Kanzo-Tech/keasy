@@ -1,0 +1,4 @@
+# fetch.sh (`make seed`) derives the bike share's stations here. Never committed; NOTICE is.
+*
+!.gitignore
+!NOTICE

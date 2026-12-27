@@ -53,17 +53,18 @@ demo("bikes-crossfilter", "Crossfiltering over New York's bike share: a brush, a
       },
       {
         subtitle: "Brush the stations where 4 in 5 rides are electric",
-        // Past 100: the brush stops at the axis's end, which takes in the 6 stations at 100 %, where
-        // a drag to 100 itself inverts to 99.9 and leaves them out (733).
+        // To 100, which the brush inverts to 99.9: the 6 stations at 100 % stay out (733 of 739). Past
+        // it the brush reaches the axis's end and its chip reads a share over 100 (100.8), which no
+        // take should show; a histogram brush held to its data is kanzo-ui's to decide.
         async action() {
-          await (await (await dashboard.tile("Count by station.electric")).chart()).brush({ x: [80, 101] });
+          await (await (await dashboard.tile("Count by station.electric")).chart()).brush({ x: [80, 100] });
           // Off the chart, so its tip does not float over the steps after.
           await page.mouse.move(8, 8);
         },
-        // 739 at 80 exactly; the share runs in tenths, so an edge a pixel off reads 681–829 (81 or 79).
+        // 733 at 80 exactly; the share runs in tenths, so an edge a pixel off reads 675–823 (81 or 79).
         async check() {
-          await expect.poll(() => kept(discover)).toBeGreaterThanOrEqual(681);
-          expect(await kept(discover)).toBeLessThanOrEqual(829);
+          await expect.poll(() => kept(discover)).toBeGreaterThanOrEqual(675);
+          expect(await kept(discover)).toBeLessThanOrEqual(823);
           await dashboard.settled();
         },
         poster: true,
@@ -71,7 +72,7 @@ demo("bikes-crossfilter", "Crossfiltering over New York's bike share: a brush, a
       {
         subtitle: "Click 2020: both filters at once",
         action: async () => (await (await dashboard.tile("Count by station.yearOpened")).chart()).pick({ y: "2020" }),
-        // 213 of the 739 opened in 2020, more than in any other year. The bars are categories, so the
+        // 212 of the 733 opened in 2020, more than in any other year. The bars are categories, so the
         // year is its text.
         async check() {
           await expect.poll(() => kept(discover)).toBeLessThan(280);

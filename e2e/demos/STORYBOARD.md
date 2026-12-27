@@ -115,8 +115,8 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 101] })` (to the axis's end: a drag to 100 inverts to 99.9 and leaves out the 6 at 100 %, 733) | kept 681–829 (739 at 80 exactly) · **poster** |
-| 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (213 at 80 exactly) |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) · **poster** |
+| 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (212 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
 
 The story the charts tell together: the nearly all-electric stations are the new ones. Brushed, the
@@ -127,7 +127,7 @@ year chart moves from 2013 and 2023 to 2020–2023.
 | Figure | Value | Query |
 | --- | --- | --- |
 | Electric share | 11.9 – 100 % | `select min(electric), max(electric) from 'stations.csv'` |
-| ≥ 80 % electric | 739 (≥ 79: 829 · ≥ 81: 681) | `select count(*) from 'stations.csv' where electric >= 80` |
+| ≥ 80 % electric | 739; 733 below 100 %, the brush's (≥ 79: 829 · ≥ 81: 681) | `select count(*) from 'stations.csv' where electric >= 80` |
 | …by year | 2013 18 · 2015 9 · 2016 22 · 2017 20 · 2018 3 · 2019 21 · 2020 213 · 2021 140 · 2022 54 · 2023 151 · 2024 13 · 2025 6 · 2026 69 | `… and group by year_opened` |
 
 **Risks**

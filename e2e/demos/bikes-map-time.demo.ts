@@ -59,7 +59,8 @@ demo("bikes-map-time", "New York by bike, on a map and a timeline: the force lay
     },
     {
       subtitle: "2013–2016: the 548 stations it started with",
-      action: () => timeline.brush([2013, 2016]),
+      // A bar is its year: 2016's runs from 2016 to 2017, so the window ends at 2017's edge.
+      action: () => timeline.brush([2013, 2017]),
       async check() {
         // The window is whole years and inclusive: 2016 is in it.
         expect(await timeline.range()).toBe("2013 – 2016");
@@ -72,7 +73,7 @@ demo("bikes-map-time", "New York by bike, on a map and a timeline: the force lay
       // brushed — a window over every bar may clear, so not waited on — and played to its end.
       async action() {
         await bar.remove("yearOpened");
-        await timeline.brushAcross([2013, 2026]);
+        await timeline.brushAcross([2013, 2027]);
         await timeline.play();
         await expect.poll(() => end(timeline), { timeout: 120_000 }).toBeGreaterThanOrEqual(2026);
         // At its end Play stops by itself with the whole range kept; this only makes sure.

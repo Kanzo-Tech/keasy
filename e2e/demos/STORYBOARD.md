@@ -47,8 +47,8 @@ once its rework lands, and **Rules**, once their refactor does.
 | --- | --- | --- | --- |
 | 1 | 2,393 stations and the rides between them | `graph.run()` — the cloud moving | `timeline.range()` → `null`; `graph.counts()` → 2,393 nodes |
 | 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `panel("Info")` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
-| 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2016])` | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
-| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brushAcross([2013, 2026])`; `timeline.play()`; poll the end to 2026; `pause()` | the end year is 2026; `discover.kept()` → `"2,393"` |
+| 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2017])` (a bar is its year, `[2016, 2017)`) | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
+| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brushAcross([2013, 2027])`; `timeline.play()`; poll the end to 2026; `pause()` | the end year is 2026; `discover.kept()` → `"2,393"` |
 
 **Numbers** (`stations.csv`)
 
@@ -61,7 +61,7 @@ once its rework lands, and **Rules**, once their refactor does.
 
 **Risks**
 
-- Brushing to 2026 assumes the axis runs to the last bar's edge; a window over every bar may clear,
+- Brushing to 2027 assumes the axis runs to the last bar's edge, 2026's end; a window over every bar may clear,
   which is why it is `brushAcross` and Play is what is waited on.
 
 ---

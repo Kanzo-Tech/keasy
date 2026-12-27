@@ -22,8 +22,8 @@ export class SettingsPanel extends ComponentHarness {
     await chooseOption(this.env, this.host, "Y axis", axes.y);
   }
 
-  /** How much ink a point spends: Big is larger, so what a filter keeps stands out. */
-  pointSize(size: "Small" | "Big"): Promise<void> {
+  /** How much ink a point spends: Big is larger, so what a filter keeps stands out; Tiny is a dot, for a map of thousands. */
+  pointSize(size: "Tiny" | "Small" | "Big"): Promise<void> {
     return chooseRadio(this.env, this.host, "Point size", size);
   }
 

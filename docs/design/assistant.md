@@ -665,9 +665,9 @@ replaced the wizard on 2026-10-13, and on 2026-12-23 became the dock beside the 
 BFF's `/api/ai` forward and their configuration went the same day. The phases are on
 [Tasks](https://kanzo-tech.github.io/ui/docs/design/tasks#phases).
 
-The `nobel-assistant` demo (`e2e/demos/nobel-assistant.demo.ts`) keeps its subtitles at the top and the
+The `bikes-assistant` demo (`e2e/demos/bikes-assistant.demo.ts`) keeps its subtitles at the top and the
 model double answering at a model's pace, and is rewritten with each step.
 
 **The order of what was decided on 2026-10-20**, each useful alone: (1) `model`'s structure from the
 profile and the honest failure — it mends what the owner hit, with no new layout; (2) one screen, the editor and the Assistant's dock (2026-12-23, in place of the shell and the panel); (3) kanzo-ui's `graph/diagram` with its *Schema* view; (4) the **+** and file cards; (5) vocabulary files recognised by content, the Vocabulary kind of connection removed,
-and terms from the vocabulary in `model`; (6) the *Program* view in the studio, linked to the editor, once fossil gives each rule's span. The `nobel-assistant` demo follows each step.
+and terms from the vocabulary in `model`; (6) the *Program* view in the studio, linked to the editor, once fossil gives each rule's span. The `bikes-assistant` demo follows each step.

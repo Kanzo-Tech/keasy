@@ -1,0 +1,11 @@
+Contains data from Citi Bike's System Data (https://citibikenyc.com/system-data), the trip
+histories of New York's bike share, made available by Lyft Bikes and Scooters, LLC ("Bikeshare")
+under its Data License Agreement: https://citibikenyc.com/data-sharing-policy
+No affiliation with, approval by or endorsement from Bikeshare, Lyft or Citigroup is implied.
+
+stations.csv and rides.csv in this folder are derived from the trips of every December from 2013
+to 2025 and of November 2026: each station some trip of November 2026 started from, with that
+month's counts and the year it was first in service, and the pairs of stations that month rode
+between at least 20 times. They are not committed, and the agreement does not admit publishing the
+data as a stand-alone dataset: infra/dev/examples/bikeshare/fetch.sh derives them on the machine
+that runs it, and it is the full description of how.

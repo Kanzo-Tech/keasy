@@ -5,7 +5,7 @@ import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { engine, type Engine } from "@kanzo-tech/mosaic/engine";
 import type { TableExpr } from "@kanzo-tech/mosaic";
 import type { Graph } from "@kanzo-tech/graphar";
-import { rdf } from "@kanzo-tech/graphar/rdf";
+import { rdf, type Rdf } from "@kanzo-tech/graphar/rdf";
 import { verticesOf } from "@kanzo-tech/graph";
 import { MosaicProvider } from "@kanzo-tech/mosaic/react";
 import { settled } from "@/lib/api/settled";
@@ -61,17 +61,25 @@ export function graphQuery(graphId: string) {
 }
 
 /**
- * The graph with what its mapping says of each property's datatype (`rdf(graph)`'s types), so a
- * year declared `xsd:gYear` — which GraphAr keeps as text — is a time to `@kanzo-tech/graph`: the
- * Timeline offers it and counts it as a year (`isYear`). Until #200 the mapping reached the page by
- * another road and the Nobel prizes' year played on the timeline; reading graphs through graphar
- * dropped it. The same graph otherwise, its methods and all: a graph with no mapping, or one that
- * does not read, is given as it is — the page draws without the datatypes rather than not at all.
+ * The graph with what its mapping says of each property's datatype (`rdf(graph)`'s types and
+ * tables), so a year declared `xsd:gYear` is a time to `@kanzo-tech/graph`: graphar gives it as the
+ * year's number, the Timeline offers it and brushes it (`isYear`). The same graph otherwise, its
+ * methods and all: a graph with no mapping, or one that does not read, is given as it is — the page
+ * draws without the datatypes rather than not at all.
+ *
+ * The reading is kept beside the typed graph (`readings`), because its tables are the reading's and
+ * not the graph's: `rdf()` of the typed graph would read a year's number where its triple holds its
+ * lexical form (`0999`), so `rdfQuery` answers the reading made of the graph as attached.
  */
 async function typed(graph: Graph, signal: AbortSignal): Promise<Graph> {
   const read = await rdf(graph, { signal }).catch(() => null);
-  return read ? { ...graph, vertexTypes: read.vertexTypes, edgeTypes: read.edgeTypes } : graph;
+  if (!read) return graph;
+  const given = { ...graph, vertexTypes: read.vertexTypes, edgeTypes: read.edgeTypes };
+  readings.set(given, read);
+  return given;
 }
+
+const readings = new WeakMap<Graph, Rdf>();
 
 /**
  * {@link graphQuery}'s options, for any graph: cached under `name`, attached by `attachTo` on the
@@ -128,7 +136,7 @@ export function GraphProvider({ graphId, onFailure, children }: { graphId: strin
 export function rdfQuery(graph: AttachedGraph) {
   return queryOptions({
     queryKey: [...graphKey(graph.name), "rdf"],
-    queryFn: ({ signal }) => rdf(graph.graph, { signal }),
+    queryFn: ({ signal }) => readings.get(graph.graph) ?? rdf(graph.graph, { signal }),
     ...ONCE,
   });
 }

@@ -14,7 +14,7 @@ import {
 } from "@kanzo-tech/ai";
 import { Button, EmptyContent, EmptyDescription, EmptyRoot, Spinner } from "@kanzo-tech/ui";
 import { Sparkles } from "lucide-react";
-import { EXAMPLE_DATA, EXAMPLES } from "@/lib/examples";
+import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
 import { connectionNode, type SourceFile } from "../sources";
 import { graphName } from "./conversation";
@@ -265,8 +265,8 @@ function ExampleStarts({
           onClick={async () => {
             setStarting(example.connection);
             try {
-              const nodes = await list({ ...connectionNode(connection), under: EXAMPLE_DATA });
-              onStart(nodes.filter((n): n is SourceFile => n.kind === "file"), prompt);
+              const folders = await Promise.all([EXAMPLE_DATA, EXAMPLE_SHAPES].map((under) => list({ ...connectionNode(connection), under })));
+              onStart(folders.flat().filter((n): n is SourceFile => n.kind === "file"), prompt);
             } catch (err) {
               toastError(err, `Could not open the ${example.title} example`);
               setStarting(null);

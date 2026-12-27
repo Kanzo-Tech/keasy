@@ -53,7 +53,9 @@ demo("bikes-crossfilter", "Crossfiltering over New York's bike share: a brush, a
       },
       {
         subtitle: "Brush the stations where 4 in 5 rides are electric",
-        action: async () => (await (await dashboard.tile("Count by station.electric")).chart()).brush({ x: [80, 100] }),
+        // Past 100: the brush stops at the axis's end, which takes in the 6 stations at 100 %, where
+        // a drag to 100 itself inverts to 99.9 and leaves them out (733).
+        action: async () => (await (await dashboard.tile("Count by station.electric")).chart()).brush({ x: [80, 101] }),
         // 739 at 80 exactly; the share runs in tenths, so an edge a pixel off reads 681–829 (81 or 79).
         async check() {
           await expect.poll(() => kept(discover)).toBeGreaterThanOrEqual(681);
@@ -64,8 +66,9 @@ demo("bikes-crossfilter", "Crossfiltering over New York's bike share: a brush, a
       },
       {
         subtitle: "Click 2020: both filters at once",
-        action: async () => (await (await dashboard.tile("Count by station.yearOpened")).chart()).pick({ y: 2020 }),
-        // 213 of the 739 opened in 2020, more than in any other year.
+        action: async () => (await (await dashboard.tile("Count by station.yearOpened")).chart()).pick({ y: "2020" }),
+        // 213 of the 739 opened in 2020, more than in any other year. The bars are categories, so the
+        // year is its text.
         async check() {
           await expect.poll(() => kept(discover)).toBeLessThan(280);
           both = await kept(discover);

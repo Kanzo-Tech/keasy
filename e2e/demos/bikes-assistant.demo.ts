@@ -10,6 +10,12 @@ const ABOUT = "New York's bike share stations, the trips between them and the ye
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
 
+/**
+ * The graph's name, set before Build: unnamed, it is named for its connection, and a graph a take or
+ * a reader built before already writes to that folder. A time makes each take's its own.
+ */
+const NAME = `New York by bike, ${new Date().toTimeString().slice(0, 5)}`;
+
 /** The Assistant's plan in the conversation, which asks before it builds. */
 const plan = (page: Page) => page.locator("[data-plan]");
 
@@ -20,7 +26,9 @@ const plan = (page: Page) => page.locator("[data-plan]");
  * graph opened in Discover.
  *
  * The model is a double (`support/model.ts`), as the e2e suite's is, and nothing here asks it: the
- * program is written from fossil's profile and the example's shape. Everything else is the stack's:
+ * program is written from fossil's profile, so its names are the columns' (`year_opened`, `lon`,
+ * `end_station`) and not the shape's: what the product writes without a model, and nothing on camera
+ * names a field. Everything else is the stack's:
  * the profile is fossil's over the files in the store, the program is checked by fossil, and the build
  * is a run on the page's engine.
  *
@@ -57,8 +65,15 @@ demo("bikes-assistant", "New graph from an example: New York's bike share to a p
       check: () => expect(page.locator("[data-assumption]").first()).toBeVisible(),
     },
     {
-      subtitle: "Build: 2,393 stations and the rides between them",
-      action: () => plan(page).getByRole("button", { name: "Build", exact: true }).click(),
+      subtitle: "Name it and build: 2,393 stations and their rides",
+      async action() {
+        // The header's name is an Ark Editable: its preview opens the field.
+        await page.locator('[data-scope="editable"][data-part="preview"]').first().click();
+        const name = page.getByRole("textbox", { name: "Name" });
+        await name.fill(NAME);
+        await name.press("Enter");
+        await plan(page).getByRole("button", { name: "Build", exact: true }).click();
+      },
       // The graph exists, and the page goes on to its summary while it runs.
       check: () => expect(page).toHaveURL(/\/graphs\/[^/]+$/, { timeout: 60_000 }),
     },

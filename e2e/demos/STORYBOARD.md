@@ -73,7 +73,8 @@ once its rework lands, and **Rules**, once their refactor does.
 - **Example / seed:** none seeded: the example's button on the Assistant's start (`ExampleStarts`) adds
   its `data/` and `shapes/` from the dev stack's *NYC bike share* connection
 - **The model is a double** (`support/model.ts`), and nothing on camera asks it: the program is written
-  from fossil's profile and the example's shape.
+  from fossil's profile, so its names are the columns' (`year_opened`, `lon`, `end_station`), not the
+  shape's: what the product writes without a model. No subtitle names a field.
 
 **Arrange (off camera)**
 
@@ -87,7 +88,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | 1 | Start from New York's bike share | the *New York by bike* button | the first `[data-reply]` holds the example's prompt |
 | 2 | The program is written in the editor, beside the conversation | — | `[data-plan]` visible · **poster** |
 | 3 | What it assumed is said, and can be changed | — | an `[data-assumption]` visible |
-| 4 | Build: 2,393 stations and the rides between them | the plan's **Build** | the URL is the graph's summary |
+| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM* (a graph already writes where the unnamed one would); the plan's **Build** | the URL is the graph's summary |
 | 5 | Explore it | **Explore** | the URL is Discover's |
 
 **Risks**
@@ -115,8 +116,8 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` | kept 681–829 (739 at 80 exactly) · **poster** |
-| 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: 2020 })` | kept under 280 (213 at 80 exactly) |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 101] })` (to the axis's end: a drag to 100 inverts to 99.9 and leaves out the 6 at 100 %, 733) | kept 681–829 (739 at 80 exactly) · **poster** |
+| 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (213 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
 
 The story the charts tell together: the nearly all-electric stations are the new ones. Brushed, the
@@ -135,7 +136,7 @@ year chart moves from 2013 and 2023 to 2020–2023.
 - The share runs in tenths and many stations sit near 80: a drag a pixel off moves the count by tens,
   so the checks hold a range and the subtitles name no count.
 - `yearOpened` is an `xsd:gYear`, a number to the page; if the bar chart draws it as anything but a
-  category, `pick({ y: 2020 })` finds no bar.
+  category, `pick({ y: "2020" })` finds no bar.
 
 ---
 

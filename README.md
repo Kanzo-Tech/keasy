@@ -229,7 +229,7 @@ the stack `make dev` and `make seed` bring up on :3000 (main checkout only, as f
 
 ```sh
 make demo                          # list them: name and what each shows
-make demo DEMO=snb-explore         # record one, light and dark
+make demo DEMO=bikes-map-time      # record one, light and dark
 make demo DEMO=all THEME=dark      # every demo, one side
 ```
 
@@ -240,9 +240,8 @@ Playwright's frames into the MP4. The demos project runs Chromium on the GPU (Me
 `playwright.config.ts`), which the Graph view needs: in software it paints at a frame or two a second.
 
 `make demo` touches no container for a graph demo: Next's dev indicator and React Query's devtools
-are hidden in the recording's browser. A demo that asks the model (`nobel-ask`) asks everyone's, in
-the recording's browser on its GPU (WebGPU): it waits for the model to load before the take, and the
-figures on screen are the graph's, read under the page's filter.
+are hidden in the recording's browser. A demo that builds through the Assistant (`bikes-assistant`)
+answers with the model double (`e2e/support/model.ts`), at a model's pace.
 
 **Adding a demo** is a file `e2e/demos/<name>.demo.ts` calling `demo(name, description, { arrange,
 steps })` from `e2e/demos/record/`, transcribed from its table in `e2e/demos/STORYBOARD.md`; `make demo`
@@ -256,7 +255,7 @@ and stays up for its reading time (`hold`, the only wait on a clock, and the vie
 page's own (`e2e/demos/record/cursor.ts`): an overlay injected into the recording's browser that
 follows the real pointer events, glides to each target before the action lands and rings where a
 button goes down; while a demo records, every click, hover, fill (typed) and `page.mouse` gesture waits
-out that glide, so the cursor arrives before the page answers. `snb-explore.demo.ts` is the worked
+out that glide, so the cursor arrives before the page answers. `bikes-map-time.demo.ts` is the worked
 example.
 
 ## API contract

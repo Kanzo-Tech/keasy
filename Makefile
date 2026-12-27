@@ -47,7 +47,7 @@ e2e: seed ## Run the e2e suite against the compose stack (main checkout only: Ke
 # and `make seed` bring up, on :3000 (main checkout only, as for e2e). Each demo is written to
 # e2e/demos/out/<demo>-<theme>.mp4 and .png; the MP4 needs ffmpeg on PATH.
 #   make demo                       list the demos
-#   make demo DEMO=snb-explore      record one, light and dark
+#   make demo DEMO=bikes-map-time   record one, light and dark
 #   make demo DEMO=all THEME=dark   record every demo, one side
 # A demo that asks the model asks everyone's, in the recording's browser, on its GPU: no container
 # changes for it. The dev server's own furniture is hidden in that browser (e2e/demos/record/recorder.ts).

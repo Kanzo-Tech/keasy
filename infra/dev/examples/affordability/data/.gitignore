@@ -1,0 +1,4 @@
+# fetch.sh (`make seed`) derives the affordability tables here. Never committed; NOTICE is.
+*
+!.gitignore
+!NOTICE

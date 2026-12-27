@@ -77,7 +77,11 @@ export const CONNECTIONS = [
   { name: RDF, target: { url: "s3://keasy-dev/e2e/rdf/", direction: "source" } },
 ] as const;
 
-/** The program over the fixtures. */
+/**
+ * The program over the fixtures. `total_eur` is a CSV number, which the engine reads as a DOUBLE,
+ * and shop.shex declares `ex:total` an `xsd:decimal`: the decimal is said, with `parse.decimal` over
+ * the number's text, as fossil asks of any decimal over a CSV number (fossil-lang #108).
+ */
 export const SHOP = `type { Person, Order } := io.shex("@${SHAPES}/shop.shex")
 
 Person(id: Text) := "https://example.org/person/{id}"
@@ -97,7 +101,7 @@ Purchases : Order(Orders.order_id) from Orders
     type     = "https://example.org/Order"
     product  = Orders.product
     quantity = Orders.quantity
-    total    = Orders.total_eur
+    total    = parse.decimal("{Orders.total_eur}")
     buyer    = Person(Orders.person_id)
 `;
 

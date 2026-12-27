@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
@@ -18,6 +18,7 @@ import { coded } from "@/lib/errors";
 import { useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
+import { AgentNotice, AskModePicker, type AskMode } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -115,6 +116,7 @@ function AskChat() {
   useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), load.state === "ready");
   const starters = useStarters();
   const adding = useAdding();
+  const [mode, setMode] = useState<AskMode>("search");
 
   return (
     // `data-model`: how the model's load stands, which a harness waits on before it asks.
@@ -129,7 +131,8 @@ function AskChat() {
         data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
-            <ModelStatus />
+            <AskModePicker mode={mode} onMode={setMode} />
+            {mode === "search" && <ModelStatus />}
             <SubsetPill />
           </>
         }
@@ -137,9 +140,10 @@ function AskChat() {
         // An offer is sent as Ask's spec, as it is: a starter is not re-asked of the model.
         message={askEdit}
         // The offers are read off the schema, with no model: a failure is theirs, whatever the model's state.
-        notice={starters.failure}
-        proposing={starters.proposing}
-        proposals={starters.proposals}
+        notice={mode === "agent" ? <AgentNotice /> : starters.failure}
+        proposing={mode === "search" && starters.proposing}
+        // The Agent writes its own queries: no pills, and in their place what choosing it sends where.
+        proposals={mode === "search" ? starters.proposals : []}
         translations={{ placeholder: "Ask in English about your data…" }}
       />
     </div>

@@ -88,7 +88,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | 1 | Start from New York's bike share | the *New York by bike* button | the first `[data-reply]` holds the example's prompt |
 | 2 | The program is written in the editor, beside the conversation | — | `[data-plan]` visible · **poster** |
 | 3 | What it assumed is said, and can be changed | — | an `[data-assumption]` visible |
-| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM* (a graph already writes where the unnamed one would); the plan's **Build** | the page goes on to Discover by itself |
+| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM:SS* (a graph already writes where the unnamed one would); the plan's **Build** | the page goes on to Discover by itself |
 
 **Risks**
 

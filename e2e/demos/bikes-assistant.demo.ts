@@ -12,9 +12,9 @@ const PACE = { wait: 1_200, perWord: 25 };
 
 /**
  * The graph's name, set before Build: unnamed, it is named for its connection, and a graph a take or
- * a reader built before already writes to that folder. A time makes each take's its own.
+ * a reader built before already writes to that folder. The time to the second makes each take its own, light and dark included.
  */
-const NAME = `New York by bike, ${new Date().toTimeString().slice(0, 5)}`;
+const NAME = `New York by bike, ${new Date().toTimeString().slice(0, 8)}`;
 
 /** The Assistant's plan in the conversation, which asks before it builds. */
 const plan = (page: Page) => page.locator("[data-plan]");

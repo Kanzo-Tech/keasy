@@ -48,7 +48,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | 1 | 2,393 stations and the rides between them | `graph.run()` — the cloud moving | `timeline.range()` → `null`; `graph.counts()` → 2,393 nodes |
 | 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `panel("Info")` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
 | 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2017])` (a bar is its year, `[2016, 2017)`) | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
-| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brushAcross([2013, 2027])`; `timeline.play()`; poll the end to 2026; `pause()` | the end year is 2026; `discover.kept()` → `"2,393"` |
+| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, 2026])`; `timeline.play()`; poll the end to 2025; `pause()` | `timeline.range()` → `"2013 – 2025"`; `discover.kept()` → `"2,183"` |
 
 **Numbers** (`stations.csv`)
 
@@ -61,8 +61,8 @@ once its rework lands, and **Rules**, once their refactor does.
 
 **Risks**
 
-- Brushing to 2027 assumes the axis runs to the last bar's edge, 2026's end; a window over every bar may clear,
-  which is why it is `brushAcross` and Play is what is waited on.
+- Play needs a window, and a window over every bar is cleared: the take plays every bar but 2026's,
+  so it ends at 2025 with 2,183, not 2,393. Playing the whole axis with no window is a kanzo-ui question.
 
 ---
 
@@ -88,8 +88,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | 1 | Start from New York's bike share | the *New York by bike* button | the first `[data-reply]` holds the example's prompt |
 | 2 | The program is written in the editor, beside the conversation | — | `[data-plan]` visible · **poster** |
 | 3 | What it assumed is said, and can be changed | — | an `[data-assumption]` visible |
-| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM* (a graph already writes where the unnamed one would); the plan's **Build** | the URL is the graph's summary |
-| 5 | Explore it | **Explore** | the URL is Discover's |
+| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM* (a graph already writes where the unnamed one would); the plan's **Build** | the page goes on to Discover by itself |
 
 **Risks**
 

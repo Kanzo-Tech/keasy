@@ -74,13 +74,8 @@ demo("bikes-assistant", "New graph from an example: New York's bike share to a p
         await name.press("Enter");
         await plan(page).getByRole("button", { name: "Build", exact: true }).click();
       },
-      // The graph exists, and the page goes on to its summary while it runs.
-      check: () => expect(page).toHaveURL(/\/graphs\/[^/]+$/, { timeout: 60_000 }),
-    },
-    {
-      subtitle: "Explore it",
-      action: () => page.getByRole("button", { name: "Explore", exact: true }).click({ timeout: 120_000 }),
-      check: () => expect(page).toHaveURL(/\/graphs\/[^/]+\/discover/),
+      // The graph exists, and once built the page goes on to Discover by itself.
+      check: () => expect(page).toHaveURL(/\/graphs\/[^/]+\/discover/, { timeout: 180_000 }),
     },
   ],
 });

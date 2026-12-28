@@ -83,8 +83,17 @@ export function introduced(outcome: EditOutcome, before: readonly Diagnostic[]):
  */
 const UNWRITTEN = "shape/missing-required-property";
 
+/**
+ * Every edit is what the program already says (`edit/unchanged`): the change asked for is made.
+ * That is an answer, said as one, not a mistake to send back — sent back, Qwen3 4B spent three
+ * tries and 17 s on a request that needed none.
+ */
+export const unchanged = (outcome: EditOutcome) =>
+  outcome.outcome === "refused" && outcome.refused.every((r) => r.code === "edit/unchanged");
+
 /** What fossil says of an outcome that does not hold, as the Task's findings: a refusal, or an error the change brings. */
 export function findingsOf(outcome: EditOutcome, before: readonly Diagnostic[]): Finding<string>[] {
+  if (unchanged(outcome)) return [];
   if (outcome.outcome === "refused") {
     return outcome.refused.map((r) => ({ severity: "violation" as const, rule: { id: r.code, label: r.code }, message: r.message, place: `/edits/${r.edit}` }));
   }
@@ -207,6 +216,7 @@ const WORDS = {
   changed: "The change is in the editor: keep or undo it there.",
   failed: "I couldn't make that change in a way fossil accepts:",
   leaves: "fossil notes what it leaves unwritten:",
+  unchanged: "The program already does that: there is nothing to change.",
 };
 
 /**
@@ -242,7 +252,7 @@ export function editTransport({ model, program, script }: { model: LanguageModel
                 writer.write({ type: "tool-input-available", toolCallId, toolName: "edit", input: answer });
                 const wrong = findingsOf(outcome, before);
                 if (wrong.length > 0) writer.write({ type: "tool-output-error", toolCallId, errorText: wrong.map((f) => f.message).join("\n") });
-                else if (outcome.outcome === "edited") writer.write({ type: "tool-output-available", toolCallId, output: { changed: outcome.textEdits.length } satisfies Checked });
+                else writer.write({ type: "tool-output-available", toolCallId, output: { changed: outcome.outcome === "edited" ? outcome.textEdits.length : 0 } satisfies Checked });
               },
             },
             { model, signal: abortSignal },
@@ -256,6 +266,7 @@ export function editTransport({ model, program, script }: { model: LanguageModel
           }
           const before = errorsBefore(program);
           const outcome = program.edit(answer.edits);
+          if (unchanged(outcome)) return say(WORDS.unchanged);
           if (outcome.outcome !== "edited") return say(WORDS.failed);
           const notices = noticesOf(outcome, before);
           writer.write({

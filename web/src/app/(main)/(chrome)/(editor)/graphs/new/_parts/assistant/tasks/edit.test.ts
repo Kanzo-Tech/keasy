@@ -151,16 +151,15 @@ describe("the Assistant", () => {
       expect(words(chunks)).toMatch(/fossil notes what it leaves unwritten:\n- .*name/);
     });
 
-    it("refuses a change that changes nothing, and announces none", async () => {
-      const chunks = await ask(
-        "translate the mounts' names into Japanese",
-        { meaning: "Translate the names", edits: [{ action: "iri", type: "Mount", template: "http://ex.org/{id}" }] },
-        { reply: "fossil tags a text's language; it does not translate it." },
-      );
-      expect(errorsIn(chunks).map((c) => ("errorText" in c ? c.errorText : ""))).toEqual([
-        '`iri Mount "http://ex.org/{id}"` changes nothing: the program already says this',
-      ]);
+    it("answers that a change already made is made, at the first try, and announces no change", async () => {
+      const chunks = await ask("the mounts' names are in Spanish", {
+        meaning: "The mounts' names are Spanish",
+        edits: [{ action: "language", field: "Mount.name", language: "es" }],
+      });
+      expect(errorsIn(chunks)).toEqual([]);
+      expect(chunks.filter((c) => c.type === "tool-output-available")).toHaveLength(1);
       expect(chunks.some((c) => c.type === "data-change")).toBe(false);
+      expect(words(chunks)).toBe("The program already does that: there is nothing to change.");
     });
   });
 });

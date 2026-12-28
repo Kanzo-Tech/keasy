@@ -13,12 +13,12 @@ import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useExternalModel, useModelLoad, useWorkspaceModel } from "@/lib/ai";
+import { useModelLoad, useWorkspaceModel } from "@/lib/ai";
 import { coded } from "@/lib/errors";
 import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { Backing, DeeperNotice, DeeperToggle } from "./ask-mode";
+import { type AskModel, Backing, DeeperNotice, ModelPicker } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -33,21 +33,29 @@ import { DockEmpty } from "./dock-empty";
  * Nothing here writes SQL, and neither does the model: it fills a spec, and the graph's `match` reads it.
  */
 export function AskPanel() {
-  // *Deeper*: off, Ask answers in this browser; on, the workspace's agent does, when there is one.
-  const [deeper, setDeeper] = useState(false);
+  // The model picked in the composer: the one in this browser until the person picks the workspace's.
+  const [picked, setPicked] = useState<AskModel>("browser");
   return (
     <Suspense fallback={<ChatSkeleton className="p-2" empty={<AskEmpty />} />}>
-      <Asked deeper={deeper} onDeeper={setDeeper} />
+      <Asked onPicked={setPicked} picked={picked} />
     </Suspense>
   );
 }
 
-function Asked({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
+interface Picking {
+  picked: AskModel;
+  onPicked: (picked: AskModel) => void;
+}
+
+/** The browser's model, by the name its build is listed under (`public/models/app-config.json`). */
+const BROWSER_MODEL = "Qwen3-4B";
+
+function Asked({ picked, onPicked }: Picking) {
   const model = useWorkspaceModel();
-  return deeper && model ? (
-    <DeeperChat deeper={deeper} model={model} onDeeper={onDeeper} />
+  return picked === "workspace" && model ? (
+    <DeeperChat model={model} onPicked={onPicked} picked={picked} />
   ) : (
-    <AskChat deeper={deeper} onDeeper={onDeeper} />
+    <AskChat onPicked={onPicked} picked={picked} />
   );
 }
 
@@ -87,13 +95,12 @@ function QueryStep(part: ToolPart) {
 }
 
 /**
- * *Deeper* on: Ask's agent (`askAgent`) on the workspace's model, in the same chat — each statement
+ * The workspace's model picked: Ask's agent (`askAgent`) on the workspace's model, in the same chat — each statement
  * it writes in its frame with the rows it read, and under each answer the figures no query read.
  */
-function DeeperChat({ deeper, onDeeper, model }: { deeper: boolean; onDeeper: (deeper: boolean) => void; model: Parameters<typeof useGraphAgent>[0] }) {
+function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<typeof useGraphAgent>[0] }) {
   const agent = useGraphAgent(model);
   const chat = useAgentChat(agent);
-  const external = useExternalModel();
   return (
     <div className="flex h-full min-h-0 flex-col" data-deeper="">
       <Chat
@@ -101,14 +108,7 @@ function DeeperChat({ deeper, onDeeper, model }: { deeper: boolean; onDeeper: (d
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
         className="p-2"
         context={
-          <>
-            <DeeperToggle deeper={deeper} onDeeper={onDeeper} />
-            {external && (
-              <Badge pill variant="outline">
-                {external.model}
-              </Badge>
-            )}
-          </>
+<ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
         }
         describe={describeProblem}
         empty={<DockEmpty icon={<MessageCircleIcon />}>Ask for an explanation or a relation across the graph.</DockEmpty>}
@@ -188,7 +188,8 @@ function SubsetPill() {
   );
 }
 
-function AskChat({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
+function AskChat({ picked, onPicked }: Picking) {
+  const deeper = picked === "workspace";
   const { chat, over } = useGraphAsk();
   // The download started when the graph opened (`usePreloadModel`); the badge says how it stands.
   const load = useModelLoad();
@@ -211,7 +212,7 @@ function AskChat({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boo
         data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
-            <DeeperToggle deeper={deeper} onDeeper={onDeeper} />
+            <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
             <ModelStatus />
             <SubsetPill />
           </>

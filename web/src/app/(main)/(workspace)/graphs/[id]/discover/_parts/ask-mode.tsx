@@ -1,6 +1,6 @@
 "use client";
 
-import { BrainIcon, CloudIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, CloudIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import type { UIMessage } from "ai";
 import {
   Alert,
@@ -8,42 +8,69 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  Toggle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
 } from "@kanzo-tech/ui";
 import { unbacked } from "@kanzo-tech/ai/data";
 import { useSession } from "@kanzo-tech/auth";
 import { Link } from "@kanzo-tech/navigation/next";
 import { useExternalModel } from "@/lib/ai";
 
+/** Which model answers: the one in this browser, or the workspace's. */
+export type AskModel = "browser" | "workspace";
+
 /**
- * *Deeper*, in Ask's composer: off, Ask answers on the model in this browser and nothing leaves it;
- * on, the workspace's model writes its own queries, as many as the question needs, and the question
- * leaves the browser. One optional control, as Claude's *Extended thinking* toggle sits under its
- * composer: a bigger model is the deeper thinking, so there is no second switch for it.
+ * **The model picker**, in Ask's composer, as Claude's and T3 Chat's sit under theirs: each model by
+ * its name, what it is good for, and whether the question stays in this browser. Picking the
+ * workspace's model is the deeper thinking — it writes its own queries, as many as the question
+ * needs — so there is no second switch for reasoning. The browser's model is the default, and the
+ * workspace's is offered only once an admin has set one (`DeeperNotice` says where).
  */
-export function DeeperToggle({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
+export function ModelPicker({ value, onValue, browser }: { value: AskModel; onValue: (value: AskModel) => void; browser: string }) {
+  const external = useExternalModel();
+  const label = value === "workspace" && external ? external.model : browser;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Toggle aria-label="Deeper" onPressedChange={onDeeper} pressed={deeper} size="sm" variant="outline">
-          <BrainIcon aria-hidden className="size-4" />
-          Deeper
-        </Toggle>
-      </TooltipTrigger>
-      <TooltipContent>
-        {deeper
-          ? "On: the workspace's model analyses across several queries. Your question leaves the browser."
-          : "Off: answered in this browser. Turn on for explanations and relations across tables, on the workspace's model."}
-      </TooltipContent>
-    </Tooltip>
+    <Menu positioning={{ placement: "top-start" }}>
+      <MenuTrigger asChild>
+        <Button aria-label="Model" size="sm" variant="outline">
+          {value === "workspace" ? <CloudIcon aria-hidden /> : <LockIcon aria-hidden />}
+          {label}
+          <ChevronDownIcon aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent className="w-80">
+        <MenuRadioGroup heading="Model" onValueChange={(details) => onValue(details.value as AskModel)} value={value}>
+          <MenuRadioItem value="browser">
+            <Choice name={browser} privacy="Private: runs in this browser" use="Charts, counts and lookups in what is in view" />
+          </MenuRadioItem>
+          <MenuRadioItem value="workspace">
+            <Choice
+              name={external?.model ?? "Workspace model"}
+              privacy={external ? `Leaves your browser, to ${new URL(external.base_url).host}` : "Not set up yet"}
+              use="Explanations and relations across tables, over several queries"
+            />
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function Choice({ name, use, privacy }: { name: string; use: string; privacy: string }) {
+  return (
+    <span className="flex flex-col gap-0.5 py-0.5">
+      <span className="font-medium">{name}</span>
+      <span className="text-muted-foreground text-xs">{use}</span>
+      <span className="text-muted-foreground text-xs">{privacy}</span>
+    </span>
   );
 }
 
 /**
- * What *Deeper* means, above the composer: where the question goes, what goes with it, and who sends
+ * What picking the workspace's model means, above the composer: where the question goes, what goes with it, and who sends
  * it — or, while the workspace has no external model, where an admin sets one. The question being
  * written stays in the composer either way.
  */
@@ -54,7 +81,7 @@ export function DeeperNotice() {
     return (
       <Alert variant="warning">
         <TriangleAlertIcon />
-        <AlertTitle>Deeper needs the workspace&apos;s model</AlertTitle>
+        <AlertTitle>The workspace has no model yet</AlertTitle>
         <AlertDescription>
           {admin
             ? "Set it in Settings. Until then, Ask answers in this browser."

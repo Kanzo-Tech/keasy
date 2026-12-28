@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { UIMessageChunk } from "ai";
 import { initFossilWasm, open, type FossilProgram } from "@fossil-lang/wasm";
 import { scriptedModel } from "@kanzo-tech/ai/testing";
-import { editTransport } from "./edit";
+import { editTransport, factsOf } from "./edit";
 
 /** The paper's example, fossil's: its program and the shapes it imports. */
 const SHAPES = `PREFIX ex:  <http://ex.org/>
@@ -73,5 +73,46 @@ describe("the Assistant", () => {
     const chunks = await ask("who is the oldest character?", { reply: "That is a question about the data: ask it in Discover." });
     expect(chunks.some((c) => c.type === "data-change" || c.type === "tool-input-available")).toBe(false);
     expect(chunks.filter((c) => c.type === "text-delta").map((c) => ("delta" in c ? c.delta : ""))).toEqual(["That is a question about the data: ask it in Discover."]);
+  });
+
+  it("takes an edit given twice as one, at the first try", async () => {
+    const twice = { action: "language", field: "Mount.name", language: "en" };
+    const chunks = await ask("the mounts' names are in English", { meaning: "The mounts' names are English", edits: [twice, twice] });
+    expect(chunks.filter((c) => c.type === "tool-output-error")).toEqual([]);
+    expect(chunks.filter((c) => c.type === "tool-output-available")).toHaveLength(1);
+    expect(chunks.some((c) => c.type === "data-change")).toBe(true);
+  });
+
+  it("tells the model each type's fields, the ones not filled, and the columns, from fossil's schema", () => {
+    const branch = (action: string, names: Record<string, string[]>) => ({
+      properties: { action: { enum: [action] }, ...Object.fromEntries(Object.entries(names).map(([k, v]) => [k, { enum: v }])) },
+    });
+    const schema = {
+      properties: {
+        edits: {
+          items: {
+            anyOf: [
+              branch("read", { field: ["Order.product", "Order.total"], column: ["Sales.product", "Sales.total_eur"] }),
+              branch("drop", { field: ["Order.product"] }),
+              branch("link", { field: ["Order.buyer"], column: ["Sales.product", "Sales.total_eur"] }),
+              branch("read", { field: ["Person.city", "Person.name"], column: ["People.city", "People.name"] }),
+              branch("drop", { field: ["Person.name"] }),
+              branch("iri", { type: ["Person"] }),
+            ],
+          },
+        },
+      },
+    };
+    expect(factsOf(schema)).toBe(
+      [
+        "The types and their fields:",
+        "- Order: buyer (a link, not filled), product, total (not filled)",
+        "- Person: city (not filled), name",
+        "",
+        "The columns each type's rows have:",
+        "- Order: Sales.product, Sales.total_eur",
+        "- Person: People.city, People.name",
+      ].join("\n"),
+    );
   });
 });

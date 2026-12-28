@@ -84,7 +84,8 @@ export function EditChat({
         placeholder: "Ask for a change to the program…",
         worked: (calls) => {
           const n = calls.edit ?? 0;
-          return n > 1 ? `Took ${n} tries for fossil to accept it` : "Checked by fossil";
+          // Said of every answer, accepted or not: `worked` hears the calls, not how they ended.
+          return n > 1 ? `Checked by fossil, ${n} tries` : "Checked by fossil";
         },
       }}
     />

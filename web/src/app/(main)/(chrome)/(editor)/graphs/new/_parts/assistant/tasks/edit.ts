@@ -57,19 +57,80 @@ export function findingsOf(outcome: EditOutcome): Finding<string>[] {
     .map((d) => ({ severity: "violation" as const, rule: { id: d.code, label: d.title }, message: `Line ${d.range.start.line + 1}: ${d.message}`, place: "/edits" }));
 }
 
+/** One branch of the schema's `edits` items: an action, and the names it may take. */
+interface Branch {
+  properties: { action: { enum: [string] }; field?: { enum: string[] }; column?: { enum: string[] }; type?: { enum: string[] } };
+}
+
+/**
+ * What the schema holds, as the prompt says it: each type's fields, which are filled, and the
+ * columns its rows have. WebLLM holds the answer to the schema by grammar and never shows it to the
+ * model, so without this the model meets the names only as tokens it may sample, and a field no
+ * mapping writes yet (the one most requests are about) is a name it has never read. Read from the
+ * schema fossil narrowed, so every name here is one fossil gave, and the bench's prompt is what it
+ * restores (assistbench `agent2.py`, 17 of 24 with Qwen3 4B).
+ */
+export function factsOf(schema: Record<string, unknown>): string {
+  const edits = (schema.properties as { edits?: { items?: { anyOf?: Branch[] } } } | undefined)?.edits;
+  const types = new Map<string, { fields: Set<string>; filled: Set<string>; links: Set<string>; columns: Set<string> }>();
+  const of = (type: string) => {
+    if (!types.has(type)) types.set(type, { fields: new Set(), filled: new Set(), links: new Set(), columns: new Set() });
+    return types.get(type)!;
+  };
+  for (const { properties: p } of edits?.items?.anyOf ?? []) {
+    const action = p.action.enum[0];
+    for (const field of p.field?.enum ?? []) {
+      const [type, name] = field.split(".");
+      const facts = of(type);
+      facts.fields.add(name);
+      if (action === "drop") facts.filled.add(name);
+      if (action === "link") facts.links.add(name);
+      for (const column of p.column?.enum ?? []) facts.columns.add(column);
+    }
+    for (const type of p.type?.enum ?? []) for (const column of p.column?.enum ?? []) of(type).columns.add(column);
+  }
+  const sorted = (names: Set<string>) => [...names].sort();
+  const fields = [...types].map(
+    ([type, f]) =>
+      `- ${type}: ${sorted(f.fields)
+        .map((name) => {
+          const notes = [...(f.links.has(name) ? ["a link"] : []), ...(f.filled.has(name) ? [] : ["not filled"])];
+          return notes.length > 0 ? `${name} (${notes.join(", ")})` : name;
+        })
+        .join(", ")}`,
+  );
+  const columns = [...types].filter(([, f]) => f.columns.size > 0).map(([type, f]) => `- ${type}: ${sorted(f.columns).join(", ")}`);
+  return [
+    "The types and their fields:",
+    ...fields,
+    ...(columns.length > 0 ? ["", "The columns each type's rows have:", ...columns] : []),
+  ].join("\n");
+}
+
 export const editTask = defineTask<EditInput, EditAnswer, Record<string, unknown>>({
   name: "edit",
+  // The bench's words (assistbench `agent2.py`): each action by its effect, since the schema that
+  // names them is the grammar's and the model never reads it.
   instructions: [
-    "You change a fossil program, which fills the fields of RDF types from the columns of its sources.",
-    "Answer with the edits that make the change the person asks for. Each edit names a type's field and applies to every mapping of that type.",
-    "Write `meaning` first: one sentence saying what the person wants.",
-    "If the request is a question about the data, asks for an explanation, or is too vague to be one change, answer with `reply`, in words, and make no edit.",
+    "You edit a fossil program, which fills the fields of RDF types from source columns. Every edit names a type's field, and applies to every place the program fills that type.",
+    "",
+    "The edits:",
+    "- read: the field takes its value from this column. Adds the field, or changes the column it reads.",
+    "- drop: the field is no longer filled.",
+    "- link: the field points to another thing, identified by this column.",
+    "- language: the text in this field IS ALREADY written in this language (two letters). It tags the text; it never translates.",
+    "- keep: keep only the rows where the column compares to the value.",
+    "- iri: change the IRI template of a type.",
+    "",
+    "Make each edit once, and only the edits the request asks for.",
+    "Start every answer that edits with `meaning`: one sentence saying what the person wants.",
+    "If the request is a question about the data, asks for an explanation, or is too vague to be one edit, answer with `reply`, in words, and make no edit.",
   ].join("\n"),
   context: ({ program, script }) => {
     program.update(script);
     return program.editSchema();
   },
-  prompt: ({ request, script }) => `The program:\n\`\`\`fossil\n${script}\`\`\`\n\nThe request: ${request}`,
+  prompt: ({ request, script }, schema) => `The program:\n\`\`\`fossil\n${script}\`\`\`\n\n${factsOf(schema)}\n\nThe request: ${request}`,
   output: (_, schema) => jsonSchema<EditAnswer>({ anyOf: [schema, REPLY] }),
   verify: [
     (answer, { program, onCheck }) => {
@@ -145,7 +206,8 @@ export function editTransport({ model, program, script }: { model: LanguageModel
           if (isReply(answer)) return say(answer.reply);
           if (!proposal.verdict.ok) {
             const findings = "findings" in proposal.verdict ? proposal.verdict.findings : [];
-            return say([WORDS.failed, ...findings.map((f) => `- ${f.message}`)].join("\n"));
+            // Each reason once: the transcript's steps already show it at every try that met it.
+            return say([WORDS.failed, ...new Set(findings.map((f) => `- ${f.message}`))].join("\n"));
           }
           const outcome = program.edit(answer.edits);
           if (outcome.outcome !== "edited") return say(WORDS.failed);

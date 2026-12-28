@@ -172,5 +172,11 @@ describe("the Assistant", () => {
       expect(words(chunks)).toBe("No change: the program already says Mount.name is tagged @es. If that is not what you meant, say it another way.");
       expect(words(chunks)).not.toMatch(/already does that/);
     });
+
+    it("says an edit the model repeated once, as fossil counts it", async () => {
+      const again = { action: "language", field: "Mount.name", language: "es" };
+      const chunks = await ask("Fill each character's age from the age column.", { meaning: "Fill the characters' age", edits: [again, again, again] });
+      expect(words(chunks)).toBe("No change: the program already says Mount.name is tagged @es. If that is not what you meant, say it another way.");
+    });
   });
 });

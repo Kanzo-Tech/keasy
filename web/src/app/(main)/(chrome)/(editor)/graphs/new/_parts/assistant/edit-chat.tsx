@@ -24,14 +24,17 @@ const requestOf = (message: UIMessage, messages: readonly UIMessage[]) => {
 /** «los nombres de las monturas…»: a request, short enough for a checkpoint's line. */
 const quoted = (request: string) => `“${request.length > 32 ? `${request.slice(0, 32).trimEnd()}…` : request}”`;
 
-/** A check's step, opened: the edits in words, and what fossil said of them. */
+/**
+ * A check's step, opened: the edits in words, and what fossil said of them. Each once, as fossil
+ * takes an edit given twice as one edit (`apply_edits`), however often the model wrote it.
+ */
 const editStep = (part: ToolPart) => {
   const edits = (part.input as { edits?: Edit[] } | undefined)?.edits ?? [];
   const checked = part.state === "output-available" ? (part.output as Checked) : undefined;
   return (
     <>
       <ToolInput label="Edits">
-        <p className="whitespace-pre-line">{edits.map(said).join("\n")}</p>
+        <p className="whitespace-pre-line">{[...new Set(edits.map(said))].join("\n")}</p>
       </ToolInput>
       <ToolOutput label="fossil">{checked && (checked.changed > 0 ? "Applied and checked" : "Already in the program")}</ToolOutput>
     </>

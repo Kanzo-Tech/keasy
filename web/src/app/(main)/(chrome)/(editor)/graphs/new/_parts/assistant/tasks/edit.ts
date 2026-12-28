@@ -288,7 +288,9 @@ export function editTransport({ model, program, script }: { model: LanguageModel
           }
           const before = errorsBefore(program);
           const outcome = program.edit(answer.edits);
-          if (unchanged(outcome)) return say(WORDS.unchanged(answer.edits));
+          // fossil's refusals, not the answer's list: fossil makes an edit given twice one edit, so each
+          // is said once however often the model wrote it.
+          if (unchanged(outcome) && outcome.outcome === "refused") return say(WORDS.unchanged(outcome.refused.map((r) => answer.edits[r.edit])));
           if (outcome.outcome !== "edited") return say(WORDS.failed);
           const notices = noticesOf(outcome, before);
           writer.write({

@@ -108,9 +108,10 @@ function QueryStep(part: ToolPart) {
 
 /** A step's line: what its query looked for, as the model titled it; a lookup says what it looked up. */
 function stepLabel(part: ToolPart) {
-  const input = part.input as { title?: string; words?: string } | undefined;
+  const input = part.input as { title?: string; words?: string; reading?: string } | undefined;
   if (part.type === "tool-query") return input?.title ?? "Writing a query";
   if (part.type === "tool-find") return input?.words ? `Looked up «${input.words}»` : "Looking up a value";
+  if (part.type === "tool-show") return input?.reading ? `Charted «${input.reading}»` : "Drawing a chart";
   return undefined;
 }
 
@@ -119,8 +120,9 @@ function stepLabel(part: ToolPart) {
  * Its work is one line that folds itself once the answer begins (`Chat`'s fold, as Databricks Genie's
  * *Analysis* and Hex's threads fold theirs): while it works, the line says what it is looking for;
  * done, *Ran 5 queries*, and each query is a step titled by what it looked for, its SQL and rows a
- * press away. The answer is drawn whole under it — its words, then the chart it showed (`show`), the
- * `AnswerCard` every Ask answer is, which goes on the dashboard as any other does.
+ * press away; a chart it draws (`show`) is a step too. The answer is one stretch of words under it,
+ * streamed, with each chart where the words place it: the `AnswerCard` every Ask answer is, which goes
+ * on the dashboard as any other does.
  */
 function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<typeof useGraphAgent>[0] }) {
   const agent = useGraphAgent(model);

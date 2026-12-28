@@ -98,7 +98,8 @@ export interface Checked {
 
 /** The words of the Assistant's replies. */
 const WORDS = {
-  changed: (n: number) => `${n === 1 ? "One change" : `${n} changes`} in the program. Keep or undo ${n === 1 ? "it" : "each"} there.`,
+  // No count: fossil's text edits are not the diff's chunks, and the editor counts those itself.
+  changed: "The change is in the editor: keep or undo it there.",
   failed: "I couldn't make that change in a way fossil accepts:",
 };
 
@@ -114,6 +115,8 @@ export function editTransport({ model, program, script }: { model: LanguageModel
       const request = (last?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
       const original = script();
       return createUIMessageStream({
+        // The stream runs in the page, so its failure is the person's to read, not a server's to hide.
+        onError: (error) => (error instanceof Error ? error.message : String(error)),
         execute: async ({ writer }) => {
           let calls = 0;
           const say = (text: string) => {
@@ -150,7 +153,7 @@ export function editTransport({ model, program, script }: { model: LanguageModel
             type: "data-change",
             data: { meaning: answer.meaning, original, text: outcome.text, textEdits: outcome.textEdits } satisfies Change,
           });
-          say(`${answer.meaning}\n\n${WORDS.changed(outcome.textEdits.length)}`);
+          say(`${answer.meaning}\n\n${WORDS.changed}`);
         },
       }) as ReadableStream<UIMessageChunk>;
     },

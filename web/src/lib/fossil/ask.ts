@@ -2,9 +2,11 @@
 
 import { useMemo } from "react";
 import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { useAskChat } from "@kanzo-tech/ai/data";
+import { askAgent, useAskChat } from "@kanzo-tech/ai/data";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type { LanguageModel } from "ai";
 import { useModel } from "@/lib/ai";
-import { useAttachedGraph } from "./graph";
+import { graphKey, useAttachedGraph } from "./graph";
 
 /**
  * Ask over the graph in scope (`GraphScope`): Discover's panel over a graph, and the assistant's
@@ -20,4 +22,19 @@ export function useGraphAsk() {
   const chat = useAskChat({ model, engine, graph, selection });
   const over = useMemo(() => ({ graph, engine }), [graph, engine]);
   return { chat, over };
+}
+
+/**
+ * Ask's agent over the graph in scope, on `model` — the workspace's, when a person turns on *Deeper*:
+ * it writes its own queries over the graph's tables, as many as the question needs, and answers in
+ * words. Made once per graph and model; it reads the graph's commonest values first, for its
+ * instructions.
+ */
+export function useGraphAgent(model: LanguageModel) {
+  const { name: catalog, engine, graph } = useAttachedGraph();
+  return useSuspenseQuery({
+    queryKey: [...graphKey(catalog), "agent", (model as { modelId?: string }).modelId ?? ""],
+    queryFn: () => askAgent({ model, graph, engine }),
+    staleTime: Infinity,
+  }).data;
 }

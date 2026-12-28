@@ -123,18 +123,22 @@ function relayModel(model: string): LanguageModel {
 }
 
 /**
- * The model, for a screen that asks it: the external one when the workspace has one, else the page's.
- * A call made while the page's model loads waits for the load.
+ * The page's model, for a screen that asks it: always the one in this browser, so a question asked
+ * here stays here. A call made while it loads waits for the load. The workspace's model is asked only
+ * when a person turns on *Deeper* (`useWorkspaceModel`), never in its place.
  */
 export function useModel(): LanguageModel {
-  const external = useExternalModel();
-  const name = external?.model;
   return useMemo(() => {
     if (typeof window === "undefined") return localModel();
-    if (name) return relayModel(name);
     provide();
     return localModel();
-  }, [name]);
+  }, []);
+}
+
+/** The workspace's external model through the relay, or `null` while the workspace has none. */
+export function useWorkspaceModel(): LanguageModel | null {
+  const name = useExternalModel()?.model;
+  return useMemo(() => (name && typeof window !== "undefined" ? relayModel(name) : null), [name]);
 }
 
 /** Starts the download and load now — or again, after a failure: a retry's action. */

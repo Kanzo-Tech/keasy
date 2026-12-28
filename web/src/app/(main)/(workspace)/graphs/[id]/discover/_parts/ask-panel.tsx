@@ -6,19 +6,19 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
 import { useClauses } from "@kanzo-tech/analytics";
 import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { Badge, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
+import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { clauseLabel } from "@kanzo-tech/mosaic";
-import { Chat, ChatSkeleton } from "@kanzo-tech/ai";
+import { Chat, ChatSkeleton, useAgentChat, type ToolPart } from "@kanzo-tech/ai";
 import { askEdit, askOffers } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useModelLoad } from "@/lib/ai";
+import { useExternalModel, useModelLoad, useWorkspaceModel } from "@/lib/ai";
 import { coded } from "@/lib/errors";
-import { useGraphAsk } from "@/lib/fossil/ask";
+import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { AgentNotice, AskModePicker, type AskMode } from "./ask-mode";
+import { Backing, DeeperNotice, DeeperToggle } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -33,10 +33,91 @@ import { DockEmpty } from "./dock-empty";
  * Nothing here writes SQL, and neither does the model: it fills a spec, and the graph's `match` reads it.
  */
 export function AskPanel() {
+  // *Deeper*: off, Ask answers in this browser; on, the workspace's agent does, when there is one.
+  const [deeper, setDeeper] = useState(false);
   return (
     <Suspense fallback={<ChatSkeleton className="p-2" empty={<AskEmpty />} />}>
-      <AskChat />
+      <Asked deeper={deeper} onDeeper={setDeeper} />
     </Suspense>
+  );
+}
+
+function Asked({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
+  const model = useWorkspaceModel();
+  return deeper && model ? (
+    <DeeperChat deeper={deeper} model={model} onDeeper={onDeeper} />
+  ) : (
+    <AskChat deeper={deeper} onDeeper={onDeeper} />
+  );
+}
+
+/** One statement the agent ran, as it wrote it, and the first rows it read back. */
+function QueryStep(part: ToolPart) {
+  const sql = (part.input as { sql?: string } | undefined)?.sql;
+  const output = part.state === "output-available" ? (part.output as { rows?: Record<string, unknown>[]; count?: number; refused?: string }) : undefined;
+  const rows = output?.rows ?? [];
+  const columns = Object.keys(rows[0] ?? {});
+  return (
+    <div className="flex flex-col gap-2">
+      {sql && <code className="block whitespace-pre-wrap break-words text-muted-foreground text-xs">{sql}</code>}
+      {output?.refused && <p className="text-destructive text-xs">{output.refused}</p>}
+      {rows.length > 0 && (
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              {columns.map((c) => (
+                <TableHead key={c}>{c}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.slice(0, 5).map((row, i) => (
+              <TableRow key={i}>
+                {columns.map((c) => (
+                  <TableCell key={c}>{String(row[c])}</TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {output?.count !== undefined && <p className="text-muted-foreground text-xs">{output.count} rows</p>}
+    </div>
+  );
+}
+
+/**
+ * *Deeper* on: Ask's agent (`askAgent`) on the workspace's model, in the same chat — each statement
+ * it writes in its frame with the rows it read, and under each answer the figures no query read.
+ */
+function DeeperChat({ deeper, onDeeper, model }: { deeper: boolean; onDeeper: (deeper: boolean) => void; model: Parameters<typeof useGraphAgent>[0] }) {
+  const agent = useGraphAgent(model);
+  const chat = useAgentChat(agent);
+  const external = useExternalModel();
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-deeper="">
+      <Chat
+        after={(message, messages) => <Backing message={message} messages={messages} />}
+        chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
+        className="p-2"
+        context={
+          <>
+            <DeeperToggle deeper={deeper} onDeeper={onDeeper} />
+            {external && (
+              <Badge pill variant="outline">
+                {external.model}
+              </Badge>
+            )}
+          </>
+        }
+        describe={describeProblem}
+        empty={<DockEmpty icon={<MessageCircleIcon />}>Ask for an explanation or a relation across the graph.</DockEmpty>}
+        notice={<DeeperNotice />}
+        proposals={[]}
+        tools={{ query: (part) => <QueryStep {...part} /> }}
+        translations={{ placeholder: "Ask why, or how things relate…" }}
+      />
+    </div>
   );
 }
 
@@ -107,7 +188,7 @@ function SubsetPill() {
   );
 }
 
-function AskChat() {
+function AskChat({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
   const { chat, over } = useGraphAsk();
   // The download started when the graph opened (`usePreloadModel`); the badge says how it stands.
   const load = useModelLoad();
@@ -116,7 +197,6 @@ function AskChat() {
   useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), load.state === "ready");
   const starters = useStarters();
   const adding = useAdding();
-  const [mode, setMode] = useState<AskMode>("search");
 
   return (
     // `data-model`: how the model's load stands, which a harness waits on before it asks.
@@ -131,8 +211,8 @@ function AskChat() {
         data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
-            <AskModePicker mode={mode} onMode={setMode} />
-            {mode === "search" && <ModelStatus />}
+            <DeeperToggle deeper={deeper} onDeeper={onDeeper} />
+            <ModelStatus />
             <SubsetPill />
           </>
         }
@@ -140,10 +220,9 @@ function AskChat() {
         // An offer is sent as Ask's spec, as it is: a starter is not re-asked of the model.
         message={askEdit}
         // The offers are read off the schema, with no model: a failure is theirs, whatever the model's state.
-        notice={mode === "agent" ? <AgentNotice /> : starters.failure}
-        proposing={mode === "search" && starters.proposing}
-        // The Agent writes its own queries: no pills, and in their place what choosing it sends where.
-        proposals={mode === "search" ? starters.proposals : []}
+        notice={deeper ? <DeeperNotice /> : starters.failure}
+        proposing={!deeper && starters.proposing}
+        proposals={deeper ? [] : starters.proposals}
         translations={{ placeholder: "Ask in English about your data…" }}
       />
     </div>

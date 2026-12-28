@@ -1,67 +1,64 @@
 "use client";
 
-import { Link } from "@kanzo-tech/navigation/next";
-import { CloudIcon, MonitorSmartphoneIcon, TriangleAlertIcon } from "lucide-react";
+import { BrainIcon, CloudIcon, TriangleAlertIcon } from "lucide-react";
+import type { UIMessage } from "ai";
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
   Button,
-  SegmentGroup,
-  SegmentGroupIndicator,
-  SegmentGroupItem,
-  SegmentGroupItemText,
+  Toggle,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@kanzo-tech/ui";
-import { useExternalModel } from "@/lib/ai";
+import { unbacked } from "@kanzo-tech/ai/data";
 import { useSession } from "@kanzo-tech/auth";
-
-/** Who decides Ask's steps: the loop, on the model in the page, or the model, on the workspace's. */
-export type AskMode = "search" | "agent";
+import { Link } from "@kanzo-tech/navigation/next";
+import { useExternalModel } from "@/lib/ai";
 
 /**
- * The two ways Ask answers, side by side in the composer: *Search* on the model in this browser, and
- * *Agent* on the workspace's external model. Both are the same loop over the same tools; only the
- * model and who picks the next step change, so this is a choice of where the question goes, and it
- * says so.
+ * *Deeper*, in Ask's composer: off, Ask answers on the model in this browser and nothing leaves it;
+ * on, the workspace's model writes its own queries, as many as the question needs, and the question
+ * leaves the browser. One optional control, as Claude's *Extended thinking* toggle sits under its
+ * composer: a bigger model is the deeper thinking, so there is no second switch for it.
  */
-export function AskModePicker({ mode, onMode }: { mode: AskMode; onMode: (mode: AskMode) => void }) {
+export function DeeperToggle({ deeper, onDeeper }: { deeper: boolean; onDeeper: (deeper: boolean) => void }) {
   return (
-    <SegmentGroup
-      aria-label="How Ask answers"
-      onValueChange={(d) => d.value && onMode(d.value as AskMode)}
-      value={mode}
-    >
-      <SegmentGroupIndicator />
-      <SegmentGroupItem value="search">
-        <MonitorSmartphoneIcon aria-hidden className="size-4" />
-        <SegmentGroupItemText>Search</SegmentGroupItemText>
-      </SegmentGroupItem>
-      <SegmentGroupItem value="agent">
-        <CloudIcon aria-hidden className="size-4" />
-        <SegmentGroupItemText>Agent</SegmentGroupItemText>
-      </SegmentGroupItem>
-    </SegmentGroup>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Toggle aria-label="Deeper" onPressedChange={onDeeper} pressed={deeper} size="sm" variant="outline">
+          <BrainIcon aria-hidden className="size-4" />
+          Deeper
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent>
+        {deeper
+          ? "On: the workspace's model analyses across several queries. Your question leaves the browser."
+          : "Off: answered in this browser. Turn on for explanations and relations across tables, on the workspace's model."}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
 /**
- * What choosing *Agent* means, above the composer: where the question goes, what goes with it, and
- * who sends it — or, while the workspace has no external model, where an admin sets one. The question
- * being written stays in the composer either way.
+ * What *Deeper* means, above the composer: where the question goes, what goes with it, and who sends
+ * it — or, while the workspace has no external model, where an admin sets one. The question being
+ * written stays in the composer either way.
  */
-export function AgentNotice() {
+export function DeeperNotice() {
   const external = useExternalModel();
   const admin = useSession().can("admin");
   if (!external)
     return (
       <Alert variant="warning">
         <TriangleAlertIcon />
-        <AlertTitle>The Agent has no model yet</AlertTitle>
+        <AlertTitle>Deeper needs the workspace&apos;s model</AlertTitle>
         <AlertDescription>
           {admin
-            ? "Set the workspace's model in Settings. Your question stays here."
-            : "An admin sets the workspace's model in Settings. Your question stays here."}
+            ? "Set it in Settings. Until then, Ask answers in this browser."
+            : "An admin sets it in Settings. Until then, Ask answers in this browser."}
         </AlertDescription>
         {admin && (
           <AlertAction>
@@ -82,6 +79,33 @@ export function AgentNotice() {
           <strong>{new URL(external.base_url).host}</strong> ({external.model}), through keasy&apos;s server.
         </p>
       </AlertDescription>
+    </Alert>
+  );
+}
+
+const textOf = (message: UIMessage) =>
+  message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+
+/**
+ * Under each of the agent's answers: the figures it wrote that no query read (`unbacked`), or that
+ * every one was read. The question it answers is the person's message before it.
+ */
+export function Backing({ message, messages }: { message: UIMessage; messages: readonly UIMessage[] }) {
+  const at = messages.indexOf(message);
+  const question = [...messages.slice(0, at)].reverse().find((m) => m.role === "user");
+  const outputs = message.parts.flatMap((part) =>
+    "output" in part && (part as { state?: string }).state === "output-available" ? [(part as { output: unknown }).output] : [],
+  );
+  const text = textOf(message);
+  if (!text) return null;
+  const loose = unbacked(text, question ? textOf(question) : "", outputs);
+  if (loose.length === 0)
+    return <p className="text-muted-foreground text-xs">Every figure above was read by one of its queries.</p>;
+  return (
+    <Alert variant="warning">
+      <TriangleAlertIcon />
+      <AlertTitle>No query read {loose.map((n: string) => `«${n}»`).join(", ")}</AlertTitle>
+      <AlertDescription>Check it against the rows its queries read, above.</AlertDescription>
     </Alert>
   );
 }

@@ -18,7 +18,7 @@ import { coded } from "@/lib/errors";
 import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { type AskModel, DeeperNotice, ModelPicker, SentTo } from "./ask-mode";
+import { type AskModel, DeeperNotice, ModelPicker } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -136,7 +136,7 @@ function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<t
         context={
           <>
             <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
-            <SentTo />
+            <ModelStatus remote />
           </>
         }
         describe={describeProblem}

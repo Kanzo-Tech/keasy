@@ -1,12 +1,14 @@
 "use client";
 
 import { ChevronDownIcon, CloudIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import type React from "react";
 import type { UIMessage } from "ai";
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
+  Badge,
   Button,
   Menu,
   MenuContent,
@@ -35,22 +37,23 @@ export function ModelPicker({ value, onValue, browser }: { value: AskModel; onVa
   return (
     <Menu positioning={{ placement: "top-start" }}>
       <MenuTrigger asChild>
-        <Button aria-label="Model" size="sm" variant="outline">
+        <Button aria-label="Model" size="sm" variant="ghost">
           {value === "workspace" ? <CloudIcon aria-hidden /> : <LockIcon aria-hidden />}
           {label}
-          <ChevronDownIcon aria-hidden />
+          <ChevronDownIcon aria-hidden className="text-muted-foreground" />
         </Button>
       </MenuTrigger>
       <MenuContent className="w-80">
-        <MenuRadioGroup heading="Model" onValueChange={(details) => onValue(details.value as AskModel)} value={value}>
+        <MenuRadioGroup onValueChange={(details) => onValue(details.value as AskModel)} value={value}>
           <MenuRadioItem value="browser">
-            <Choice name={browser} privacy="Private: runs in this browser" use="Charts, counts and lookups in what is in view" />
+            <Choice icon={<LockIcon aria-hidden />} name={browser} summary="Fast answers and charts about what is in view." where="private" />
           </MenuRadioItem>
-          <MenuRadioItem value="workspace">
+          <MenuRadioItem disabled={!external} value="workspace">
             <Choice
+              icon={<CloudIcon aria-hidden />}
               name={external?.model ?? "Workspace model"}
-              privacy={external ? `Leaves your browser, to ${new URL(external.base_url).host}` : "Not set up yet"}
-              use="Explanations and relations across tables, over several queries"
+              summary={external ? "Thinks deeper: explains and relates across tables." : "An admin sets it in Settings."}
+              where="leaves"
             />
           </MenuRadioItem>
         </MenuRadioGroup>
@@ -59,12 +62,28 @@ export function ModelPicker({ value, onValue, browser }: { value: AskModel; onVa
   );
 }
 
-function Choice({ name, use, privacy }: { name: string; use: string; privacy: string }) {
+/** One model in the picker: its glyph, its name and where the question goes, and one line on what it is for. */
+function Choice({ icon, name, summary, where }: { icon: React.ReactNode; name: string; summary: string; where: "private" | "leaves" }) {
   return (
-    <span className="flex flex-col gap-0.5 py-0.5">
-      <span className="font-medium">{name}</span>
-      <span className="text-muted-foreground text-xs">{use}</span>
-      <span className="text-muted-foreground text-xs">{privacy}</span>
+    <span className="flex items-start gap-3 py-1">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground [&_svg]:size-4">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium">{name}</span>
+          {where === "private" ? (
+            <Badge pill variant="success">
+              Private
+            </Badge>
+          ) : (
+            <Badge pill variant="warning">
+              Leaves browser
+            </Badge>
+          )}
+        </span>
+        <span className="text-muted-foreground text-xs">{summary}</span>
+      </span>
     </span>
   );
 }

@@ -2011,6 +2011,7 @@
           "base_url",
           "model",
           "has_key",
+          "rows",
           "updated_by",
           "updated_at"
         ],
@@ -2023,6 +2024,12 @@
           },
           "model": {
             "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The rows of each query the model reads; the person sees them all.",
+            "minimum": 0
           },
           "updated_at": {
             "type": "string"
@@ -2992,6 +2999,16 @@
           "model": {
             "type": "string",
             "description": "The model to call, as the provider names it."
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The rows of each query the model reads, 1 to 1000. Left out, the stored\nnumber is kept, or 100.",
+            "maximum": 1000,
+            "minimum": 1
           }
         }
       },

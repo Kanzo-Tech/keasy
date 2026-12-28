@@ -9,7 +9,7 @@ import { useMosaic } from "@kanzo-tech/mosaic/react";
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { clauseLabel } from "@kanzo-tech/mosaic";
 import { Chat, ChatSkeleton, useAgentChat, type ToolPart } from "@kanzo-tech/ai";
-import { askEdit, askOffers } from "@kanzo-tech/ai/data";
+import { AnswerCard, askEdit, askOffers, type AskQueryInput, type AskQueryOutput, type AskShowOutput } from "@kanzo-tech/ai/data";
 import { askParts } from "@/components/ask-parts";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
@@ -18,7 +18,7 @@ import { coded } from "@/lib/errors";
 import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { type AskModel, Backing, DeeperNotice, ModelPicker } from "./ask-mode";
+import { type AskModel, DeeperNotice, ModelPicker, SentTo } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -59,63 +59,102 @@ function Asked({ picked, onPicked }: Picking) {
   );
 }
 
-/** One statement the agent ran, as it wrote it, and the first rows it read back. */
+/** A count of rows in words: *1 row*, *12 rows*, and *1,000+ rows* past the engine's cap (`readSql` reads one more). */
+const rowsOf = (count: number) => (count > CAP ? `${CAP.toLocaleString()}+ rows` : `${count.toLocaleString()} ${count === 1 ? "row" : "rows"}`);
+
+/** As many rows as a statement reads in the page: `readSql`'s cap. */
+const CAP = 1000;
+
+/**
+ * One statement the agent ran, opened from its step: the statement as it was written, then every row
+ * it read — all of them, though the model read only the first few (the line under it says how many
+ * it read) — in a frame that scrolls.
+ */
 function QueryStep(part: ToolPart) {
-  const sql = (part.input as { sql?: string } | undefined)?.sql;
-  const output = part.state === "output-available" ? (part.output as { rows?: Record<string, unknown>[]; count?: number; refused?: string }) : undefined;
-  const rows = output?.rows ?? [];
+  const sql = (part.input as Partial<AskQueryInput> | undefined)?.sql;
+  const output = part.state === "output-available" ? (part.output as AskQueryOutput) : undefined;
+  const rows = output && "rows" in output ? output.rows : [];
   const columns = Object.keys(rows[0] ?? {});
   return (
     <div className="flex flex-col gap-2">
       {sql && <code className="block whitespace-pre-wrap break-words text-muted-foreground text-xs">{sql}</code>}
-      {output?.refused && <p className="text-destructive text-xs">{output.refused}</p>}
+      {output && "refused" in output && <p className="text-destructive text-xs">{output.refused}</p>}
       {rows.length > 0 && (
-        <Table className="text-xs">
-          <TableHeader>
-            <TableRow>
-              {columns.map((c) => (
-                <TableHead key={c}>{c}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.slice(0, 5).map((row, i) => (
-              <TableRow key={i}>
+        <div className="max-h-64 overflow-auto">
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
                 {columns.map((c) => (
-                  <TableCell key={c}>{String(row[c])}</TableCell>
+                  <TableHead key={c}>{c}</TableHead>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row, i) => (
+                <TableRow key={i}>
+                  {columns.map((c) => (
+                    <TableCell key={c}>{String(row[c])}</TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
-      {output?.count !== undefined && <p className="text-muted-foreground text-xs">{output.count} rows</p>}
+      {output && "count" in output && <p className="text-muted-foreground text-xs">{rowsOf(output.count)}</p>}
     </div>
   );
 }
 
+/** A step's line: what its query looked for, as the model titled it; a lookup says what it looked up. */
+function stepLabel(part: ToolPart) {
+  const input = part.input as { title?: string; words?: string } | undefined;
+  if (part.type === "tool-query") return input?.title ?? "Writing a query";
+  if (part.type === "tool-find") return input?.words ? `Looked up «${input.words}»` : "Looking up a value";
+  return undefined;
+}
+
 /**
- * The workspace's model picked: Ask's agent (`askAgent`) on the workspace's model, in the same chat — each statement
- * it writes in its frame with the rows it read, and under each answer the figures no query read.
+ * The workspace's model picked: Ask's agent (`askAgent`) on the workspace's model, in the same chat.
+ * Its work is one line that folds itself once the answer begins (`Chat`'s fold, as Databricks Genie's
+ * *Analysis* and Hex's threads fold theirs): while it works, the line says what it is looking for;
+ * done, *Ran 5 queries*, and each query is a step titled by what it looked for, its SQL and rows a
+ * press away. The answer is drawn whole under it — its words, then the chart it showed (`show`), the
+ * `AnswerCard` every Ask answer is, which goes on the dashboard as any other does.
  */
 function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<typeof useGraphAgent>[0] }) {
   const agent = useGraphAgent(model);
   const chat = useAgentChat(agent);
+  const { graph } = useAttachedGraph();
+  const adding = useAdding();
   return (
     <div className="flex h-full min-h-0 flex-col" data-deeper="">
       <Chat
-        after={(message, messages) => <Backing message={message} messages={messages} />}
+        answers={["show"]}
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
         className="p-2"
         context={
-<ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
+          <>
+            <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
+            <SentTo />
+          </>
         }
         describe={describeProblem}
         empty={<DockEmpty icon={<MessageCircleIcon />}>Ask for an explanation or a relation across the graph.</DockEmpty>}
-        notice={<DeeperNotice />}
+        label={stepLabel}
         proposals={[]}
-        tools={{ query: (part) => <QueryStep {...part} /> }}
-        translations={{ placeholder: "Ask why, or how things relate…" }}
+        tools={{
+          query: (part) => <QueryStep {...part} />,
+          show: (part, { stopped }) => {
+            const output = part.state === "output-available" ? (part.output as AskShowOutput) : undefined;
+            if (!output || "refused" in output) return null;
+            return <AnswerCard answer={output} describe={describeProblem} graph={graph} stopped={stopped} {...(adding as object)} />;
+          },
+        }}
+        translations={{
+          placeholder: "Ask why, or how things relate…",
+          worked: ({ query = 0 }) => (query === 0 ? "Looked the values up" : `Ran ${query} ${query === 1 ? "query" : "queries"}`),
+        }}
       />
     </div>
   );

@@ -5,7 +5,7 @@ import { useMosaic } from "@kanzo-tech/mosaic/react";
 import { askAgent, useAskChat } from "@kanzo-tech/ai/data";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { LanguageModel } from "ai";
-import { useModel } from "@/lib/ai";
+import { useExternalModel, useModel } from "@/lib/ai";
 import { graphKey, useAttachedGraph } from "./graph";
 
 /**
@@ -32,9 +32,11 @@ export function useGraphAsk() {
  */
 export function useGraphAgent(model: LanguageModel) {
   const { name: catalog, engine, graph } = useAttachedGraph();
+  // As many rows of each query as the model reads: the admin's limit, said under the composer too.
+  const rows = useExternalModel()?.rows;
   return useSuspenseQuery({
-    queryKey: [...graphKey(catalog), "agent", (model as { modelId?: string }).modelId ?? ""],
-    queryFn: () => askAgent({ model, graph, engine }),
+    queryKey: [...graphKey(catalog), "agent", (model as { modelId?: string }).modelId ?? "", rows],
+    queryFn: () => askAgent({ model, graph, engine, rows }),
     staleTime: Infinity,
   }).data;
 }

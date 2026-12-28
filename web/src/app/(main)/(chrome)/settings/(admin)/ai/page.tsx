@@ -17,6 +17,12 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  NumberInput,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputLabel,
   PasswordInput,
   PasswordInputGroup,
   PasswordInputInput,
@@ -35,6 +41,7 @@ import { FormSkeleton, HeaderSkeleton } from "@/components/skeletons";
 import { $api, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { coded } from "@/lib/errors";
+import { hostOf, Shared } from "@/components/ai-shared";
 
 // The models Ask answers on. Search always runs on the model in each member's browser; the Agent
 // runs on an external OpenAI-compatible API the server holds the key of, set here. Both are the same
@@ -43,32 +50,22 @@ import { coded } from "@/lib/errors";
 
 type External = Schemas["AiModelView"];
 
-/** What the Agent sends, and through whom: said where the model is set, and again where it is chosen. */
-function Sent({ baseUrl }: { baseUrl: string }) {
-  let host = "";
-  try {
-    host = new URL(baseUrl).host;
-  } catch {
-    host = "this provider";
-  }
+/** What the Agent sends, and through whom: said in full here, where it is decided, and behind the line under Ask's composer. */
+function Sent({ baseUrl, rows }: { baseUrl: string; rows: number }) {
   return (
     <Alert variant="warning">
       <TriangleAlert />
       <AlertTitle>The Agent&apos;s questions leave the browser</AlertTitle>
       <AlertDescription>
-        <p>
-          When a member picks Agent, keasy&apos;s server sends <strong>{host}</strong>, with this key:
-        </p>
-        <ul className="list-disc ps-5">
-          <li>the question as they wrote it;</li>
-          <li>the graph&apos;s tables and columns, with each column&apos;s commonest values;</li>
-          <li>up to 20 rows of each query the Agent runs.</li>
-        </ul>
-        <p>The graph itself stays in the browser. Search sends nothing.</p>
+        <Shared host={hostOf(baseUrl)} rows={rows} />
       </AlertDescription>
     </Alert>
   );
 }
+
+/** The rows an admin may let each query send: `ai_model::ROWS` by default, `ROWS_MAX` at most. */
+const ROWS = 100;
+const ROWS_MAX = 1000;
 
 const META = { invalidates: ["/v1/ai/model"] } as const;
 
@@ -102,6 +99,7 @@ function Form({ external }: { external?: External }) {
   const [model, setModel] = useState(external?.model ?? "");
   const [apiKey, setApiKey] = useState("");
   const [removeKey, setRemoveKey] = useState(false);
+  const [rows, setRows] = useState(external?.rows ?? ROWS);
 
   const set = $api.useMutation("put", "/v1/ai/model", {
     meta: {
@@ -126,6 +124,7 @@ function Form({ external }: { external?: External }) {
   const body = () => ({
     base_url: baseUrl,
     model,
+    rows,
     ...(apiKey.trim() ? { api_key: apiKey } : removeKey ? { api_key: "" } : {}),
   });
   const save = () => set.mutate({ body: body() });
@@ -240,9 +239,29 @@ function Form({ external }: { external?: External }) {
                 />
                 <FieldDescription>The name the provider gives it.</FieldDescription>
               </Field>
+
+              <Field>
+                <NumberInput
+                  max={ROWS_MAX}
+                  min={1}
+                  onValueChange={(details) => Number.isFinite(details.valueAsNumber) && setRows(details.valueAsNumber)}
+                  value={String(rows)}
+                >
+                  <NumberInputLabel>Rows per query</NumberInputLabel>
+                  <NumberInputGroup className="max-w-40">
+                    <NumberInputInput />
+                    <NumberInputIncrement />
+                    <NumberInputDecrement />
+                  </NumberInputGroup>
+                </NumberInput>
+                <FieldDescription>
+                  How many rows of each query the Agent reads, from 1 to {ROWS_MAX}. The member sees every row in the
+                  browser; the model reads the first ones and is told how many there were.
+                </FieldDescription>
+              </Field>
             </FieldGroup>
 
-            <Sent baseUrl={baseUrl} />
+            <Sent baseUrl={baseUrl} rows={rows} />
           </SectionBody>
         </SectionRoot>
       </SectionBody>

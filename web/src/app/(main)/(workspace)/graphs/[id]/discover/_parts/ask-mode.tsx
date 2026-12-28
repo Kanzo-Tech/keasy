@@ -1,19 +1,21 @@
 "use client";
 
 import { CloudIcon, TriangleAlertIcon } from "lucide-react";
-import type { UIMessage } from "ai";
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
   Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@kanzo-tech/ui";
 import { ModelSelector, type ModelOption } from "@kanzo-tech/ai";
-import { unbacked } from "@kanzo-tech/ai/data";
 import { useSession } from "@kanzo-tech/auth";
 import { Link } from "@kanzo-tech/navigation/next";
 import { useExternalModel } from "@/lib/ai";
+import { hostOf, Shared } from "@/components/ai-shared";
 
 /** Which model answers: the one in this browser, or the workspace's. */
 export type AskModel = "browser" | "workspace";
@@ -40,69 +42,52 @@ export function ModelPicker({ value, onValue, browser }: { value: AskModel; onVa
 }
 
 /**
- * What picking the workspace's model means, above the composer: where the question goes, what goes with it, and who sends
- * it — or, while the workspace has no external model, where an admin sets one. The question being
- * written stays in the composer either way.
+ * While the workspace has no external model and a person picks it: where an admin sets one. The
+ * question being written stays in the composer.
  */
 export function DeeperNotice() {
-  const external = useExternalModel();
   const admin = useSession().can("admin");
-  if (!external)
-    return (
-      <Alert variant="warning">
-        <TriangleAlertIcon />
-        <AlertTitle>The workspace has no model yet</AlertTitle>
-        <AlertDescription>
-          {admin
-            ? "Set it in Settings. Until then, Ask answers in this browser."
-            : "An admin sets it in Settings. Until then, Ask answers in this browser."}
-        </AlertDescription>
-        {admin && (
-          <AlertAction>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/settings/ai">Open Settings</Link>
-            </Button>
-          </AlertAction>
-        )}
-      </Alert>
-    );
   return (
     <Alert variant="warning">
-      <CloudIcon />
-      <AlertTitle>This leaves your browser</AlertTitle>
+      <TriangleAlertIcon />
+      <AlertTitle>The workspace has no model yet</AlertTitle>
       <AlertDescription>
-        <p>
-          Your question, the graph&apos;s tables with their commonest values, and up to 20 rows of each query go to{" "}
-          <strong>{new URL(external.base_url).host}</strong> ({external.model}), through keasy&apos;s server.
-        </p>
+        {admin ? "Set it in Settings. Until then, Ask answers in this browser." : "An admin sets it in Settings. Until then, Ask answers in this browser."}
       </AlertDescription>
+      {admin && (
+        <AlertAction>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/settings/ai">Open Settings</Link>
+          </Button>
+        </AlertAction>
+      )}
     </Alert>
   );
 }
 
-const textOf = (message: UIMessage) =>
-  message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
-
 /**
- * Under each of the agent's answers: the figures it wrote that no query read (`unbacked`), or that
- * every one was read. The question it answers is the person's message before it.
+ * **Where a question to the workspace's model goes, said quietly beside it** — a line in the composer,
+ * in the composer's own grey, for as long as that model is picked: *Sent to api.anthropic.com ·
+ * What's shared*. Pressed — by pointer, keyboard or touch, which a hover card would not all take — it
+ * opens what is sent, to whom and the row limit (`Shared`, the same words Settings says in full). Not
+ * an alert: it is no warning but a fact of the pick, and the picker's cloud and its badge already
+ * say the model is not the browser's. Nothing while the workspace has no model (`DeeperNotice` says that).
  */
-export function Backing({ message, messages }: { message: UIMessage; messages: readonly UIMessage[] }) {
-  const at = messages.indexOf(message);
-  const question = [...messages.slice(0, at)].reverse().find((m) => m.role === "user");
-  const outputs = message.parts.flatMap((part) =>
-    "output" in part && (part as { state?: string }).state === "output-available" ? [(part as { output: unknown }).output] : [],
-  );
-  const text = textOf(message);
-  if (!text) return null;
-  const loose = unbacked(text, question ? textOf(question) : "", outputs);
-  if (loose.length === 0)
-    return <p className="text-muted-foreground text-xs">Every figure above was read by one of its queries.</p>;
+export function SentTo() {
+  const external = useExternalModel();
+  if (!external) return null;
+  const host = hostOf(external.base_url);
   return (
-    <Alert variant="warning">
-      <TriangleAlertIcon />
-      <AlertTitle>No query read {loose.map((n: string) => `«${n}»`).join(", ")}</AlertTitle>
-      <AlertDescription>Check it against the rows its queries read, above.</AlertDescription>
-    </Alert>
+    <Popover modal={false}>
+      <PopoverTrigger asChild>
+        <Button className="h-auto px-1 py-0 font-normal text-muted-foreground text-xs" size="sm" variant="link">
+          <CloudIcon aria-hidden className="size-3" />
+          Sent to {host} · What&apos;s shared
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="max-w-sm p-4">
+        <Shared host={host} rows={external.rows} />
+      </PopoverContent>
+    </Popover>
   );
 }

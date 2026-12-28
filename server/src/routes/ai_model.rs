@@ -35,6 +35,11 @@ pub struct SetAiModelRequest {
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Password, write_only)]
     pub api_key: Option<SecretString>,
+    /// The rows of each query the model reads, 1 to 1000. Left out, the stored
+    /// number is kept, or 100.
+    #[serde(default)]
+    #[schema(minimum = 1, maximum = 1000)]
+    pub rows: Option<u32>,
 }
 
 /// The longest model name taken: a provider's names are far shorter.
@@ -115,10 +120,23 @@ pub async fn set_ai_model(
 ) -> Result<impl IntoResponse, Refusal> {
     let base_url = base_url(&request.base_url, &state.ai_hosts)?;
     let model = model(&request.model)?;
+    if let Some(n) = request.rows
+        && !(1..=ai_model::ROWS_MAX).contains(&n)
+    {
+        return Err(Refusal::invalid_field(
+            "rows",
+            format!("from 1 to {}", ai_model::ROWS_MAX),
+        ));
+    }
     let db = &state.db;
     let conn = db.write().await;
+    let stored = ai_model::get(&conn, db.secret_key())?;
+    let rows = request
+        .rows
+        .or(stored.as_ref().map(|m| m.rows))
+        .unwrap_or(ai_model::ROWS);
     let api_key = match request.api_key {
-        None => ai_model::get(&conn, db.secret_key())?.and_then(|m| m.api_key),
+        None => stored.and_then(|m| m.api_key),
         Some(key) => {
             let key = key.expose_secret().trim();
             (!key.is_empty()).then(|| SecretString::from(key))
@@ -130,6 +148,7 @@ pub async fn set_ai_model(
         &base_url,
         &model,
         api_key.as_ref(),
+        rows,
         &caller.actor(),
     )?;
     let stored = ai_model::get(&conn, db.secret_key())?.ok_or_else(Refusal::internal)?;

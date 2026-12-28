@@ -357,6 +357,15 @@ CREATE TABLE ai_model (
     updated_by_name TEXT NOT NULL,
     updated_at      TEXT NOT NULL
 );
+
+-- How much of the data the external model reads of each query it runs: its
+-- first rows, at most this many. One row, or none for the default (100). A
+-- table of its own, not a column of ai_model: a workspace's database gains a
+-- table on update and keeps what it holds, where a changed table is refused.
+CREATE TABLE ai_shared (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    query_rows INTEGER NOT NULL CHECK (query_rows BETWEEN 1 AND 1000)
+);
 ";
 
 /// Every table and index a fresh database of `schema` holds.

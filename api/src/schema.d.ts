@@ -463,6 +463,11 @@ export interface components {
             base_url: string;
             has_key: boolean;
             model: string;
+            /**
+             * Format: int32
+             * @description The rows of each query the model reads; the person sees them all.
+             */
+            rows: number;
             updated_at: string;
             updated_by: components["schemas"]["Actor"];
         };
@@ -898,6 +903,12 @@ export interface components {
             base_url: string;
             /** @description The model to call, as the provider names it. */
             model: string;
+            /**
+             * Format: int32
+             * @description The rows of each query the model reads, 1 to 1000. Left out, the stored
+             *     number is kept, or 100.
+             */
+            rows?: number | null;
         };
         StorageCredentialsRequest: {
             access: components["schemas"]["Access"];

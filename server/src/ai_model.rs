@@ -16,6 +16,13 @@ use crate::sealing::{self, SecretKey};
 /// What the key is sealed to: a key copied into another table does not open.
 const AAD: &str = "ai-model";
 
+/// The rows of each query the model reads when an admin has set none: a
+/// breakdown by year, country or category arrives whole, a long list cut.
+pub const ROWS: u32 = 100;
+
+/// The most an admin may set: as many as a query reads in the page at all.
+pub const ROWS_MAX: u32 = 1000;
+
 /// The workspace's external model, its key open: the server's alone.
 pub struct AiModel {
     /// The root of the OpenAI-compatible API, without a trailing `/`.
@@ -24,6 +31,8 @@ pub struct AiModel {
     pub model: String,
     /// `None` for an endpoint that takes no key.
     pub api_key: Option<SecretString>,
+    /// The rows of each query the model reads: what of the data leaves with each step.
+    pub rows: u32,
     pub updated_by: Actor,
     pub updated_at: String,
 }
@@ -35,6 +44,8 @@ pub struct AiModelView {
     pub base_url: String,
     pub model: String,
     pub has_key: bool,
+    /// The rows of each query the model reads; the person sees them all.
+    pub rows: u32,
     pub updated_by: Actor,
     pub updated_at: String,
 }
@@ -45,6 +56,7 @@ impl AiModel {
             base_url: self.base_url.clone(),
             model: self.model.clone(),
             has_key: self.api_key.is_some(),
+            rows: self.rows,
             updated_by: self.updated_by.clone(),
             updated_at: self.updated_at.clone(),
         }
@@ -55,8 +67,9 @@ impl AiModel {
 pub fn get(conn: &Connection, key: &SecretKey) -> DbResult<Option<AiModel>> {
     let row = conn
         .query_row(
-            "SELECT base_url, model, api_key, updated_by, updated_by_name, updated_at
-             FROM ai_model WHERE id = 1",
+            "SELECT m.base_url, m.model, m.api_key, m.updated_by, m.updated_by_name, m.updated_at,
+                    s.query_rows
+             FROM ai_model m LEFT JOIN ai_shared s ON s.id = 1 WHERE m.id = 1",
             [],
             |r| {
                 Ok((
@@ -68,11 +81,12 @@ pub fn get(conn: &Connection, key: &SecretKey) -> DbResult<Option<AiModel>> {
                         name: r.get(4)?,
                     },
                     r.get::<_, String>(5)?,
+                    r.get::<_, Option<u32>>(6)?,
                 ))
             },
         )
         .optional()?;
-    row.map(|(base_url, model, sealed, updated_by, updated_at)| {
+    row.map(|(base_url, model, sealed, updated_by, updated_at, rows)| {
         let api_key = sealed
             .map(|blob| {
                 let plain =
@@ -86,6 +100,7 @@ pub fn get(conn: &Connection, key: &SecretKey) -> DbResult<Option<AiModel>> {
             base_url,
             model,
             api_key,
+            rows: rows.unwrap_or(ROWS),
             updated_by,
             updated_at,
         })
@@ -100,6 +115,7 @@ pub fn put(
     base_url: &str,
     model: &str,
     api_key: Option<&SecretString>,
+    rows: u32,
     by: &Actor,
 ) -> DbResult<()> {
     let sealed = api_key
@@ -124,11 +140,17 @@ pub fn put(
             crate::domain::now_iso8601()
         ],
     )?;
+    conn.execute(
+        "INSERT INTO ai_shared (id, query_rows) VALUES (1, ?1)
+         ON CONFLICT (id) DO UPDATE SET query_rows = excluded.query_rows",
+        params![rows],
+    )?;
     Ok(())
 }
 
 /// Remove the external model: the page's own answers again. Whether there was one.
 pub fn delete(conn: &Connection) -> DbResult<bool> {
+    conn.execute("DELETE FROM ai_shared WHERE id = 1", [])?;
     Ok(conn.execute("DELETE FROM ai_model WHERE id = 1", [])? > 0)
 }
 
@@ -164,6 +186,7 @@ mod tests {
             "https://api.openai.com/v1",
             "gpt-4o-mini",
             Some(&secret),
+            ROWS,
             &ana(),
         )
         .unwrap();
@@ -188,6 +211,7 @@ mod tests {
             "http://ollama:11434/v1",
             "qwen2.5:1.5b",
             None,
+            ROWS,
             &ana(),
         )
         .unwrap();
@@ -200,9 +224,10 @@ mod tests {
     fn setting_it_again_replaces_it_and_deleting_it_leaves_none() {
         let (conn, key) = (conn(), SecretKey::for_tests());
         let secret = SecretString::from("sk-1");
-        put(&conn, &key, "https://a/v1", "m1", Some(&secret), &ana()).unwrap();
-        put(&conn, &key, "https://b/v1", "m2", None, &ana()).unwrap();
+        put(&conn, &key, "https://a/v1", "m1", Some(&secret), 40, &ana()).unwrap();
+        put(&conn, &key, "https://b/v1", "m2", None, ROWS, &ana()).unwrap();
         let model = get(&conn, &key).unwrap().unwrap();
+        assert_eq!(model.rows, ROWS);
         assert_eq!(
             (model.base_url.as_str(), model.model.as_str()),
             ("https://b/v1", "m2")
@@ -224,6 +249,7 @@ mod tests {
             "https://a/v1",
             "m",
             Some(&secret),
+            ROWS,
             &ana(),
         )
         .unwrap();

@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDownIcon, CloudIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
-import type React from "react";
 import type { UIMessage } from "ai";
 import {
   Alert,
@@ -46,11 +45,10 @@ export function ModelPicker({ value, onValue, browser }: { value: AskModel; onVa
       <MenuContent className="w-80">
         <MenuRadioGroup onValueChange={(details) => onValue(details.value as AskModel)} value={value}>
           <MenuRadioItem value="browser">
-            <Choice icon={<LockIcon aria-hidden />} name={browser} summary="Fast answers and charts about what is in view." where="private" />
+            <Choice name={browser} summary="Fast answers and charts about what is in view." where="private" />
           </MenuRadioItem>
           <MenuRadioItem disabled={!external} value="workspace">
             <Choice
-              icon={<CloudIcon aria-hidden />}
               name={external?.model ?? "Workspace model"}
               summary={external ? "Thinks deeper: explains and relates across tables." : "An admin sets it in Settings."}
               where="leaves"
@@ -62,28 +60,23 @@ export function ModelPicker({ value, onValue, browser }: { value: AskModel; onVa
   );
 }
 
-/** One model in the picker: its glyph, its name and where the question goes, and one line on what it is for. */
-function Choice({ icon, name, summary, where }: { icon: React.ReactNode; name: string; summary: string; where: "private" | "leaves" }) {
+/** One model in the picker: its name and where the question goes, and one line on what it is for. */
+function Choice({ name, summary, where }: { name: string; summary: string; where: "private" | "leaves" }) {
   return (
-    <span className="flex items-start gap-3 py-1">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground [&_svg]:size-4">
-        {icon}
+    <span className="flex min-w-0 flex-col gap-1 py-1">
+      <span className="flex items-center gap-2">
+        <span className="truncate font-medium">{name}</span>
+        {where === "private" ? (
+          <Badge pill variant="success">
+            Private
+          </Badge>
+        ) : (
+          <Badge pill variant="warning">
+            Leaves browser
+          </Badge>
+        )}
       </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate font-medium">{name}</span>
-          {where === "private" ? (
-            <Badge pill variant="success">
-              Private
-            </Badge>
-          ) : (
-            <Badge pill variant="warning">
-              Leaves browser
-            </Badge>
-          )}
-        </span>
-        <span className="text-muted-foreground text-xs">{summary}</span>
-      </span>
+      <span className="text-muted-foreground text-xs">{summary}</span>
     </span>
   );
 }

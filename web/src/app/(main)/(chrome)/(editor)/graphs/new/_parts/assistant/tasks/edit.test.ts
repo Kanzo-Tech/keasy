@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { UIMessageChunk } from "ai";
 import { initFossilWasm, open, type FossilProgram } from "@fossil-lang/wasm";
 import { scriptedModel } from "@kanzo-tech/ai/testing";
-import { editTransport, factsOf } from "./edit";
+import { editTransport, errorsBefore, factsOf } from "./edit";
 
 /** The paper's example, fossil's: its program and the shapes it imports. */
 const SHAPES = `PREFIX ex:  <http://ex.org/>
@@ -38,8 +38,13 @@ beforeAll(async () => {
 
 /** Every chunk the Assistant writes for one request. */
 async function ask(request: string, ...answers: unknown[]): Promise<UIMessageChunk[]> {
+  return askOf(program, PROGRAM, request, ...answers);
+}
+
+/** The same, over another program. */
+async function askOf(on: FossilProgram, text: string, request: string, ...answers: unknown[]): Promise<UIMessageChunk[]> {
   const model = scriptedModel({ turns: answers.map((object) => ({ once: true, reply: { object } })) });
-  const transport = editTransport({ model, program, script: () => PROGRAM });
+  const transport = editTransport({ model, program: on, script: () => text });
   const stream = await transport.sendMessages({
     trigger: "submit-message",
     chatId: "c",
@@ -114,5 +119,48 @@ describe("the Assistant", () => {
         "- Person: People.city, People.name",
       ].join("\n"),
     );
+  });
+
+  describe("over a program half written", () => {
+    // `Mounts` never writes `name`, which the shape requires: an error the program has before any change.
+    const HALF = PROGRAM.replace('    name     = Beast.name @ "es"\n', "");
+    let half: FossilProgram;
+    beforeAll(async () => {
+      half = await open("half.fossil", { host, text: HALF, documents: { "quijote.shex": SHAPES } });
+    });
+    const errorsIn = (chunks: UIMessageChunk[]) => chunks.filter((c) => c.type === "tool-output-error");
+    const words = (chunks: UIMessageChunk[]) => chunks.filter((c) => c.type === "text-delta").map((c) => ("delta" in c ? c.delta : "")).join("");
+
+    it("accepts a change that brings no error of its own, at the first try", async () => {
+      expect(errorsBefore(half).map((d) => d.code)).toEqual(["shape/missing-required-property"]);
+      const chunks = await askOf(half, HALF, "the mounts' species are not needed", {
+        meaning: "Stop filling the mounts' species",
+        edits: [{ action: "drop", field: "Mount.species" }],
+      });
+      expect(errorsIn(chunks)).toEqual([]);
+      expect(chunks.some((c) => c.type === "data-change")).toBe(true);
+    });
+
+    it("shows a required field the person asked to stop writing, beside the diff, instead of refusing it", async () => {
+      const chunks = await ask("stop filling the mounts' names", {
+        meaning: "Stop filling the mounts' names",
+        edits: [{ action: "drop", field: "Mount.name" }],
+      });
+      expect(errorsIn(chunks)).toEqual([]);
+      expect(chunks.some((c) => c.type === "data-change")).toBe(true);
+      expect(words(chunks)).toMatch(/fossil notes what it leaves unwritten:\n- .*name/);
+    });
+
+    it("refuses a change that changes nothing, and announces none", async () => {
+      const chunks = await ask(
+        "translate the mounts' names into Japanese",
+        { meaning: "Translate the names", edits: [{ action: "iri", type: "Mount", template: "http://ex.org/{id}" }] },
+        { reply: "fossil tags a text's language; it does not translate it." },
+      );
+      expect(errorsIn(chunks).map((c) => ("errorText" in c ? c.errorText : ""))).toEqual([
+        '`iri Mount "http://ex.org/{id}"` changes nothing: the program already says this',
+      ]);
+      expect(chunks.some((c) => c.type === "data-change")).toBe(false);
+    });
   });
 });

@@ -36,7 +36,7 @@ export interface EditInput {
   program: FossilProgram;
   script: string;
   /** Each check, as fossil made it: the transcript's `edit` call. */
-  onCheck?: (answer: ProgramEdit, outcome: EditOutcome) => void;
+  onCheck?: (answer: ProgramEdit, outcome: EditOutcome, before: readonly Diagnostic[]) => void;
 }
 
 const REPLY: JSONSchema7 = {
@@ -47,14 +47,57 @@ const REPLY: JSONSchema7 = {
   additionalProperties: false,
 };
 
-/** What fossil says of an outcome that does not hold, as the Task's findings. */
-export function findingsOf(outcome: EditOutcome): Finding<string>[] {
+/** A row of fossil's check, as `edit` gives it. */
+type Diagnostic = Extract<EditOutcome, { outcome: "edited" }>["diagnostics"][number];
+
+const errors = (diagnostics: readonly Diagnostic[]) => diagnostics.filter((d) => d.severity === 1);
+
+/** The program's errors before a change: fossil's check of it with no edit, the rows `edit` gives. */
+export function errorsBefore(program: FossilProgram): Diagnostic[] {
+  const outcome = program.edit([]);
+  return outcome.outcome === "edited" ? errors(outcome.diagnostics) : [];
+}
+
+/**
+ * The errors a change brings that the program did not have. A program half written is the
+ * ordinary one, and its errors are not the change's: refusing every change that leaves one sent
+ * Qwen3 4B, on its next try, to fix fields nobody asked about. Compared by what they say, not
+ * where, since a change moves the lines after it.
+ */
+export function introduced(outcome: EditOutcome, before: readonly Diagnostic[]): Diagnostic[] {
+  if (outcome.outcome !== "edited") return [];
+  const left = new Map<string, number>();
+  const key = (d: Diagnostic) => `${d.code}\u0000${d.message}`;
+  for (const d of before) left.set(key(d), (left.get(key(d)) ?? 0) + 1);
+  return errors(outcome.diagnostics).filter((d) => {
+    const n = left.get(key(d)) ?? 0;
+    if (n > 0) left.set(key(d), n - 1);
+    return n === 0;
+  });
+}
+
+/**
+ * A required field the change stops writing: only `drop` stops writing one, and the person asked
+ * for it ("stop filling the people's email"), so it is said beside the diff the person reviews,
+ * not refused.
+ */
+const UNWRITTEN = "shape/missing-required-property";
+
+/** What fossil says of an outcome that does not hold, as the Task's findings: a refusal, or an error the change brings. */
+export function findingsOf(outcome: EditOutcome, before: readonly Diagnostic[]): Finding<string>[] {
   if (outcome.outcome === "refused") {
     return outcome.refused.map((r) => ({ severity: "violation" as const, rule: { id: r.code, label: r.code }, message: r.message, place: `/edits/${r.edit}` }));
   }
-  return outcome.diagnostics
-    .filter((d) => d.severity === 1)
+  return introduced(outcome, before)
+    .filter((d) => d.code !== UNWRITTEN)
     .map((d) => ({ severity: "violation" as const, rule: { id: d.code, label: d.title }, message: `Line ${d.range.start.line + 1}: ${d.message}`, place: "/edits" }));
+}
+
+/** What a change leaves that the person should read beside it: each required field it stops writing. */
+export function noticesOf(outcome: EditOutcome, before: readonly Diagnostic[]): string[] {
+  return introduced(outcome, before)
+    .filter((d) => d.code === UNWRITTEN)
+    .map((d) => d.message);
 }
 
 /** One branch of the schema's `edits` items: an action, and the names it may take. */
@@ -135,9 +178,10 @@ export const editTask = defineTask<EditInput, EditAnswer, Record<string, unknown
   verify: [
     (answer, { program, onCheck }) => {
       if (isReply(answer)) return undefined;
+      const before = errorsBefore(program);
       const outcome = program.edit(answer.edits);
-      onCheck?.(answer, outcome);
-      return findingsOf(outcome);
+      onCheck?.(answer, outcome, before);
+      return findingsOf(outcome, before);
     },
   ],
 });
@@ -162,6 +206,7 @@ const WORDS = {
   // No count: fossil's text edits are not the diff's chunks, and the editor counts those itself.
   changed: "The change is in the editor: keep or undo it there.",
   failed: "I couldn't make that change in a way fossil accepts:",
+  leaves: "fossil notes what it leaves unwritten:",
 };
 
 /**
@@ -192,10 +237,10 @@ export function editTransport({ model, program, script }: { model: LanguageModel
               request,
               program,
               script: original,
-              onCheck: (answer, outcome) => {
+              onCheck: (answer, outcome, before) => {
                 const toolCallId = `edit-${++calls}`;
                 writer.write({ type: "tool-input-available", toolCallId, toolName: "edit", input: answer });
-                const wrong = findingsOf(outcome);
+                const wrong = findingsOf(outcome, before);
                 if (wrong.length > 0) writer.write({ type: "tool-output-error", toolCallId, errorText: wrong.map((f) => f.message).join("\n") });
                 else if (outcome.outcome === "edited") writer.write({ type: "tool-output-available", toolCallId, output: { changed: outcome.textEdits.length } satisfies Checked });
               },
@@ -209,13 +254,15 @@ export function editTransport({ model, program, script }: { model: LanguageModel
             // Each reason once: the transcript's steps already show it at every try that met it.
             return say([WORDS.failed, ...new Set(findings.map((f) => `- ${f.message}`))].join("\n"));
           }
+          const before = errorsBefore(program);
           const outcome = program.edit(answer.edits);
           if (outcome.outcome !== "edited") return say(WORDS.failed);
+          const notices = noticesOf(outcome, before);
           writer.write({
             type: "data-change",
             data: { meaning: answer.meaning, original, text: outcome.text, textEdits: outcome.textEdits } satisfies Change,
           });
-          say(`${answer.meaning}\n\n${WORDS.changed}`);
+          say([answer.meaning, WORDS.changed, ...(notices.length > 0 ? [[WORDS.leaves, ...notices.map((n) => `- ${n}`)].join("\n")] : [])].join("\n\n"));
         },
       }) as ReadableStream<UIMessageChunk>;
     },

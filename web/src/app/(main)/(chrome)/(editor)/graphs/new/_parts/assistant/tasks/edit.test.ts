@@ -151,7 +151,7 @@ describe("the Assistant", () => {
       expect(words(chunks)).toMatch(/fossil notes what it leaves unwritten:\n- .*name/);
     });
 
-    it("answers that a change already made is made, at the first try, and announces no change", async () => {
+    it("says which edits are already in the program, not that the request is met, at the first try", async () => {
       const chunks = await ask("the mounts' names are in Spanish", {
         meaning: "The mounts' names are Spanish",
         edits: [{ action: "language", field: "Mount.name", language: "es" }],
@@ -159,7 +159,18 @@ describe("the Assistant", () => {
       expect(errorsIn(chunks)).toEqual([]);
       expect(chunks.filter((c) => c.type === "tool-output-available")).toHaveLength(1);
       expect(chunks.some((c) => c.type === "data-change")).toBe(false);
-      expect(words(chunks)).toBe("The program already does that: there is nothing to change.");
+      expect(words(chunks)).toBe("No change: the program already says Mount.name is tagged @es. If that is not what you meant, say it another way.");
+    });
+
+    it("does not claim a request is met when the model proposed an edit already made for something else", async () => {
+      // The GPU test's case: asked to fill a field, the model proposed a line the program already had.
+      const chunks = await ask("Fill each character's age from the age column.", {
+        meaning: "Fill the characters' age",
+        edits: [{ action: "language", field: "Mount.name", language: "es" }],
+      });
+      expect(chunks.some((c) => c.type === "data-change")).toBe(false);
+      expect(words(chunks)).toBe("No change: the program already says Mount.name is tagged @es. If that is not what you meant, say it another way.");
+      expect(words(chunks)).not.toMatch(/already does that/);
     });
   });
 });

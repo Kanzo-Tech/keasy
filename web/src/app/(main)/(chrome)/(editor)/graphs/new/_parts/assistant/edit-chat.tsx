@@ -4,12 +4,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import type { FossilProgram } from "@fossil-lang/wasm";
-import type { Edit } from "@fossil-lang/types";
 import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, ToolInput, ToolOutput, type ToolPart } from "@kanzo-tech/ai";
 import { useModel, useWorkspaceModel } from "@/lib/ai";
 import { DeeperNotice, ModelPicker, type PickedModel } from "@/components/model-picker";
 import { ModelStatus } from "@/components/model-status";
-import { type Change, type Checked, editTransport } from "./tasks/edit";
+import type { Edit } from "@fossil-lang/types";
+import { type Change, type Checked, editTransport, said } from "./tasks/edit";
 
 /** The change a message carries, when fossil made one. */
 const changeOf = (message: UIMessage): Change | undefined =>
@@ -23,24 +23,6 @@ const requestOf = (message: UIMessage, messages: readonly UIMessage[]) => {
 
 /** «los nombres de las monturas…»: a request, short enough for a checkpoint's line. */
 const quoted = (request: string) => `“${request.length > 32 ? `${request.slice(0, 32).trimEnd()}…` : request}”`;
-
-/** An edit as a line a person reads: what it does, to which field, from what. */
-const said = (edit: Edit): string => {
-  switch (edit.action) {
-    case "read":
-      return `${edit.field} reads ${edit.column}`;
-    case "link":
-      return `${edit.field} links by ${edit.column}`;
-    case "drop":
-      return `${edit.field} is no longer filled`;
-    case "language":
-      return `${edit.field} is tagged @${edit.language}`;
-    case "keep":
-      return `${edit.type} keeps the rows where ${edit.column} ${edit.op} ${edit.value}`;
-    case "iri":
-      return `${edit.type}'s IRIs are ${edit.template}`;
-  }
-};
 
 /** A check's step, opened: the edits in words, and what fossil said of them. */
 const editStep = (part: ToolPart) => {

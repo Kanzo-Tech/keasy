@@ -14,7 +14,7 @@
  * with the reason between them.
  */
 
-import type { EditOutcome, ProgramEdit, TextEdit } from "@fossil-lang/types";
+import type { Edit, EditOutcome, ProgramEdit, TextEdit } from "@fossil-lang/types";
 import type { FossilProgram } from "@fossil-lang/wasm";
 import type { Finding } from "@kanzo-tech/ui";
 import { defineTask, runTask } from "@kanzo-tech/ai/task";
@@ -84,12 +84,33 @@ export function introduced(outcome: EditOutcome, before: readonly Diagnostic[]):
 const UNWRITTEN = "shape/missing-required-property";
 
 /**
- * Every edit is what the program already says (`edit/unchanged`): the change asked for is made.
- * That is an answer, said as one, not a mistake to send back — sent back, Qwen3 4B spent three
- * tries and 17 s on a request that needed none.
+ * Every edit is what the program already says (`edit/unchanged`). That is an answer, said as one,
+ * not a mistake to send back — sent back, Qwen3 4B spent three tries and 17 s on a request that
+ * needed none. What it answers is only that those edits are in the program, not that the request
+ * is met: Qwen3 4B, asked to fill `Order.total`, proposed the `Order.buyer` link already there. So
+ * the reply says the edits it checked ({@link WORDS}.unchanged), and the person sees at once what
+ * the model understood.
  */
 export const unchanged = (outcome: EditOutcome) =>
   outcome.outcome === "refused" && outcome.refused.every((r) => r.code === "edit/unchanged");
+
+/** An edit as a line a person reads: what it does, to which field, from what. */
+export const said = (edit: Edit): string => {
+  switch (edit.action) {
+    case "read":
+      return `${edit.field} reads ${edit.column}`;
+    case "link":
+      return `${edit.field} links by ${edit.column}`;
+    case "drop":
+      return `${edit.field} is no longer filled`;
+    case "language":
+      return `${edit.field} is tagged @${edit.language}`;
+    case "keep":
+      return `${edit.type} keeps the rows where ${edit.column} ${edit.op} ${edit.value}`;
+    case "iri":
+      return `${edit.type}'s IRIs are ${edit.template}`;
+  }
+};
 
 /** What fossil says of an outcome that does not hold, as the Task's findings: a refusal, or an error the change brings. */
 export function findingsOf(outcome: EditOutcome, before: readonly Diagnostic[]): Finding<string>[] {
@@ -216,7 +237,8 @@ const WORDS = {
   changed: "The change is in the editor: keep or undo it there.",
   failed: "I couldn't make that change in a way fossil accepts:",
   leaves: "fossil notes what it leaves unwritten:",
-  unchanged: "The program already does that: there is nothing to change.",
+  unchanged: (edits: readonly Edit[]) =>
+    `No change: the program already says ${edits.map(said).join("; ")}. If that is not what you meant, say it another way.`,
 };
 
 /**
@@ -266,7 +288,7 @@ export function editTransport({ model, program, script }: { model: LanguageModel
           }
           const before = errorsBefore(program);
           const outcome = program.edit(answer.edits);
-          if (unchanged(outcome)) return say(WORDS.unchanged);
+          if (unchanged(outcome)) return say(WORDS.unchanged(answer.edits));
           if (outcome.outcome !== "edited") return say(WORDS.failed);
           const notices = noticesOf(outcome, before);
           writer.write({

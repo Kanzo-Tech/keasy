@@ -5,9 +5,7 @@ import type { LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { apiError } from "@keasy/api";
 import { Problem } from "@kanzo-tech/shared";
-import type { ModelLoad } from "@kanzo-tech/llm";
-import { loadLocalModel, localModel, localModelLoad, localProvider, setLocalProvider, watchLocalModel } from "@kanzo-tech/llm/local";
-import { useQueryClient } from "@tanstack/react-query";
+import { configureLocalModel, loadLocalModel, localModel, localModelLoad, type ModelLoad, watchLocalModel } from "@kanzo-tech/ai/local";
 import { $api, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { deadlineFetch } from "@/lib/deadline";
@@ -36,9 +34,7 @@ let provided = false;
 function provide(): void {
   if (provided) return;
   provided = true;
-  setLocalProvider(
-    localProvider({ baseURL: "/models", worker: new Worker(new URL("./model.worker.ts", import.meta.url), { type: "module" }) }),
-  );
+  configureLocalModel({ baseURL: "/models", worker: new Worker(new URL("./model.worker.ts", import.meta.url), { type: "module" }) });
 }
 
 /**
@@ -58,7 +54,6 @@ export type ExternalModel = Schemas["AiModelView"];
 
 /** Which model the workspace runs on, read once a minute at most: an admin changes it rarely. */
 const STALE_MS = 60_000;
-const modelQuery = $api.queryOptions("get", "/v1/ai/model", undefined, { staleTime: STALE_MS });
 
 /**
  * The workspace's external model, or `null` when it has none and the page's model is asked.
@@ -125,7 +120,7 @@ function relayModel(model: string): LanguageModel {
 /**
  * The page's model, for a screen that asks it: always the one in this browser, so a question asked
  * here stays here. A call made while it loads waits for the load. The workspace's model is asked only
- * when a person turns on *Deeper* (`useWorkspaceModel`), never in its place.
+ * when a person picks it in Ask's model picker (`useWorkspaceModel`), never in its place.
  */
 export function useModel(): LanguageModel {
   return useMemo(() => {
@@ -152,37 +147,15 @@ export function useLoadModel(): () => void {
  * works without it meanwhile. Loaded once per page, whichever screen asked first. Without WebGPU, or
  * with no model served, it fails at once, as `llm/unavailable`, before anything is downloaded.
  *
- * A workspace with an external model downloads nothing. Which it has is asked first, without
- * suspending the screen that opened (a graph's layout holds no boundary): the answer is cached for
- * the screens that ask, and a server that cannot say leaves the page's model to load, as before.
+ * A workspace with an external model loads it too: the browser's model is the one Ask asks until a
+ * person picks the workspace's, so it is the one the first question waits on.
  */
 export function usePreloadModel(): void {
-  const queryClient = useQueryClient();
   const loadModel = useLoadModel();
-  useEffect(() => {
-    let live = true;
-    queryClient.fetchQuery(modelQuery).then(
-      ({ external }) => live && !external && loadModel(),
-      () => live && loadModel(),
-    );
-    return () => {
-      live = false;
-    };
-  }, [queryClient, loadModel]);
+  useEffect(() => loadModel(), [loadModel]);
 }
 
-/**
- * How the model stands in this page: what Ask and the assistant show until it is ready. An external
- * model is ready at once, with nothing to load; the page's says its download and load.
- */
+/** How the browser's model stands in this page: its download and load, what Ask shows until it is ready. */
 export function useModelLoad(): ModelLoad {
-  const external = useExternalModel();
-  const local = useSyncExternalStore(
-    useCallback((listener: () => void) => watchLocalModel(undefined, listener), []),
-    () => localModelLoad(),
-    () => localModelLoad(),
-  );
-  return external ? READY : local;
+  return useSyncExternalStore(watchLocalModel, localModelLoad, localModelLoad);
 }
-
-const READY: ModelLoad = { state: "ready" };

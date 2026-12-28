@@ -71,7 +71,7 @@ importers:
         version: 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@browser-ai/web-llm':
         specifier: ^3.0.4
-        version: 3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
+        version: 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@codemirror/autocomplete':
         specifier: ^6.20.0
         version: 6.20.1
@@ -113,7 +113,7 @@ importers:
         version: 0.3.0-alpha.45
       '@kanzo-tech/ai':
         specifier: ^0.61.1
-        version: 0.61.1(3c37469e61e8a38a7fedc95f4f9a5812)
+        version: 0.61.1(0a39d9a92c9623aba30a33c068ad96aa)
       '@kanzo-tech/analytics':
         specifier: ^0.61.1
         version: 0.61.1(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.61.1(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.1(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
@@ -126,9 +126,6 @@ importers:
       '@kanzo-tech/graphar':
         specifier: ^0.1.0-alpha.11
         version: 0.1.0-alpha.11
-      '@kanzo-tech/llm':
-        specifier: ^0.61.1
-        version: 0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/mosaic':
         specifier: ^0.61.1
         version: 0.61.1(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
@@ -154,8 +151,8 @@ importers:
         specifier: ^1.2.3
         version: 1.2.3
       '@mlc-ai/web-llm':
-        specifier: ^0.2.86
-        version: 0.2.86
+        specifier: ^0.2.89
+        version: 0.2.89
       '@tanstack/react-form':
         specifier: ^1.33.5
         version: 1.33.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -971,8 +968,17 @@ packages:
   '@math.gl/types@4.1.0':
     resolution: {integrity: sha512-clYZdHcmRvMzVK5fjeDkQlHUzXQSNdZ7s4xOqC3nJPgz4C/TZkUecTo9YS4PruZqtDda/ag4erndP0MIn40dGA==}
 
-  '@mlc-ai/web-llm@0.2.86':
-    resolution: {integrity: sha512-plciXBCYtY7iTKHzEcsqOfSO+s5u8NqMYFPnHmRbsN8CEdKcolgXIoGLPbzO6FtJHV43m7YP00x6qQ6Kb8CJJw==}
+  '@mlc-ai/web-llm@0.2.89':
+    resolution: {integrity: sha512-DfWwDED9Lrdh3IspBvDiJypGqQ4KVrjz1FYNQc9fqNOyetpk8QvWj75mld8aEaGGWfU1/83yNZw5vFI6599Fxg==}
+
+  '@mlc-ai/web-runtime@0.28.0-dev2':
+    resolution: {integrity: sha512-79SdrcL6WKwlK10gYUHhyB134cTN3fL8kFnrsr6bVt9gKFKmFvJeSPjueJcvx0br71X/L+NtD3dmCAD8WGTcrw==}
+
+  '@mlc-ai/web-tokenizers@0.1.6':
+    resolution: {integrity: sha512-A5GSqUSnMjDkPoXBFFtbbW3F/qygCixuwbi7/EUMzcpgwFOAhD9vSZZBchK3IpC0c6TKlcDqAYDYp8vpb8/4vA==}
+
+  '@mlc-ai/web-xgrammar@0.1.27':
+    resolution: {integrity: sha512-0WJvW3mjotHA2NeAfaWFE2pQkOgXH9xC2U4IQOJNcioLac0k6VjSbj14jBRprt89frnPzxLo280riaEb+ZQqbg==}
 
   '@napi-rs/wasm-runtime@0.2.12':
     resolution: {integrity: sha512-ZVWUcfwY4E/yPitQJl481FjFo3K22D6qF0DuFH6Y/nbnE11GY5uguDxZMGXPQ8WQ0128MXQD7TnfHyK4oWoIJQ==}
@@ -1421,6 +1427,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/chrome@0.0.266':
+    resolution: {integrity: sha512-QSQWJTL7NjZElvq/6/E5C1+pHgEP8UAJzwoz7M4vSJ7AECt6NNehJ+tU6snnvuTqZOBjFCivvitYo5+8tNPmhg==}
+
   '@types/command-line-args@5.2.3':
     resolution: {integrity: sha512-uv0aG6R0Y8WHZLTamZwtfsDLVRnOa+n+n5rEvFWL5Na5gZ8V2Teab/duDPFzIIIhs9qizDpcavCusCLJZu62Kw==}
 
@@ -1438,6 +1447,15 @@ packages:
 
   '@types/estree@1.0.8':
     resolution: {integrity: sha512-dWHzHa2WqEXI/O1E9OjrocMTKJl2mSrEolh1Iomrv6U+JuNwaHXsXx9bLu5gG7BUWFIN0skIQJQ/L1rIex4X6w==}
+
+  '@types/filesystem@0.0.36':
+    resolution: {integrity: sha512-vPDXOZuannb9FZdxgHnqSwAG/jvdGM8Wq+6N4D/d80z+D4HWH+bItqsZaVRQykAn6WEVeEkLm2oQigyHtgb0RA==}
+
+  '@types/filewriter@0.0.33':
+    resolution: {integrity: sha512-xFU8ZXTw4gd358lb2jw25nxY9QAgqn2+bKKjKOYfNCzN4DKCFetK7sPtrlpg66Ywe3vWY9FNxprZawAh9wfJ3g==}
+
+  '@types/har-format@1.2.16':
+    resolution: {integrity: sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A==}
 
   '@types/hast@3.0.4':
     resolution: {integrity: sha512-WPs+bbQw5aCj+x6laNGWLH3wviHtoCv/P3+otBhbOhJgG8qtpdAMlTCxLtsTWA7LH1Oh/bFCHsBn0TPS5m30EQ==}
@@ -1711,6 +1729,9 @@ packages:
 
   '@vitest/utils@4.1.11':
     resolution: {integrity: sha512-zTCVGpyFsGWBhllOyKlTw/vnr6D9qxsfSDyfbyZmTyjHw5N/VuvzHpHoQjm2ZJzn4RJgx5w4r7V0er69CmLgPQ==}
+
+  '@webgpu/types@0.1.74':
+    resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
@@ -4612,9 +4633,9 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))':
+  '@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
     dependencies:
-      '@mlc-ai/web-llm': 0.2.86
+      '@mlc-ai/web-llm': 0.2.89
       ai: 7.1.5(zod@4.6.7)
 
   '@codemirror/autocomplete@6.20.1':
@@ -5003,12 +5024,12 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@kanzo-tech/ai@0.61.1(3c37469e61e8a38a7fedc95f4f9a5812)':
+  '@kanzo-tech/ai@0.61.1(0a39d9a92c9623aba30a33c068ad96aa)':
     dependencies:
       '@ai-sdk/react': 4.0.201(react@19.2.3)(zod@4.6.7)
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/llm': 0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
+      '@kanzo-tech/llm': 0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/ui': 0.61.1(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       ai: 7.1.5(zod@4.6.7)
       lucide-react: 1.47.0(react@19.2.3)
@@ -5076,14 +5097,14 @@ snapshots:
       js-yaml: 5.4.2
       n3: 2.13.12
 
-  '@kanzo-tech/llm@0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))':
+  '@kanzo-tech/llm@0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
     dependencies:
       '@kanzo-tech/shared': 0.61.1
       ai: 7.1.5(zod@4.6.7)
     optionalDependencies:
-      '@browser-ai/web-llm': 3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
+      '@browser-ai/web-llm': 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/testing': 0.61.1(playwright-core@1.63.0)(vitest@4.1.11)
-      '@mlc-ai/web-llm': 0.2.86
+      '@mlc-ai/web-llm': 0.2.89
 
   '@kanzo-tech/mosaic@0.61.1(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)':
     dependencies:
@@ -5187,9 +5208,22 @@ snapshots:
 
   '@math.gl/types@4.1.0': {}
 
-  '@mlc-ai/web-llm@0.2.86':
+  '@mlc-ai/web-llm@0.2.89':
     dependencies:
+      '@mlc-ai/web-runtime': 0.28.0-dev2
+      '@mlc-ai/web-tokenizers': 0.1.6
+      '@mlc-ai/web-xgrammar': 0.1.27
+      '@types/chrome': 0.0.266
+      '@webgpu/types': 0.1.74
       loglevel: 1.9.2
+
+  '@mlc-ai/web-runtime@0.28.0-dev2':
+    dependencies:
+      tslib: 2.9.1
+
+  '@mlc-ai/web-tokenizers@0.1.6': {}
+
+  '@mlc-ai/web-xgrammar@0.1.27': {}
 
   '@napi-rs/wasm-runtime@0.2.12':
     dependencies:
@@ -5548,6 +5582,11 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/chrome@0.0.266':
+    dependencies:
+      '@types/filesystem': 0.0.36
+      '@types/har-format': 1.2.16
+
   '@types/command-line-args@5.2.3': {}
 
   '@types/command-line-usage@5.0.4': {}
@@ -5563,6 +5602,14 @@ snapshots:
       '@types/estree': 1.0.8
 
   '@types/estree@1.0.8': {}
+
+  '@types/filesystem@0.0.36':
+    dependencies:
+      '@types/filewriter': 0.0.33
+
+  '@types/filewriter@0.0.33': {}
+
+  '@types/har-format@1.2.16': {}
 
   '@types/hast@3.0.4':
     dependencies:
@@ -5858,6 +5905,8 @@ snapshots:
       '@vitest/pretty-format': 4.1.11
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
+
+  '@webgpu/types@0.1.74': {}
 
   '@workflow/serde@4.1.0': {}
 

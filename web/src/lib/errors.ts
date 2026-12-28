@@ -79,13 +79,13 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
   },
   "llm/failed": { title: "The model call failed. Please try again." },
   // The model in the page was still writing when its deadline passed (`data.after`, ms), and was
-  // stopped: a long answer from a small model is one that is going wrong (@kanzo-tech/llm/local).
+  // stopped: a long answer from a small model is one that is going wrong (@kanzo-tech/ai/local).
   "llm/silent": {
     title: "No answer in time.",
     detail: (data) => `The model was stopped after ${secondsOf(data)} s without an answer. Nothing was lost: send again to try once more.`,
   },
   // The model answered and its context cut it off: what it wrote is not an answer, and a shorter ask
-  // can be one (`data.reason` `context`, @kanzo-tech/llm).
+  // can be one (`data.reason` `context`).
   // What would reverse it: a cut-off answer a retry with less would have fixed without the person;
   // then the Task retries with a smaller graph in its prompt, and this is what is left when that fails.
   "llm/truncated": {

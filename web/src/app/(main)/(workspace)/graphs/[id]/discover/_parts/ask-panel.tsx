@@ -203,7 +203,7 @@ function AskChat({ picked, onPicked }: Picking) {
     // `data-model`: how the model's load stands, which a harness waits on before it asks.
     <div className="flex h-full min-h-0 flex-col" data-model={load.state}>
       <Chat
-        // What stopped the answer, by its code as `@kanzo-tech/llm` names it, and anything uncoded as
+        // What stopped the answer, by its code as `@kanzo-tech/ai/local` names it, and anything uncoded as
         // `llm/failed`, in keasy's words.
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
         describe={describeProblem}

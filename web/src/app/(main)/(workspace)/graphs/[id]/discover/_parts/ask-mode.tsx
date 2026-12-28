@@ -1,20 +1,15 @@
 "use client";
 
-import { ChevronDownIcon, CloudIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import { CloudIcon, TriangleAlertIcon } from "lucide-react";
 import type { UIMessage } from "ai";
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
-  Menu,
-  MenuContent,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
 } from "@kanzo-tech/ui";
+import { ModelSelector, type ModelOption } from "@kanzo-tech/ai";
 import { unbacked } from "@kanzo-tech/ai/data";
 import { useSession } from "@kanzo-tech/auth";
 import { Link } from "@kanzo-tech/navigation/next";
@@ -24,61 +19,24 @@ import { useExternalModel } from "@/lib/ai";
 export type AskModel = "browser" | "workspace";
 
 /**
- * **The model picker**, in Ask's composer, as Claude's and T3 Chat's sit under theirs: each model by
- * its name, what it is good for, and whether the question stays in this browser. Picking the
- * workspace's model is the deeper thinking — it writes its own queries, as many as the question
- * needs — so there is no second switch for reasoning. The browser's model is the default, and the
- * workspace's is offered only once an admin has set one (`DeeperNotice` says where).
+ * Ask's two models in `@kanzo-tech/ai`'s `ModelSelector`: the browser's, private and the default,
+ * and the workspace's, which leaves the browser and is offered only once an admin has set one
+ * (`DeeperNotice` says where). Picking the workspace's is the deeper thinking — it writes its own
+ * queries, as many as the question needs — so there is no second switch for reasoning.
  */
 export function ModelPicker({ value, onValue, browser }: { value: AskModel; onValue: (value: AskModel) => void; browser: string }) {
   const external = useExternalModel();
-  const label = value === "workspace" && external ? external.model : browser;
-  return (
-    <Menu positioning={{ placement: "top-start" }}>
-      <MenuTrigger asChild>
-        <Button aria-label="Model" size="sm" variant="ghost">
-          {value === "workspace" ? <CloudIcon aria-hidden /> : <LockIcon aria-hidden />}
-          {label}
-          <ChevronDownIcon aria-hidden className="text-muted-foreground" />
-        </Button>
-      </MenuTrigger>
-      <MenuContent className="w-80">
-        <MenuRadioGroup onValueChange={(details) => onValue(details.value as AskModel)} value={value}>
-          <MenuRadioItem value="browser">
-            <Choice name={browser} summary="Fast answers and charts about what is in view." where="private" />
-          </MenuRadioItem>
-          <MenuRadioItem disabled={!external} value="workspace">
-            <Choice
-              name={external?.model ?? "Workspace model"}
-              summary={external ? "Thinks deeper: explains and relates across tables." : "An admin sets it in Settings."}
-              where="leaves"
-            />
-          </MenuRadioItem>
-        </MenuRadioGroup>
-      </MenuContent>
-    </Menu>
-  );
-}
-
-/** One model in the picker: its name and where the question goes, and one line on what it is for. */
-function Choice({ name, summary, where }: { name: string; summary: string; where: "private" | "leaves" }) {
-  return (
-    <span className="flex min-w-0 flex-col gap-1 py-1">
-      <span className="flex items-center gap-2">
-        <span className="truncate font-medium">{name}</span>
-        {where === "private" ? (
-          <Badge pill variant="success">
-            Private
-          </Badge>
-        ) : (
-          <Badge pill variant="warning">
-            Leaves browser
-          </Badge>
-        )}
-      </span>
-      <span className="text-muted-foreground text-xs">{summary}</span>
-    </span>
-  );
+  const models: ModelOption[] = [
+    { id: "browser", name: browser, description: "Fast answers and charts about what is in view.", private: true },
+    {
+      id: "workspace",
+      name: external?.model ?? "Workspace model",
+      description: external ? "Thinks deeper: explains and relates across tables." : "An admin sets it in Settings.",
+      private: false,
+      disabled: !external,
+    },
+  ];
+  return <ModelSelector models={models} onValueChange={(id) => onValue(id as AskModel)} value={value} />;
 }
 
 /**

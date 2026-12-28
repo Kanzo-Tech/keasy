@@ -4,7 +4,7 @@ import { type HarnessEnvironment, type ModelScript, type ModelTurn, playwright }
 /**
  * **The page's model, scripted.** The model runs in the browser, on WebGPU (`web/src/lib/ai.ts`), and
  * CI's Chromium has none, so a scenario that needs an answer registers a script for keasy's model with
- * `@kanzo-tech/testing` before the page loads: it is registered in `@kanzo-tech/llm/local`'s provider
+ * `@kanzo-tech/testing` before the page loads: it is registered in `@kanzo-tech/ai/local`'s
  * registry, which the page's `localModel()` asks before the models its origin serves, so it answers in
  * their place, its load included, and every prompt is recorded. keasy's own code never knows.
  */

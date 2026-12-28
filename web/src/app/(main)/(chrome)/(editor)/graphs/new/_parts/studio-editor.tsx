@@ -11,7 +11,8 @@ import {
   ShellHeader,
   Show,
 } from "@kanzo-tech/ui";
-import { CodeEditor } from "@kanzo-tech/ui/editor";
+import { CodeEditor, mergeControls } from "@kanzo-tech/ui/editor";
+import { getChunks, unifiedMergeView } from "@codemirror/merge";
 import { fossil, uncheckedDiagnostic } from "@fossil-lang/codemirror-fossil";
 import { forceLinting, lintGutter } from "@codemirror/lint";
 import { EditorView } from "@codemirror/view";
@@ -35,6 +36,16 @@ export interface EditorApi {
   reveal: (line: number, character: number) => void;
 }
 
+/**
+ * A change under review: the program before it, drawn as `@codemirror/merge`'s unified diff over the
+ * editor's text, each chunk kept or undone with `mergeControls`' buttons. `onChunks` hears how many
+ * are left after each update; none left, the review is over.
+ */
+export interface Review {
+  original: string;
+  onChunks: (left: number) => void;
+}
+
 /** The program, with one panel beside it; the language layer is `fossil()` over the graph's program. */
 export function StudioEditor({
   program,
@@ -44,6 +55,7 @@ export function StudioEditor({
   onEditor,
   files,
   rail,
+  review = null,
 }: {
   program: string;
   /** The documents kept beside it (`Program.documents`): the program is opened again when they change. */
@@ -57,6 +69,8 @@ export function StudioEditor({
   files: () => Promise<readonly SourceFile[]>;
   /** The panel beside the program, under a header with its name and a close button; none, no rail. */
   rail: { label: string; onClose: () => void; content: React.ReactNode } | null;
+  /** A change to keep or undo, chunk by chunk; none, the editor as it is. */
+  review?: Review | null;
 }) {
   const [view, setView] = useState<EditorView | null>(null);
   const [opened, setOpened] = useState<FossilProgram | null>(null);
@@ -102,6 +116,19 @@ export function StudioEditor({
     [opened, onDiagnostics, files],
   );
 
+  // The diff is the review's for its life: a new review is a new original, and the extensions with it.
+  const reviewing = useMemo(
+    () =>
+      review
+        ? [
+            unifiedMergeView({ original: review.original, mergeControls: mergeControls({ accept: "Keep", reject: "Undo" }) }),
+            EditorView.updateListener.of((update) => review.onChunks(getChunks(update.state)?.chunks.length ?? 0)),
+          ]
+        : [],
+    [review],
+  );
+  const all = useMemo(() => [...extensions, ...reviewing], [extensions, reviewing]);
+
   // Each `@conn/path` binding is described in the browser with a credential vended for its
   // connection; fossil types the program with it and warns at each source it could not describe.
   const described = useSourceDescriptors(program, opened);
@@ -143,7 +170,7 @@ export function StudioEditor({
         basics
         chrome={false}
         className="min-h-0 flex-1"
-        extensions={extensions}
+        extensions={all}
         lineNumbers
         onChange={onProgramChange}
         // A placeholder, in the placeholder's ink, and gone at the first key: never text that reads as the program.

@@ -48,13 +48,16 @@ import { nameProblem } from "@/lib/resource-name";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { AssistantStart, AssistantThread } from "./assistant/assistant-chat";
+import { EditChat } from "./assistant/edit-chat";
+import type { Change } from "./assistant/tasks/edit";
+import type { FossilProgram } from "@fossil-lang/wasm";
 import { graphName, type Restored, restore } from "./assistant/conversation";
 import { useAssistantSession } from "./assistant/session";
 import { FindingsBadge } from "./findings-badge";
 import { folderProblem, folderSlug } from "./folder";
 import { useGraphEditorStore } from "./graph-editor-store";
 import { everyFile } from "./sources";
-import { type EditorApi, StudioEditor } from "./studio-editor";
+import { type EditorApi, type Review, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
 import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
 
@@ -405,6 +408,45 @@ function Studio({
 
   const dirty = !saved && !building && !built;
 
+  // ── Changes the Assistant makes ─────────────────────────────────────────
+
+  // The program open in fossil, the one the editor checks: the Assistant asks fossil to change it.
+  const [fossilProgram, setFossilProgram] = useState<FossilProgram | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void checker.graphProgram(store.documents).then((p) => alive && setFossilProgram(p), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [store.documents]);
+  // A change arrives as the editor's text, with the program before it under review as a diff.
+  const [review, setReview] = useState<Review | null>(null);
+  const [toReview, setToReview] = useState(0);
+  const onChange = useCallback((change: Change) => {
+    setToReview(change.textEdits.length);
+    setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
+    useGraphEditorStore.getState().setScript(change.text);
+  }, []);
+  const onRestore = useCallback((program: string) => {
+    setReview(null);
+    useGraphEditorStore.getState().setScript(program);
+  }, []);
+  const script = useCallback(() => useGraphEditorStore.getState().script, []);
+  // The conversation that writes the program holds the dock until it has: then the dock asks for changes.
+  const creating = sent && (assistant.writing || mapped === null);
+  const thread = (
+    <AssistantThread
+      blocked={built ? null : (blocker?.reason ?? null)}
+      build={progress}
+      closed={kept.built}
+      declined={declined}
+      destination={destination ? `@${destination}/${folder}/` : null}
+      onBuild={() => void buildGraph()}
+      onDecline={() => setDeclined(true)}
+      session={session}
+    />
+  );
+
   // ── Before anything is written ──────────────────────────────────────────
 
   if (!started) return <AssistantStart onWrite={() => setWriting(true)} session={session} />;
@@ -470,6 +512,7 @@ function Studio({
             onProgramChange={store.setScript}
             program={store.script}
             rail={null}
+            review={review}
           />
         </ResizablePanel>
         <ResizableResizeTrigger hidden={!open} id="editor:dock" withHandle />
@@ -485,16 +528,11 @@ function Studio({
                   </Button>
                 </div>
               </ShellHeader>
-              <AssistantThread
-                build={progress}
-                closed={kept.built}
-                declined={declined}
-                destination={destination ? `@${destination}/${folder}/` : null}
-                blocked={built ? null : (blocker?.reason ?? null)}
-                onBuild={() => void buildGraph()}
-                onDecline={() => setDeclined(true)}
-                session={session}
-              />
+              {creating || !fossilProgram ? (
+                thread
+              ) : (
+                <EditChat empty={sent ? thread : undefined} onChange={onChange} onRestore={onRestore} program={fossilProgram} script={script} />
+              )}
             </ShellAside>
           )}
         </ResizablePanel>
@@ -507,6 +545,7 @@ function Studio({
           onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}
         />
+        {review && <span className="shrink-0">{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>}
         <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
         <span className="ms-auto" />
         <GraphOutput

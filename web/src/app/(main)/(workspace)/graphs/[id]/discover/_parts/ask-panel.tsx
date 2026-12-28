@@ -18,7 +18,7 @@ import { coded } from "@/lib/errors";
 import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { type AskModel, DeeperNotice, ModelPicker } from "./ask-mode";
+import { DeeperNotice, ModelPicker, type PickedModel } from "@/components/model-picker";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
@@ -34,7 +34,7 @@ import { DockEmpty } from "./dock-empty";
  */
 export function AskPanel() {
   // The model picked in the composer: the one in this browser until the person picks the workspace's.
-  const [picked, setPicked] = useState<AskModel>("browser");
+  const [picked, setPicked] = useState<PickedModel>("browser");
   return (
     <Suspense fallback={<ChatSkeleton className="p-2" empty={<AskEmpty />} />}>
       <Asked onPicked={setPicked} picked={picked} />
@@ -43,12 +43,25 @@ export function AskPanel() {
 }
 
 interface Picking {
-  picked: AskModel;
-  onPicked: (picked: AskModel) => void;
+  picked: PickedModel;
+  onPicked: (picked: PickedModel) => void;
 }
 
 /** The browser's model, by the name its build is listed under (`public/models/app-config.json`). */
 const BROWSER_MODEL = "Qwen3-4B";
+
+/** Ask's two models: fast answers in the browser, or the workspace's, which writes its own queries. */
+function AskPicker({ picked, onPicked }: Picking) {
+  return (
+    <ModelPicker
+      browser={{ name: BROWSER_MODEL, description: "Fast answers and charts about what is in view." }}
+      deeper="Thinks deeper: explains and relates across tables."
+      onValue={onPicked}
+      sends={(rows) => `your question, the tables with their commonest values, and up to ${rows} rows of each query`}
+      value={picked}
+    />
+  );
+}
 
 function Asked({ picked, onPicked }: Picking) {
   const model = useWorkspaceModel();
@@ -137,8 +150,8 @@ function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<t
         className="p-2"
         context={
           <>
-            <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
-            <ModelStatus remote />
+            <AskPicker onPicked={onPicked} picked={picked} />
+            <ModelStatus remote="ask" />
           </>
         }
         describe={describeProblem}
@@ -253,7 +266,7 @@ function AskChat({ picked, onPicked }: Picking) {
         data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
-            <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
+            <AskPicker onPicked={onPicked} picked={picked} />
             <ModelStatus />
             <SubsetPill />
           </>
@@ -262,7 +275,7 @@ function AskChat({ picked, onPicked }: Picking) {
         // An offer is sent as Ask's spec, as it is: a starter is not re-asked of the model.
         message={askEdit}
         // The offers are read off the schema, with no model: a failure is theirs, whatever the model's state.
-        notice={deeper ? <DeeperNotice /> : starters.failure}
+        notice={deeper ? <DeeperNotice use="Ask" /> : starters.failure}
         proposing={!deeper && starters.proposing}
         proposals={deeper ? [] : starters.proposals}
         translations={{ placeholder: "Ask in English about your data…" }}

@@ -3,7 +3,7 @@
 import { ModelBadge } from "@kanzo-tech/ai";
 import { describeProblem } from "@/components/problem-view";
 import { useExternalModel, useLoadModel, useModelLoad } from "@/lib/ai";
-import { hostOf, Shared } from "@/components/ai-shared";
+import { hostOf, Shared, type Use } from "@/components/ai-shared";
 import { coded } from "@/lib/errors";
 
 /**
@@ -15,18 +15,18 @@ import { coded } from "@/lib/errors";
  * is typed, which says so in place, `loading={false}` leaves out its progress too, so only trouble shows. The load itself is started by the
  * screen a person opened (`usePreloadModel`), not by this; the badge's retry starts it again.
  *
- * `remote`: the workspace's model is picked instead (Ask's composer). The same badge in the same place
+ * `remote`: the workspace's model is picked instead, in Ask's composer or the Assistant's — the use whose list it says. The same badge in the same place
  * then says *Leaves browser*, and its popover what is sent, to whom and the row limit (`Shared`, the
  * words Settings says in full): one badge for what there is to know about the picked model, whichever
  * it is. Nothing while the workspace has no model (`DeeperNotice` says that).
  */
-export function ModelStatus({ className, loading = true, remote = false }: { className?: string; loading?: boolean; remote?: boolean }) {
+export function ModelStatus({ className, loading = true, remote }: { className?: string; loading?: boolean; remote?: Use }) {
   const load = useModelLoad();
   const retry = useLoadModel();
   const external = useExternalModel();
   if (remote)
     return external ? (
-      <ModelBadge className={className} load={{ state: "remote", detail: <Shared host={hostOf(external.base_url)} rows={external.rows} /> }} />
+      <ModelBadge className={className} load={{ state: "remote", detail: <Shared host={hostOf(external.base_url)} rows={external.rows} use={remote} /> }} />
     ) : null;
   if (load.state === "ready" || (!loading && load.state !== "failed")) return null;
   return (

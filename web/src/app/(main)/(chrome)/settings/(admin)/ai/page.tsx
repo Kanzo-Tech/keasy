@@ -50,12 +50,12 @@ import { hostOf, Shared } from "@/components/ai-shared";
 
 type External = Schemas["AiModelView"];
 
-/** What the Agent sends, and through whom: said in full here, where it is decided, and behind the line under Ask's composer. */
+/** What the workspace's model is sent, and through whom, by Ask and by the Assistant: said in full here, where it is decided, and behind the badge under each composer. */
 function Sent({ baseUrl, rows }: { baseUrl: string; rows: number }) {
   return (
     <Alert variant="warning">
       <TriangleAlert />
-      <AlertTitle>The Agent&apos;s questions leave the browser</AlertTitle>
+      <AlertTitle>What the workspace&apos;s model is asked leaves the browser</AlertTitle>
       <AlertDescription>
         <Shared host={hostOf(baseUrl)} rows={rows} />
       </AlertDescription>

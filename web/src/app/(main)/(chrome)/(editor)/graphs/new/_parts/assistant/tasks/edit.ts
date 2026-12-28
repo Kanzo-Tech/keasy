@@ -221,12 +221,12 @@ const WORDS = {
 
 /**
  * The Assistant as a `ChatTransport`, for `useChat`: each message the person sends is one run of
- * {@link editTask} on `model`, over the program as the editor holds it (`script`). Its checks are
+ * {@link editTask} on the model the request's `body` names (the one picked when it was sent), else `model`, over the program as the editor holds it (`script`). Its checks are
  * `edit` calls, its change a `data-change` part, its words text.
  */
 export function editTransport({ model, program, script }: { model: LanguageModel; program: FossilProgram; script: () => string }): ChatTransport<UIMessage> {
   return {
-    async sendMessages({ messages, abortSignal }) {
+    async sendMessages({ messages, abortSignal, body }) {
       const last = messages.at(-1);
       const request = (last?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
       const original = script();
@@ -255,7 +255,7 @@ export function editTransport({ model, program, script }: { model: LanguageModel
                 else writer.write({ type: "tool-output-available", toolCallId, output: { changed: outcome.outcome === "edited" ? outcome.textEdits.length : 0 } satisfies Checked });
               },
             },
-            { model, signal: abortSignal },
+            { model: (body as { model?: LanguageModel } | undefined)?.model ?? model, signal: abortSignal },
           );
           const answer = proposal.value;
           if (isReply(answer)) return say(answer.reply);

@@ -322,7 +322,9 @@ function Workspace({ id }: { id: string }) {
                     <XIcon />
                   </Button>
                 </ShellHeader>
-                <div className="min-h-0 flex-1">
+                {/* A column, as the aside is, so a panel's empty state (kanzo-ui's `EmptyRoot`, `flex-1`)
+                    fills it and centres: as a block it sat at the panel's top (Ángel: "deberia de ir centrado"). */}
+                <div className="flex min-h-0 flex-1 flex-col">
                   {/* Keyed by panel, so a failed panel does not stay failed under the next one. */}
                   <Boundary className="p-3" fallback={<Skeleton className="m-3 h-40" />} key={panel}>
                     <ActiveBody />

@@ -15,7 +15,7 @@ import { CodeEditor, mergeControls } from "@kanzo-tech/ui/editor";
 import { getChunks, unifiedMergeView } from "@codemirror/merge";
 import { fossil, uncheckedDiagnostic } from "@fossil-lang/codemirror-fossil";
 import { forceLinting, lintGutter } from "@codemirror/lint";
-import { EditorView } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import { X } from "lucide-react";
 import type { Diagnostic } from "@fossil-lang/types";
 import type { FossilProgram } from "@fossil-lang/wasm";
@@ -53,6 +53,7 @@ export function StudioEditor({
   onProgramChange,
   onDiagnostics,
   onEditor,
+  onSave,
   files,
   rail,
   review = null,
@@ -65,6 +66,8 @@ export function StudioEditor({
   onDiagnostics: (rows: readonly Diagnostic[]) => void;
   /** The editor's API, again whenever the view behind it changes. */
   onEditor: (editor: EditorApi) => void;
+  /** ⌘S in the editor: the page's save, which a key typed in an editable region never reaches. */
+  onSave?: () => void;
   /** Every file the program may read, offered when `@` is typed. */
   files: () => Promise<readonly SourceFile[]>;
   /** The panel beside the program, under a header with its name and a close button; none, no rail. */
@@ -127,7 +130,9 @@ export function StudioEditor({
         : [],
     [review],
   );
-  const all = useMemo(() => [...extensions, ...reviewing], [extensions, reviewing]);
+  // ⌘S: the page's save, which changes only when whether there is anything to save does.
+  const saveKey = useMemo(() => keymap.of([{ key: "Mod-s", run: () => (onSave?.(), true) }]), [onSave]);
+  const all = useMemo(() => [...extensions, ...reviewing, saveKey], [extensions, reviewing, saveKey]);
 
   // Each `@conn/path` binding is described in the browser with a credential vended for its
   // connection; fossil types the program with it and warns at each source it could not describe.

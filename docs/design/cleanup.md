@@ -172,7 +172,7 @@ Each is TanStack Query's own pattern, already a dependency.
   raw call.
 - **`page.clock` for windows of time.** `graphs.spec.ts`'s 7 s and 3 s waits assert that nothing
   happens over a window; `page.clock.install()` and `fastForward()` assert the same in milliseconds,
-  and so do the poll's and the autosave's timers. ~10.
+  and so does the poll's timer. ~10.
 - **One smoke fixture.** `geoGraph`, `snbGraph` and `nobelGraph` differ by name and
   budget: one `seeded(example)` worker fixture keyed by `EXAMPLES`. ~25.
 

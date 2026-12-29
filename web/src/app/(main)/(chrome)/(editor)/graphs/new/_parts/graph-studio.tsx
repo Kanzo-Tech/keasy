@@ -23,6 +23,7 @@ import {
   Show,
   SidebarIntent,
   Spinner,
+  Kbd,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -60,7 +61,6 @@ import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-heade
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
  *  a pause, short enough that leaving the tab does not lose a paragraph. */
-const AUTOSAVE_MS = 1500;
 
 /** The panels the editor's dock holds: the Assistant, for now the only one. */
 type Panel = "assistant";
@@ -117,7 +117,7 @@ interface Workspace {
   formats: readonly Format[];
 }
 
-/** A `?draft=` that does not exist is not found, and nothing autosaves into it. */
+/** A `?draft=` that does not exist is not found, and nothing is saved into it. */
 function StoredDraft({ id, ...workspace }: Workspace & { id: string }) {
   const draft = settled($api.useSuspenseQuery("get", "/v1/graphs/{id}", { params: { path: { id } } }));
   return <Opened {...workspace} draft={draft.status === "draft" ? draft : undefined} />;
@@ -186,20 +186,17 @@ function Studio({
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [editor, setEditor] = useState<EditorApi | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly Diagnostic[]>([]);
-  const [saved, setSaved] = useState(true);
+  // What was saved last, as one string: the program is unsaved while the store says otherwise.
+  const [savedAs, setSavedAs] = useState(() => snapshot(useGraphEditorStore.getState()));
 
   // The draft's server id: the `?draft=` the editor arrived with, or the one the
-  // first autosave minted, so later saves UPDATE it and Build submits it. A ref
+  // first save minted, so later saves UPDATE it and Build submits it. A ref
   // beside the state, because a save chained behind another reads it after the
   // render that closed over it.
   const [draftId, setDraftId] = useState<string | null>(draft?.id ?? null);
   const draftIdRef = useRef(draftId);
-  // The save in flight, which Build awaits to learn the draft's id; the armed
-  // autosave, which Build disarms; and whether Build has begun, after which
-  // nothing autosaves.
+  // The save in flight, which the next save and Build wait behind, so two never mint two drafts.
   const savingRef = useRef<Promise<string> | null>(null);
-  const autosaveRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const submittingRef = useRef(false);
   // What the server refused on Build, keyed to the value it was about, so
   // editing that value clears it.
   const [refused, setRefused] = useState<(FieldProblem & { value: string }) | null>(null);
@@ -209,7 +206,7 @@ function Studio({
   useEffect(() => {
     if (!draft) return;
     store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.sink_connection, draft.folder ?? null);
-    setSaved(true);
+    setSavedAs(snapshot(useGraphEditorStore.getState()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
@@ -278,23 +275,26 @@ function Studio({
 
   // ── Saving ──────────────────────────────────────────────────────────────
 
-  // Reads the store when it runs, not when it was armed: a save waits its turn
-  // behind the one in flight, and sends what is there by then.
+  // Reads the store when it runs: a save waits its turn behind the one in flight, and sends what is
+  // there by then — and that is what is then saved.
   const writeDraft = async (): Promise<string> => {
     const s = useGraphEditorStore.getState();
+    const written = snapshot(s);
     const id = draftIdRef.current;
     const name = s.name.trim() && !nameProblem(s.name) ? s.name.trim() : undefined;
     const folder = s.folder ?? folderSlug(s.name);
     const body = { script: s.script, documents: { ...s.documents }, name, folder: folderProblem(folder) ? undefined : folder };
     if (id) {
       await http.PATCH("/v1/graphs/{id}", { params: { path: { id } }, body });
-      return id;
+    } else {
+      if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
+      const { data: created } = await http.POST("/v1/graphs", {
+        body: { ...body, sink_connection: s.sinkConnectionId },
+      });
+      draftIdRef.current = created!.id;
     }
-    if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
-    const { data: created } = await http.POST("/v1/graphs", {
-      body: { ...body, sink_connection: s.sinkConnectionId },
-    });
-    return created!.id;
+    setSavedAs(written);
+    return draftIdRef.current!;
   };
 
   const draftMutation = useMutation({
@@ -303,45 +303,32 @@ function Studio({
       const run = (savingRef.current ?? Promise.resolve())
         // eslint-disable-next-line no-restricted-syntax -- the last save toasted its own failure
         .catch(() => undefined)
-        .then(writeDraft)
-        .then((id) => (draftIdRef.current = id));
+        .then(writeDraft);
       savingRef.current = run;
       return run;
     },
     meta: { failure: "Failed to save draft", invalidates: ["/v1/graphs"] },
-    onSuccess: (id) => {
-      setDraftId(id);
-      setSaved(true);
-    },
+    onSuccess: (id) => setDraftId(id),
   });
 
-  const save = draftMutation.mutate;
-  // The program is a draft, saved as it is typed or as the Assistant's changes are kept.
-  const savable = !!store.script.trim() && (!!draftId || !!destination);
-
-  // The dependency is the CONTENT, not the callback: on a stable `[save]` this
-  // would run once at mount and never again, and the strip would say "draft
-  // saved" from the first second through every edit after it.
-  useEffect(() => {
-    if (!savable || submittingRef.current) return;
-    setSaved(false);
-    autosaveRef.current = setTimeout(() => {
-      if (!submittingRef.current) save();
-    }, AUTOSAVE_MS);
-    return () => clearTimeout(autosaveRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.script, store.documents, store.name, store.folder]);
+  // Saved when asked, as Zed saves a buffer: ⌘S or Save. Nothing saves on its own, and leaving with
+  // unsaved changes asks first (`UnsavedChangesGuard`). The Assistant's conversation is not the
+  // draft: it is kept after each reply (`lib/assistant-conversation.ts`), as Zed keeps a thread.
+  const unsaved = snapshot(store) !== savedAs;
+  const savable = unsaved && !!store.script.trim() && (!!draftId || !!destination) && !draftMutation.isPending;
+  const mutate = draftMutation.mutate;
+  const save = useCallback(() => savable && mutate(), [savable, mutate]);
+  // Outside the editor; in it, its own keymap (`StudioEditor`'s `onSave`), since a key typed in an
+  // editable region is the region's.
+  useHotkey("mod+s", () => save());
 
   // ── Building ────────────────────────────────────────────────────────────
 
   /** The draft as it stands now, saved: what Build submits. */
   const submitDraft = async (): Promise<string> => {
-    clearTimeout(autosaveRef.current);
     // eslint-disable-next-line no-restricted-syntax -- a failed save toasted itself; the save below sends the script anyway
     await savingRef.current?.catch(() => undefined);
     const id = await writeDraft();
-    submittingRef.current = true;
-    draftIdRef.current = id;
     setDraftId(id);
     return id;
   };
@@ -367,7 +354,6 @@ function Studio({
   // A refusal of the name or the folder is said beside the name; the draft takes the edits again.
   useEffect(() => {
     if (progress?.state !== "failed") return;
-    submittingRef.current = false;
     const problem = fieldProblem(progress.problem);
     if (problem?.field === "folder") setRefused({ ...problem, value: folder });
     else if (problem?.field === "name") setRefused({ ...problem, value: name });
@@ -375,7 +361,7 @@ function Studio({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the failure, once
   }, [progress]);
 
-  const dirty = !saved && !building && !built;
+  const dirty = unsaved && !building && !built;
 
   // ── Changes the Assistant makes ─────────────────────────────────────────
 
@@ -423,6 +409,10 @@ function Studio({
       >
         {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
             where the blocker is fixed. */}
+        <Button disabled={!savable} onClick={save} size="sm" variant="outline">
+          Save
+          <Kbd>⌘S</Kbd>
+        </Button>
         <Tooltip disabled={!blocker || building}>
           <TooltipTrigger asChild>
             <span
@@ -477,6 +467,7 @@ function Studio({
             onDiagnostics={setDiagnostics}
             onEditor={setEditor}
             onProgramChange={store.setScript}
+            onSave={save}
             program={store.script}
             rail={null}
             review={review}
@@ -525,7 +516,7 @@ function Studio({
           onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}
         />
-        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, saved, drafted: !!draftId })}</span>
+        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, unsaved: dirty })}</span>
         <span className="ms-auto" />
         <GraphOutput
           folder={folder}
@@ -548,14 +539,15 @@ function Studio({
   );
 }
 
-/**
- * What the status bar says of the program: written, saved, built. Nothing before there is a draft
- * to speak of: a new graph with nothing written has saved nothing.
- */
-function statusOf(s: { building: boolean; built: boolean; saving: boolean; saved: boolean; drafted: boolean }): string {
+/** What a save writes, as one string to tell whether the editor still holds it. */
+function snapshot(s: { script: string; documents: Readonly<Record<string, string>>; name: string; folder: string | null }): string {
+  return JSON.stringify([s.script, Object.entries(s.documents).sort(([a], [b]) => (a < b ? -1 : 1)), s.name, s.folder]);
+}
+
+/** What the status bar says of the program: building, built, saving, or unsaved. Saved says nothing. */
+function statusOf(s: { building: boolean; built: boolean; saving: boolean; unsaved: boolean }): string {
   if (s.building) return "Building the graph…";
   if (s.built) return "Built · up to date";
   if (s.saving) return "Saving…";
-  if (!s.saved) return "Unsaved changes";
-  return s.drafted ? "Draft saved" : "";
+  return s.unsaved ? "Unsaved changes" : "";
 }

@@ -76,7 +76,7 @@ test("20 deleting a running graph is refused as graph/still-running", async ({ p
   await expectRefusal(api(page).DELETE("/v1/graphs/{id}", { params: { path: { id } } }), 409, "graph/still-running");
 });
 
-test("22 a draft that does not exist opens as graph/not-found, and nothing autosaves", async ({ page }) => {
+test("22 a draft that does not exist opens as graph/not-found, and nothing saves into it", async ({ page }) => {
   let saves = 0;
   await page.route(`**/api/v1/graphs/${MISSING}`, (route) => {
     if (route.request().method() === "PATCH") saves++;
@@ -84,7 +84,7 @@ test("22 a draft that does not exist opens as graph/not-found, and nothing autos
   });
   await page.goto(`/graphs/new?draft=${MISSING}`);
   await expectProblem(page, "graph/not-found", { within: 10_000 });
-  // eslint-disable-next-line playwright/no-wait-for-timeout -- 22 measures that nothing happens over a window: no autosave of a missing draft
+  // eslint-disable-next-line playwright/no-wait-for-timeout -- 22 measures that nothing happens over a window: nothing saved into a missing draft
   await page.waitForTimeout(3_000);
   expect(saves).toBe(0);
 });

@@ -510,15 +510,17 @@ function Studio({
                   opening={opening}
                   pending={
                     review && (
-                      <div className="flex items-center gap-2 border-t px-3 py-1.5 text-sm">
-                        <span className="truncate">{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>
-                        <span className="ms-auto" />
-                        <Button onClick={undoAll} size="sm" variant="ghost">
-                          Undo all
-                        </Button>
-                        <Button onClick={keepAll} size="sm" variant="outline">
-                          Keep all
-                        </Button>
+                      // Wraps rather than truncates: in a narrow dock the buttons go to a line of their own.
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-3 py-1.5 text-sm">
+                        <span>{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>
+                        <div className="ms-auto flex items-center gap-2">
+                          <Button onClick={undoAll} size="sm" variant="ghost">
+                            Undo all
+                          </Button>
+                          <Button onClick={keepAll} size="sm" variant="outline">
+                            Keep all
+                          </Button>
+                        </div>
                       </div>
                     )
                   }

@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "../support/fixtures";
+import { scriptModel } from "../support/model";
 
 import { api, createGraph, expectRefusal, MISSING } from "../support/stack/api";
 import { expectProblem } from "../support/stack/problem";
@@ -105,4 +108,29 @@ test("New graph opens on the Assistant alone, and writing the program yourself o
   await page.getByRole("button", { name: "write the program yourself" }).click();
   await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
+});
+
+test("the Assistant's program reaches the editor, and its + starts a new conversation over it", async ({ page }) => {
+  const program = readFileSync(new URL("../../infra/dev/examples/bikeshare/mapping.fossil", import.meta.url), "utf8");
+  await scriptModel(page, {
+    turns: [
+      { once: true, reply: { tool: "write", input: { program } } },
+      { once: true, reply: { text: "I mapped the stations and the rides between them." } },
+    ],
+  });
+  await page.goto("/graphs/new");
+  const assistant = page.getByRole("complementary", { name: "Assistant" });
+  await assistant.getByRole("button", { name: "New York by bike" }).click();
+  await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeVisible({ timeout: 60_000 });
+  await expect(assistant.getByText("Checked", { exact: true })).toBeVisible();
+  // What the Assistant said it wrote is what the editor holds, once kept.
+  await page.getByRole("button", { name: "Keep all" }).click();
+  const editor = page.getByRole("main").locator(".cm-content").first();
+  const first = program.split("\n").find((line) => line.trim() !== "")!;
+  await expect(editor).toContainText(first.trim());
+  // The + is pressable in the screen itself, and starts over with the program kept.
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await expect(assistant.getByRole("button", { name: "New York by bike" })).toBeVisible();
+  await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeHidden();
+  await expect(editor).toContainText(first.trim());
 });

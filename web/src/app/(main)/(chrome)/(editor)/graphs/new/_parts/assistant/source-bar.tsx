@@ -3,9 +3,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSuspenseQueries } from "@tanstack/react-query";
-import { BookMarked, Check, FileText, Plus, X } from "lucide-react";
+import { BookMarked, Check, FileText, Plus } from "lucide-react";
+import { Attachment } from "@kanzo-tech/ai";
 import {
-  Badge,
   Button,
   Command,
   CommandContent,
@@ -42,7 +42,7 @@ export interface SourceBarProps {
   onDrop: (ids: readonly string[]) => void;
 }
 
-/** How many file cards a connection shows before the rest are one: *+4 more files · Nobel laureates*. */
+/** How many attachments a connection shows before the rest are one: *+4 more files · Nobel laureates*. */
 const SHOWN = 3;
 
 /** A file id is `<connection>:<path>`. */
@@ -52,10 +52,10 @@ const split = (id: string) => {
 };
 
 /**
- * In the composer, once something is picked: what is picked as **file cards** — *awards.csv*, then *+4 more files · Nobel laureates* — each
- * with a cross (docs/design/assistant.md, *The + and the file cards*). A connection's vocabulary comes with
- * its data, as a card of its own (*Vocabulary · comes with Nobel laureates*), which the person may
- * remove.
+ * In the composer's row above the field, after the **+**: what is picked, each an `Attachment` —
+ * *awards.csv*, then *+4 more files · Nobel laureates* — with a cross (docs/design/assistant.md, *The +
+ * and the file cards*). A connection's vocabulary comes with its data, as one of its own
+ * (*Vocabulary · Nobel laureates*), which the person may remove.
  */
 export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProps, "selected" | "vocabularies" | "onDrop">) {
   if (selected.size === 0) return null;
@@ -71,40 +71,27 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
       {[...byConnection].map(([connection, { data: ids, vocabulary }]) => (
         <span className="contents" data-connection={connection} key={connection}>
           {vocabulary.length > 0 && (
-            <FileCard
-              label={`${vocabulary.length === 1 ? "Vocabulary" : `${vocabulary.length} vocabularies`} · comes with ${connection}`}
-              onDrop={() => onDrop(vocabulary)}
-              title={vocabulary.map((id) => split(id).path).join("\n")}
-              vocabulary
+            <Attachment
+              data-vocabulary=""
+              detail={<span className="whitespace-pre-line">{vocabulary.map((id) => split(id).path).join("\n")}</span>}
+              icon={<BookMarked aria-hidden />}
+              name={`${vocabulary.length === 1 ? "Vocabulary" : `${vocabulary.length} vocabularies`} · ${connection}`}
+              onRemove={() => onDrop(vocabulary)}
             />
           )}
           {ids.slice(0, SHOWN).map((id) => (
-            <FileCard key={id} label={split(id).path.split("/").pop()!} onDrop={() => onDrop([id])} title={split(id).path} />
+            <Attachment detail={split(id).path} key={id} name={split(id).path.split("/").pop()!} onRemove={() => onDrop([id])} />
           ))}
           {ids.length > SHOWN && (
-            <FileCard
-              label={`+${ids.length - SHOWN} more ${ids.length - SHOWN === 1 ? "file" : "files"} · ${connection}`}
-              onDrop={() => onDrop(ids.slice(SHOWN))}
-              title={ids.slice(SHOWN).map((id) => split(id).path).join("\n")}
+            <Attachment
+              detail={<span className="whitespace-pre-line">{ids.slice(SHOWN).map((id) => split(id).path).join("\n")}</span>}
+              name={`+${ids.length - SHOWN} more ${ids.length - SHOWN === 1 ? "file" : "files"} · ${connection}`}
+              onRemove={() => onDrop(ids.slice(SHOWN))}
             />
           )}
         </span>
       ))}
     </span>
-  );
-}
-
-/** A picked file, or the rest of a connection's, as a card with a cross. */
-function FileCard({ label, title, vocabulary = false, onDrop }: { label: string; title: string; vocabulary?: boolean; onDrop: () => void }) {
-  const Icon = vocabulary ? BookMarked : FileText;
-  return (
-    <Badge className="max-w-64 pe-0" data-file-card="" data-vocabulary={vocabulary || undefined} size="lg" title={title} variant="outline">
-      <Icon aria-hidden className="text-muted-foreground" />
-      <span className="truncate">{label}</span>
-      <InputGroupButton aria-label={`Remove ${label}`} onClick={onDrop} size="icon-sm" variant="ghost">
-        <X />
-      </InputGroupButton>
-    </Badge>
   );
 }
 
@@ -137,7 +124,7 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
   const [text, setText] = useState(opened ? `@${opening}/` : "");
   return (
     <>
-      {/* A + alone at the composer's bottom left, named by its tooltip, as Claude's: the field says the rest. */}
+      {/* The + first in the row above the field, as Zed's, named by its tooltip: the field says the rest. */}
       <Tooltip>
         <TooltipTrigger asChild>
           <InputGroupButton aria-label="Add from a connection" onClick={() => openPalette(PAGE)} size="icon-sm" variant="ghost">

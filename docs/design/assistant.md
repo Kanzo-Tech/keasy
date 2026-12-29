@@ -44,9 +44,11 @@ whole program at all — then a smaller artefact, and fossil's edits, come back 
 
 ## The + and the file cards
 
-The composer has a **+** (`AddFiles`): a page of ⌘K with every file the workspace's sources hold that
-fossil reads, data and vocabularies, grouped by connection. What is picked shows as **file cards**
-beside it, each with a cross, and goes with the next request, as the lines that read each file. The
+The composer's row above the field starts with a **+** (`AddFiles`), as Zed's agent panel does: a page
+of ⌘K with every file the workspace's sources hold that fossil reads, data and vocabularies, grouped
+by connection. What is picked shows after it, each as kanzo-ui's `Attachment` with a cross, and goes
+with the next request, as the lines that read each file; the sent message shows them again, without
+the cross. The row under the field holds only the model and Send. The
 examples (`lib/examples.ts`) are one click each in the empty dock: their files picked and their
 request sent.
 

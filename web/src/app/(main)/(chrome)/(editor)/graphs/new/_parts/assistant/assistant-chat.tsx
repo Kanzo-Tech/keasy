@@ -7,9 +7,9 @@ import type { FossilProgram } from "@fossil-lang/wasm";
 import type { Diagnostic } from "@fossil-lang/types";
 import { fossil } from "@fossil-lang/codemirror-fossil";
 import { lintGutter } from "@codemirror/lint";
-import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, Source, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
-import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
-import { BookMarked, FileText } from "lucide-react";
+import { Attachment, Attachments, Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, type ToolOutcome, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
+import { Button, Spinner } from "@kanzo-tech/ui";
+import { BookMarked } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import type { LanguageModel } from "ai";
@@ -94,13 +94,16 @@ function WriteStep({ part, before, program }: { part: ToolPart; before: string |
   const text = (part.input as { program?: string } | undefined)?.program ?? "";
   const errors = written && "errors" in written ? written.errors : NONE;
   const extensions = useMemo(() => [lintGutter(), fossil(checkedAs(program, errors), { delay: 0 }), ...(before === undefined ? [] : diffOf(before))], [program, before, errors]);
-  return (
-    <>
-      <CodeEditor chrome={false} extensions={extensions} readOnly value={text} wrap={false} />
-      {written && "ok" in written && <p className="px-2 pt-1 text-muted-foreground text-xs">Checked by fossil: no errors</p>}
-    </>
-  );
+  return <CodeEditor chrome={false} extensions={extensions} readOnly value={text} wrap={false} />;
 }
+
+/** How a write ended, on its title line: what fossil answered — *Checked*, or how many errors. */
+const outcomeOf = (part: ToolPart): ToolOutcome => {
+  const written = part.output as Written;
+  if ("ok" in written) return { label: "Checked" };
+  const n = written.errors.length;
+  return { label: n === 1 ? "1 error" : `${n} errors`, failed: true };
+};
 
 /** `Chat` draws a tool's part by calling its renderer; the step is a component of its own. */
 const writeStep = (messages: readonly UIMessage[], program: FossilProgram) =>
@@ -115,27 +118,15 @@ const pillOf = (line: string) => {
 };
 
 /**
- * The files a request was sent with, under its words: as the composer showed them before it was sent
- * — a vocabulary's book or a file's page, and its name — with where it is on hover, as Zed shows a
- * mention.
+ * The files a request was sent with, under its words: as the composer showed them before it was sent,
+ * each an `Attachment` with where it is on hover, as Zed shows a mention.
  */
 const filesPart = (part: { data: unknown }) => (
-  <span className="flex flex-wrap gap-1">
-    {(part.data as Files).lines.map(pillOf).map(({ reference, name, vocabulary }) => {
-      const Icon = vocabulary ? BookMarked : FileText;
-      return (
-        <Tooltip key={reference}>
-          <TooltipTrigger asChild>
-            <Source className="max-w-56">
-              <Icon aria-hidden className="text-muted-foreground" />
-              <span className="truncate">{name}</span>
-            </Source>
-          </TooltipTrigger>
-          <TooltipContent>{reference}</TooltipContent>
-        </Tooltip>
-      );
-    })}
-  </span>
+  <Attachments>
+    {(part.data as Files).lines.map(pillOf).map(({ reference, name, vocabulary }) => (
+      <Attachment detail={reference} icon={vocabulary ? <BookMarked aria-hidden /> : undefined} key={reference} name={name} />
+    ))}
+  </Attachments>
 );
 
 /**
@@ -262,14 +253,12 @@ function AssistantOn({
       chat={chat}
       className={opening ? "mx-auto h-auto w-full max-w-2xl flex-none" : "min-h-0 flex-1"}
       context={
-        <>
-          <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
-          <SourceBar onDrop={drop} selected={new Set(files.keys())} vocabularies={vocabularies} />
+        <span className="ms-auto">
           <ModelPicker
             description="Writes the program; fossil checks it."
             sends={() => "your request, the program as written with every path, URL and value in it, the shape documents it imports, and the column names of its files; no row of data"}
           />
-        </>
+        </span>
       }
       data={{ files: filesPart }}
       empty={
@@ -281,7 +270,14 @@ function AssistantOn({
           }}
         />
       }
+      header={
+        <>
+          <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
+          <SourceBar onDrop={drop} selected={new Set(files.keys())} vocabularies={vocabularies} />
+        </>
+      }
       label={() => "Writing the program"}
+      outcome={outcomeOf}
       pending={pending}
       tools={{ write: writeStep(chat.messages, program) }}
       translations={{

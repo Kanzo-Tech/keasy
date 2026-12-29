@@ -62,7 +62,7 @@ pub struct AiConnectionRequest {
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Password, write_only)]
     pub api_key: Option<SecretString>,
-    /// The models offered, typed as the provider names them (`claude-sonnet-4-5`,
+    /// The models offered, typed as the provider names them (`claude-sonnet-5-6`,
     /// `qwen3:32b`). Typed, not listed from the endpoint: a provider's
     /// `GET /models` is not one shape — Anthropic's takes `x-api-key` and
     /// `anthropic-version`, not the Bearer key its chat completions take — and

@@ -39,7 +39,7 @@ and says so. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separ
 
 keasy's server runs in a container, where `localhost` is the container itself. An Ollama on your
 computer is `http://host.docker.internal:11434/v1`; Claude is `https://api.anthropic.com/v1` with
-your Anthropic key and a model such as `claude-sonnet-4-5`.
+your Anthropic key and a model such as `claude-sonnet-5-6`.
 
 ## Dev accounts
 

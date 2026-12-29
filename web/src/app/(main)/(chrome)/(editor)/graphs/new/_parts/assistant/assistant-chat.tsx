@@ -4,10 +4,11 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { UIMessage } from "ai";
 import type { Format } from "@fossil-lang/types";
 import type { FossilProgram } from "@fossil-lang/wasm";
-import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, ToolInput, ToolOutput, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
-import { Badge, Button, Spinner } from "@kanzo-tech/ui";
-import { FileText } from "lucide-react";
+import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, Source, ToolInput, ToolOutput, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
+import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
+import { BookMarked, FileText } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
+import { EditorView } from "@codemirror/view";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { useModel, useWorkspaceModel } from "@/lib/ai";
 import type { StorageConnection } from "@/lib/connections";
@@ -56,8 +57,18 @@ const beforeOf = (id: string, messages: readonly UIMessage[]): string | undefine
   return undefined;
 };
 
+/**
+ * The folded lines as Zed draws them: a quiet row in the theme's muted ink, no band and no marks.
+ * `@codemirror/merge`'s own is a light gradient between ⦚ marks, drawn white in a dark theme. Goes
+ * when `@kanzo-tech/ui/editor`'s `CodeEditor` themes `.cm-collapsedLines` itself.
+ */
+const folded = EditorView.theme({
+  ".cm-collapsedLines": { background: "var(--muted)", color: "var(--muted-foreground)", padding: "2px 10px" },
+  ".cm-collapsedLines:before, .cm-collapsedLines:after": { content: "none" },
+});
+
 /** The diff only, as Zed's agent panel draws an edit: what changed, with a little of what did not around it. */
-const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } })];
+const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } }), folded];
 
 /** A `write` step, opened: what it changed in the program, and what fossil said of it. */
 const writeStep = (messages: readonly UIMessage[]) =>
@@ -81,15 +92,33 @@ const writeStep = (messages: readonly UIMessage[]) =>
     );
   };
 
-/** The files a request was sent with, under its words. */
+/** A picked file's line, read for the pill: what it is, its name, and where it is. */
+const pillOf = (line: string) => {
+  const reference = /"([^"]+)"/.exec(line)?.[1] ?? line;
+  return { reference, name: reference.split("/").pop() || reference, vocabulary: /^type\s*\{/.test(line.trim()) };
+};
+
+/**
+ * The files a request was sent with, under its words: as the composer showed them before it was sent
+ * — a vocabulary's book or a file's page, and its name — with where it is on hover, as Zed shows a
+ * mention.
+ */
 const filesPart = (part: { data: unknown }) => (
   <span className="flex flex-wrap gap-1">
-    {(part.data as Files).lines.map((line) => (
-      <Badge key={line} size="sm" variant="outline">
-        <FileText aria-hidden className="text-muted-foreground" />
-        <span className="truncate font-mono">{/"([^"]+)"/.exec(line)?.[1] ?? line}</span>
-      </Badge>
-    ))}
+    {(part.data as Files).lines.map(pillOf).map(({ reference, name, vocabulary }) => {
+      const Icon = vocabulary ? BookMarked : FileText;
+      return (
+        <Tooltip key={reference}>
+          <TooltipTrigger asChild>
+            <Source className="max-w-56">
+              <Icon aria-hidden className="text-muted-foreground" />
+              <span className="truncate">{name}</span>
+            </Source>
+          </TooltipTrigger>
+          <TooltipContent>{reference}</TooltipContent>
+        </Tooltip>
+      );
+    })}
   </span>
 );
 

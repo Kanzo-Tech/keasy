@@ -26,9 +26,9 @@ export function Shared({ host, rows, use }: { host: string; rows: number; use?: 
   );
   const assistant = (
     <ul className="list-disc ps-5">
-      <li>the change they asked for, as they wrote it;</li>
-      <li>the program as written, with every file path, URL and value written in it;</li>
-      <li>the names of its types, their fields and the columns of its sources. No row of data.</li>
+      <li>what they asked for, as they wrote it, and the paths of the files they picked;</li>
+      <li>the program as written, with every file path, URL and value written in it, and each program the Assistant writes, with fossil&apos;s errors;</li>
+      <li>the shape documents it imports, as written, and the column names of its files. No row of data.</li>
     </ul>
   );
   return (

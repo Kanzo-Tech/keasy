@@ -1,0 +1,204 @@
+/**
+ * **The Assistant**: an AI SDK `ToolLoopAgent` that writes the program, as a coding agent writes a
+ * file — Zed's, Claude Code's. Its one tool, `write`, takes the whole program; fossil checks it and
+ * the tool answers fossil's errors, which the agent fixes in its next step. Starting from an empty
+ * program and changing one that maps already are the same request: the text is the vocabulary, and
+ * fossil, which reads it, is the only judge. What it wrote last without an error reaches the editor
+ * as a diff to keep or undo.
+ *
+ * Any model the AI SDK can ask runs it the same way, the page's and the workspace's alike: there is
+ * no second path for a smaller one. How often each gets a request right is measured, not made up
+ * for in code here.
+ *
+ * What it reads besides the program: the shapes each imported document declares, as written, and
+ * the columns of each source fossil described — names only, never a row, which is what the badge
+ * under the composer says goes.
+ */
+
+import type { Diagnostic } from "@fossil-lang/types";
+import type { FossilProgram } from "@fossil-lang/wasm";
+import { createAgentUIStream, isStepCount, jsonSchema, type ChatTransport, type LanguageModel, tool, ToolLoopAgent, type UIMessage, type UIMessageChunk } from "ai";
+
+/** What the agent reads beside the program: each document's text by its reference, each source's columns by its binding. */
+export interface Context {
+  documents: Readonly<Record<string, string>>;
+  columns: Readonly<Record<string, readonly string[]>>;
+}
+
+/** What the `write` tool answers: the program checked clean, or the errors fossil found in it. */
+export type Written = { ok: true } | { errors: string[] };
+
+/** The files a person picked for a request, as a message's `data-files` part: the line that reads each. */
+export interface Files {
+  lines: string[];
+}
+
+/** A program the agent wrote, as the transcript keeps it: what the reader keeps or restores. */
+export interface Change {
+  /** The program before the request: the checkpoint's. */
+  original: string;
+  /** The program the agent wrote last that fossil checked clean. */
+  text: string;
+}
+
+/**
+ * Steps before the agent stops: a write, its errors, a rewrite, and so on. Enough for a program
+ * written from nothing and two rounds of fixes; past it, what fossil said last is the answer.
+ */
+const STEPS = 8;
+
+/**
+ * The language, by fossil's own example (`crates/fossil-sql/examples/quijote`, the paper's), and
+ * what each line of it is. The model has never read fossil, and a grammar is not how a person
+ * learns one either.
+ */
+const INSTRUCTIONS = `You write programs in fossil, a language that maps source files to an RDF graph. This is a whole program:
+
+\`\`\`fossil
+type { Character, Mount } := io.shex("quijote.shex")
+
+Character(id: Text) := "http://ex.org/{id}"
+Mount(id: Text)     := "http://ex.org/{id}"
+
+Person := io.csv("characters.csv")
+Name   := io.csv("names.csv", types = { lang: Lang })
+Beast  := io.csv("mounts.csv")
+
+Characters : Character(Person.id) from Person.join(Name, on = Person.id == Name.who)
+    name     = Name.text @ Name.lang
+    age      = Person.age
+    rides    = Mount(Person.mount)
+
+Mounts : Mount(Beast.id) from Beast
+    name     = Beast.name @ "es"
+    species  = Beast.species
+\`\`\`
+
+- \`type { A, B } := io.shex("…")\` imports the shapes A and B, by name, from a shape document. Every type is imported; a program declares none.
+- \`A(id: Text) := "…/{id}"\` is a type's constructor: the IRI of each of its nodes, its parameters written as {name}. Each type has one.
+- \`Source := io.csv("…")\` reads a file's rows under a name.
+- \`Mapping : A(Source.column) from Source\` makes one node of A per row, identified by that column, and each indented line fills one field of A's shape from a column. A field that points to another type is that type's constructor over a column: \`rides = Mount(Person.mount)\`. \`@ "es"\` tags a text with its language.
+
+Write the whole program with the write tool, every line of it, keeping what the person did not ask to change as it is. fossil checks it and answers its errors: fix each one and write it again, until it answers ok. Then say in one or two sentences what you changed. If the request asks nothing of the program (a question, a translation of the data), answer in words and do not write.`;
+
+/** Each document as the agent reads it, then each source's columns. */
+export function contextOf({ documents, columns }: Context): string {
+  return [
+    ...Object.entries(documents).map(([reference, text]) => `The shape document ${reference}:\n\`\`\`\n${text.trim()}\n\`\`\``),
+    ...Object.entries(columns).map(([binding, names]) => `The columns of ${binding}: ${names.join(", ")}`),
+  ].join("\n\n");
+}
+
+/** fossil's errors, as the tool answers them: where, and what. */
+const errorsOf = (diagnostics: readonly Diagnostic[]) =>
+  diagnostics.filter((d) => d.severity === 1).map((d) => `Line ${d.range.start.line + 1}: ${d.message}`);
+
+/**
+ * The agent over `program`, the editor's open in fossil, starting from `original`. `wrote` hears
+ * each program fossil checked clean.
+ */
+export function assistantAgent({
+  model,
+  program,
+  original,
+  context,
+  wrote,
+}: {
+  model: LanguageModel;
+  program: FossilProgram;
+  original: string;
+  context: Context;
+  wrote: (text: string) => void;
+}) {
+  const facts = contextOf(context);
+  return new ToolLoopAgent({
+    model,
+    instructions: [INSTRUCTIONS, `The program as it is now:\n\`\`\`fossil\n${original}\`\`\``, ...(facts ? [facts] : [])].join("\n\n"),
+    stopWhen: isStepCount(STEPS),
+    tools: {
+      write: tool({
+        description: "Write the whole program. fossil checks it and answers ok, or the errors to fix.",
+        inputSchema: jsonSchema<{ program: string }>({
+          type: "object",
+          properties: { program: { type: "string" } },
+          required: ["program"],
+          additionalProperties: false,
+        }),
+        execute: async ({ program: text }): Promise<Written> => {
+          program.update(text);
+          const errors = errorsOf(await program.diagnostics());
+          if (errors.length > 0) return { errors };
+          wrote(text);
+          return { ok: true };
+        },
+      }),
+    },
+  });
+}
+
+/** What the agent reads beside a program's text, and the files picked for the request: `read.ts`. */
+export type Read = (text: string, signal?: AbortSignal) => Promise<Context>;
+
+/**
+ * The Assistant as a `ChatTransport`, for `useChat`: each message is one run of the agent, on the
+ * model the request's `body` names (the one picked when it was sent) or else `model`, over the
+ * program as the editor holds it (`script`). The program it wrote last that fossil checked clean
+ * goes in a `data-change` part, for the editor to show as a diff.
+ */
+export function assistantTransport({
+  model,
+  program,
+  script,
+  read,
+  onError = (error) => (error instanceof Error ? error.message : String(error)),
+}: {
+  model: LanguageModel;
+  program: FossilProgram;
+  script: () => string;
+  read: Read;
+  /** What a failure is written into the stream as: `useTransportChat`'s, which keeps the value. */
+  onError?: (error: unknown) => string;
+}): ChatTransport<UIMessage> {
+  return {
+    async sendMessages({ messages, abortSignal, body }) {
+      const original = script();
+      program.update(original);
+      // The files picked for this request, by the lines that read them: what the agent reads too.
+      const picked = (messages.at(-1)?.parts ?? []).flatMap((p) => (p.type === "data-files" ? (p as { data: Files }).data.lines : []));
+      const context = await read([original, ...picked].join("\n"), abortSignal);
+      let written: string | undefined;
+      const agent = assistantAgent({
+        model: (body as { model?: LanguageModel } | undefined)?.model ?? model,
+        program,
+        original,
+        context,
+        wrote: (text) => {
+          written = text;
+        },
+      });
+      const stream = await createAgentUIStream({
+        agent,
+        uiMessages: messages,
+        abortSignal,
+        convertDataPart: (part) =>
+          part.type === "data-files" ? { type: "text", text: `Read these files in the program, each by its line:\n${(part.data as Files).lines.join("\n")}` } : undefined,
+        // The stream runs in the page, so its failure is the person's to read, not a server's to hide.
+        onError,
+      });
+      return (stream as ReadableStream<UIMessageChunk>).pipeThrough(
+        new TransformStream<UIMessageChunk, UIMessageChunk>({
+          transform: (chunk, out) => {
+            // The change goes before the message ends, so the message that made it carries it.
+            if (chunk.type === "finish") {
+              // What the editor holds again, when nothing clean came of the request.
+              if (written === undefined || written === original) program.update(original);
+              else out.enqueue({ type: "data-change", data: { original, text: written } satisfies Change });
+            }
+            out.enqueue(chunk);
+          },
+        }),
+      );
+    },
+    reconnectToStream: () => Promise.resolve(null),
+  };
+}

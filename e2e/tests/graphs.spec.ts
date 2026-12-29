@@ -95,5 +95,5 @@ test("a conversation that is gone opens as not found, and New graph opens a clea
   await expect(page.getByRole("heading", { name: "Conversation not found" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "New graph" }).click();
   await expect(page).toHaveURL(/\/graphs\/new$/);
-  await expect(page.getByRole("button", { name: "write the program yourself" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
 });

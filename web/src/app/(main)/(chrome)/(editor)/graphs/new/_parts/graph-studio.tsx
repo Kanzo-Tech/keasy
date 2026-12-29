@@ -40,19 +40,16 @@ import { type AssistantConversation, notFound, useAssistantConversation } from "
 import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
-import { type FieldProblem, fieldProblem, toastError } from "@/lib/errors";
+import { type FieldProblem, fieldProblem } from "@/lib/errors";
 import * as checker from "@/lib/fossil/checker";
-import { type Program, programKey } from "@/lib/fossil/program";
+import type { Program } from "@/lib/fossil/program";
 import { sourcesOf } from "@/lib/examples";
 import { nameProblem } from "@/lib/resource-name";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 import { lower, WORDS } from "@/lib/vocabulary";
-import { AssistantStart, AssistantThread } from "./assistant/assistant-chat";
-import { EditChat } from "./assistant/edit-chat";
-import type { Change } from "./assistant/tasks/edit";
+import { AssistantChat } from "./assistant/assistant-chat";
+import type { Change } from "./assistant/tasks/agent";
 import type { FossilProgram } from "@fossil-lang/wasm";
-import { graphName, type Restored, restore } from "./assistant/conversation";
-import { useAssistantSession } from "./assistant/session";
 import { FindingsBadge } from "./findings-badge";
 import { folderProblem, folderSlug } from "./folder";
 import { useGraphEditorStore } from "./graph-editor-store";
@@ -70,13 +67,12 @@ type Panel = "assistant";
 
 /**
  * **New graph**: one screen, Zed's — the program in the editor in the middle, the Assistant in a dock
- * beside it that opens and closes from the status bar, as Discover's dock does. Two ways in, to the
- * same screen: describe the data to the Assistant, which writes the program into the editor, or
- * write it yourself, with the Assistant waiting beside it. *Build graph* is in the header, and the
- * Assistant asks for it too, once it has written the program, as Claude asks before it acts.
+ * beside it that opens and closes from the status bar, as Discover's dock does. The program is
+ * written in the editor, by hand or by the Assistant, from nothing or from what is there; what the
+ * Assistant writes arrives as a diff to keep or undo. *Build graph* is in the header.
  *
  * `?draft=<id>` opens a graph's draft; `?conversation=<id>` resumes a conversation with the
- * Assistant, or shows the one a graph was built from as it was built; `?new=` opens a clean one.
+ * Assistant; `?new=` opens a clean one.
  */
 export function GraphStudioPage() {
   return (
@@ -133,17 +129,17 @@ function Opened({ draft, ...workspace }: Workspace & { draft?: Schemas["Graph"] 
   // conversation to open again.
   const params = useSearchParams();
   const [opened] = useState(() => params.get("conversation"));
-  const kept = useAssistantConversation(opened);
-  if (notFound(kept.problem)) return <Gone />;
-  if (kept.problem !== undefined) return <ProblemView className="m-auto" error={kept.problem} />;
-  if (kept.messages === undefined) {
+  const conversation = useAssistantConversation(opened);
+  if (notFound(conversation.problem)) return <Gone />;
+  if (conversation.problem !== undefined) return <ProblemView className="m-auto" error={conversation.problem} />;
+  if (conversation.pending) {
     return (
       <Loading>
         <Spinner className="m-auto" />
       </Loading>
     );
   }
-  return <Studio {...workspace} draft={draft} kept={kept} seed={restore(kept.messages)} />;
+  return <Studio {...workspace} conversation={conversation} draft={draft} />;
 }
 
 /** A `?conversation=` that is not kept — deleted, or its workspace seeded again — and the way on. */
@@ -172,9 +168,8 @@ function Studio({
   connections,
   formats,
   draft,
-  kept,
-  seed,
-}: Workspace & { draft?: Schemas["Graph"]; kept: AssistantConversation; seed: Restored }) {
+  conversation,
+}: Workspace & { draft?: Schemas["Graph"]; conversation: AssistantConversation }) {
   // The model the Assistant answers with starts downloading as the screen opens.
   usePreloadModel();
   // Every graph the workspace lists, for the folder one of them writes to already.
@@ -182,18 +177,9 @@ function Studio({
   const store = useGraphEditorStore();
   const program = useMemo<Program>(() => ({ script: store.script, documents: store.documents }), [store.script, store.documents]);
   const { progress, build } = useBuild(program);
-  const session = useAssistantSession({ connections, formats, kept, seed, build: progress });
-  const { assistant, replies } = session;
-  const sent = replies.about !== undefined;
-
-  // Writing it yourself opens the editor without a first message to the Assistant.
-  const [writing, setWriting] = useState(false);
-  const started = !!draft || sent || writing;
   const [dock, setDock] = useState<Panel | null>("assistant");
   const [sizes, setSizes] = useState([64, 36]);
   useHotkey("mod+i", () => setDock((open) => (open ? null : "assistant")));
-  // **Not now** on the plan: it stays there, and Build stays in the header.
-  const [declined, setDeclined] = useState(false);
 
   // The name is edited in place; a blocker in it opens it for editing, which focuses it.
   const [naming, setNaming] = useState(false);
@@ -229,24 +215,16 @@ function Studio({
 
   useEffect(() => () => useGraphEditorStore.getState().reset(), []);
 
-  // The Assistant writes the program into the editor: each program it writes — the first, and the
-  // next when a decision changes — replaces the editor's.
-  const mapped = assistant.mapped;
-  useEffect(() => {
-    if (mapped !== null) useGraphEditorStore.getState().setProgram(mapped);
-  }, [mapped]);
-  // Edited by hand since the Assistant wrote it, or never written by it: the editor's own, a draft.
-  const own = mapped === null || programKey(mapped) !== programKey(program);
-
   // The conversation's id on the URL once it has a first message, so a reload resumes it. Whatever
   // else the URL carries stays.
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (!sent) return;
+    if (!asked) return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("conversation") === kept.id) return;
-    url.searchParams.set("conversation", kept.id);
+    if (url.searchParams.get("conversation") === conversation.id) return;
+    url.searchParams.set("conversation", conversation.id);
     window.history.replaceState(null, "", url);
-  }, [sent, kept.id]);
+  }, [asked, conversation.id]);
 
   // Every graph lands in a sink. With one in the workspace there is nothing to
   // choose, so it is chosen.
@@ -261,7 +239,7 @@ function Studio({
   }, [sinks]);
   const destination = store.sinkConnectionId;
   // Unnamed, a graph is named for what it reads, as a document is for its first line.
-  const suggested = sent ? graphName(assistant.files) : (sourcesOf({ script: store.script })[0] ?? "");
+  const suggested = sourcesOf({ script: store.script })[0] ?? "";
   const name = store.name.trim() || suggested;
   const folder = store.folder ?? folderSlug(name);
   const refusedOn = (field: string, value: string) =>
@@ -285,9 +263,7 @@ function Studio({
     ? { reason: "Built and up to date: change the program to build again." }
     : !store.script.trim()
       ? { reason: "Write the program first." }
-      : assistant.writing
-        ? { reason: "The Assistant is writing the program." }
-        : errors > 0
+      : errors > 0
           ? {
               reason: `Fix the program's ${errors === 1 ? "error" : `${errors} errors`} first.`,
               show: () => setFindingsOpen(true),
@@ -340,9 +316,8 @@ function Studio({
   });
 
   const save = draftMutation.mutate;
-  // A program the Assistant wrote is kept in its conversation; one written or changed by hand is a
-  // draft of its own, saved as it is typed.
-  const savable = own && !!store.script.trim() && (!!draftId || !!destination);
+  // The program is a draft, saved as it is typed or as the Assistant's changes are kept.
+  const savable = !!store.script.trim() && (!!draftId || !!destination);
 
   // The dependency is the CONTENT, not the callback: on a stable `[save]` this
   // would run once at mount and never again, and the strip would say "draft
@@ -386,13 +361,7 @@ function Studio({
   const buildGraph = async () => {
     if (blocker) return blocker.show?.();
     askedRef.current = true;
-    const output = { name, folder, sink: destination ?? undefined };
-    if (own || draftIdRef.current) return build({ ...output, draft: submitDraft });
-    try {
-      build({ ...output, conversation: await session.keep(), onMade: (id) => (draftIdRef.current = id) });
-    } catch (error) {
-      toastError(error, "The conversation could not be saved, so the graph was not built");
-    }
+    build({ name, folder, sink: destination ?? undefined, draft: submitDraft });
   };
 
   // A refusal of the name or the folder is said beside the name; the draft takes the edits again.
@@ -423,7 +392,7 @@ function Studio({
   const [review, setReview] = useState<Review | null>(null);
   const [toReview, setToReview] = useState(0);
   const onChange = useCallback((change: Change) => {
-    setToReview(change.textEdits.length);
+    setAsked(true);
     setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
     useGraphEditorStore.getState().setScript(change.text);
   }, []);
@@ -432,25 +401,6 @@ function Studio({
     useGraphEditorStore.getState().setScript(program);
   }, []);
   const script = useCallback(() => useGraphEditorStore.getState().script, []);
-  // The conversation that writes the program holds the dock until it has: then the dock asks for changes.
-  const creating = sent && (assistant.writing || mapped === null);
-  const thread = (
-    <AssistantThread
-      blocked={built ? null : (blocker?.reason ?? null)}
-      build={progress}
-      closed={kept.built}
-      declined={declined}
-      destination={destination ? `@${destination}/${folder}/` : null}
-      onBuild={() => void buildGraph()}
-      onDecline={() => setDeclined(true)}
-      session={session}
-    />
-  );
-
-  // ── Before anything is written ──────────────────────────────────────────
-
-  if (!started) return <AssistantStart onWrite={() => setWriting(true)} session={session} />;
-
   const back = draft ? { href: `/graphs/${draft.id}`, label: `Back to the ${lower(WORDS.graph)}` } : { href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` };
   const open = dock !== null;
 
@@ -528,10 +478,18 @@ function Studio({
                   </Button>
                 </div>
               </ShellHeader>
-              {creating || !fossilProgram ? (
-                thread
+              {fossilProgram ? (
+                <AssistantChat
+                  connections={connections}
+                  conversation={conversation.kept}
+                  formats={formats}
+                  onChange={onChange}
+                  onRestore={onRestore}
+                  program={fossilProgram}
+                  script={script}
+                />
               ) : (
-                <EditChat empty={sent ? thread : undefined} onChange={onChange} onRestore={onRestore} program={fossilProgram} script={script} />
+                <Spinner className="m-auto" />
               )}
             </ShellAside>
           )}
@@ -546,7 +504,7 @@ function Studio({
           open={findingsOpen}
         />
         {review && <span className="shrink-0">{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>}
-        <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
+        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, saved })}</span>
         <span className="ms-auto" />
         <GraphOutput
           folder={folder}
@@ -570,11 +528,9 @@ function Studio({
 }
 
 /** What the status bar says of the program: written, saved, built. */
-function statusOf(s: { building: boolean; built: boolean; writing: boolean; saving: boolean; saved: boolean; own: boolean }): string {
+function statusOf(s: { building: boolean; built: boolean; saving: boolean; saved: boolean }): string {
   if (s.building) return "Building the graph…";
   if (s.built) return "Built · up to date";
-  if (s.writing) return "The Assistant is writing…";
-  if (!s.own) return "Kept in the conversation";
   if (s.saving) return "Saving…";
   return s.saved ? "Draft saved" : "Unsaved changes";
 }

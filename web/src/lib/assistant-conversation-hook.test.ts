@@ -35,7 +35,6 @@ const client = new QueryClient();
 const { useAssistantConversation } = await import("./assistant-conversation");
 
 const question = (id: string) => ({ id, role: "user" as const, parts: [{ type: "text" as const, text: `Question ${id}` }] });
-const sample = { id: "a", role: "assistant" as const, parts: [{ type: "data-sample" as const, data: { rows: [{ name: "Marie Curie" }] } }] };
 
 function mount(id?: string) {
   const seen: ReturnType<typeof useAssistantConversation>[] = [];
@@ -44,39 +43,36 @@ function mount(id?: string) {
     return null;
   }
   const root = createRoot(document.createElement("div"));
-  return { seen, last: () => seen.at(-1)!, render: () => root.render(h(QueryClientProvider, { client }, h(Probe))), root };
+  return { last: () => seen.at(-1)!, render: () => root.render(h(QueryClientProvider, { client }, h(Probe))), root };
 }
 
-describe("the assistant's conversation, as the chat holds it", () => {
-  it("is a new id of the client's, started by its first save, saved whole after, and stored stripped", async () => {
+const signal = new AbortController().signal;
+
+describe("the Assistant's conversation, as the chat keeps it", () => {
+  it("is a new id of the client's, read as nothing until its first save, then saved whole", async () => {
     const { last, render, root } = mount();
     await act(async () => render());
-    await vi.waitFor(() => expect(last()).toMatchObject({ messages: [], decisions: [] }));
-    const { id } = last();
+    const { id, kept } = last();
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-
-    await act(async () => void expect(await last().save([question("1"), sample])).toBe(id));
-    // The sample's row is the person's data: its part is not kept, and a message of none is not stored.
-    expect(rows.get(id)!.messages).toEqual([question("1")]);
-
-    await act(async () => void (await last().save([question("1"), question("2")])));
+    expect(kept.id).toBe(id);
+    expect(await kept.load(id, { signal })).toEqual([]);
+    await kept.save(id, [question("1"), question("2")]);
     expect(rows.get(id)!.messages).toEqual([question("1"), question("2")]);
-    expect(last().id).toBe(id);
+    expect(await kept.load(id, { signal })).toEqual([question("1"), question("2")]);
     act(() => root.unmount());
   });
 
-  it("opens a conversation a graph was built from as it was built: its own id, read, and never forked", async () => {
-    rows.set("built", { id: "built", messages: [question("1")], built: true });
-    const { last, render, root } = mount("built");
-    await act(async () => render());
-    await vi.waitFor(() => expect(last().messages).toEqual([question("1")]));
-    expect(last()).toMatchObject({ id: "built", built: true });
+  it("opens the conversation `?conversation=` names, and says one that is gone", async () => {
+    rows.set("kept", { id: "kept", messages: [question("1")], built: false });
+    const opened = mount("kept");
+    await act(async () => opened.render());
+    await vi.waitFor(() => expect(opened.last().pending).toBe(false));
+    expect(opened.last()).toMatchObject({ id: "kept", problem: undefined });
+    act(() => opened.root.unmount());
 
-    // A save meeting the record is refused, not carried on in a conversation of its own.
-    const rowCount = rows.size;
-    await act(async () => void (await expect(last().save([question("1"), question("2")])).rejects.toMatchObject({ code: "conversation/built" })));
-    expect(rows.size).toBe(rowCount);
-    expect(rows.get("built")!.messages).toEqual([question("1")]);
-    act(() => root.unmount());
+    const gone = mount("gone");
+    await act(async () => gone.render());
+    await vi.waitFor(() => expect(gone.last().problem).toMatchObject({ code: "conversation/not-found" }));
+    act(() => gone.root.unmount());
   });
 });

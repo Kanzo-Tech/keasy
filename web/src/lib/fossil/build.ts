@@ -4,9 +4,8 @@ import { programKey, type Program } from "./program";
 
 /**
  * The whole graph built from a program, once the person asks for it — *Build graph* in New graph's
- * header, or **Build** on the Assistant's plan: made, then run under its job in this tab's worker. A
- * build is once, and Discover only ever opens what it wrote (docs/design/assistant.md, *Building
- * closes the conversation*).
+ * header: made, then run under its job in this tab's worker. A build is once, and Discover only ever
+ * opens what it wrote.
  *
  * The machine is {@link build}, over its {@link BuildSteps}; what keasy does at each step is the
  * caller's (`graphs/new/_parts/use-build.ts`). A build outlives the page that started it, as a run

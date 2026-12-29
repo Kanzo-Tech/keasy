@@ -10,8 +10,7 @@ A step marked ⇧ waits for a library release, and keasy deletes in the same cha
 
 | What | Waits on |
 |---|---|
-| ⇧ **The Ask evaluation set to kanzo-ui** ([assistant](assistant.md#order)) | kanzo-ui taking the set |
-| ⇧ **kanzo-ui**: `Structure`, the conversation's keeping, library hooks on keasy's `QueryClient` ([below](#what-the-libraries-take)) | a kanzo-ui release |
+| ⇧ **kanzo-ui**: `Structure`, library hooks on keasy's `QueryClient` ([below](#what-the-libraries-take)) | a kanzo-ui release |
 | **The two module stores** (`lib/fossil/build.ts`, `use-browser-graph-runner.ts`) stay `useSyncExternalStore`: a build's state names its graph before it ends, and a live run holds its Stop and its ending, neither of which a mutation's state carries | nothing; a state a mutation can carry reopens it |
 | **File icons**: the source picker picks an icon by extension (the file's `reader` names a format, not whether it is a table) | fossil |
 | **e2e**: `page.clock` for windows of time, and one `seeded(example)` fixture | see [e2e](#e2e) |
@@ -23,9 +22,7 @@ improved.
 
 | What keasy carries | Where | Goes to | Owned on |
 |---|---|---|---|
-| The conversation's keeping: whole saves after each reply, one at a time, the sealed record carried on in a new id | `lib/assistant-conversation.ts`, its hook test | `@kanzo-tech/ai`, on the AI SDK's `UIMessage[]` per id and `validateUIMessages`; keasy gives `load`/`save` against `/v1/conversations` and the privacy `keep` | [assistant](assistant.md#the-conversation-is-kept) |
-| `requirements`, and the sentences of `profile` and `model` | `graphs/new/_parts/assistant/tasks/` | Ask's offers over a `Graph`; labels from graphar's `rdf` with `Intl` | [assistant](assistant.md#the-three-steps-and-the-one-task) |
-| Library reads wrapped in keasy's own `useQuery` | `use-assistant.ts`, `use-source-descriptors.ts`, `overview.tsx`'s `useQueryRows` | the library's own hook, using TanStack Query inside on keasy's `QueryClient` from `QueryClientProvider` (a peer dependency) | here |
+| Library reads wrapped in keasy's own `useQuery` | `use-source-descriptors.ts`, `overview.tsx`'s `useQueryRows` | the library's own hook, using TanStack Query inside on keasy's `QueryClient` from `QueryClientProvider` (a peer dependency) | here |
 
 **The graph is read once.** graphar's `attach` reads a graph's document and the counts and
 statistics of its chunks into the `Graph` — its vertex and edge types with counts and properties —
@@ -42,8 +39,7 @@ call. keasy already provides `QueryClientProvider` in `providers.tsx`, so it add
 library's reads land in keasy's cache, show in its devtools, and are cleared with it. keasy's own
 reads keep using that same client as below — the query key factory, the `MutationCache` meta and the
 mutation scope stay keasy's. What goes is keasy's `useQuery` wrapped around a library read that will
-cache itself (`use-assistant.ts`'s reads of profile and Tasks once they are library hooks,
-`use-source-descriptors.ts`), and with it the `useQuery` exceptions the failure guard names. *What
+cache itself (`use-source-descriptors.ts`), and with it the `useQuery` exceptions the failure guard names. *What
 would reverse it:* a library read whose lifetime is not a query's — a stream, a model's load — which
 stays a hook of the library's with no cache in Query; or a host without `QueryClientProvider`, which
 the libraries then say they need rather than make a client of their own.
@@ -131,11 +127,9 @@ Each is TanStack Query's own pattern, already a dependency.
   shared by its readers — and `$api.useMutation` everywhere. The three promise memos that forget
   failure (`graphProgram`, `rudof()`, `getBranding`) become `fetchQuery` with `staleTime: Infinity`.
   ~60. *What would reverse it:* a read openapi-react-query cannot type.
-- **The save queue is a mutation scope.** `lib/assistant-conversation.ts` chains promises in a ref
-  to serialise saves; `useMutation({ scope: { id } })` does exactly that, as `dashboard-store.tsx`
-  already uses it. The two module stores that outlive a page (`lib/fossil/build.ts`,
+- **The two module stores** that outlive a page (`lib/fossil/build.ts`,
   `use-browser-graph-runner.ts`) become `useMutation({ mutationKey })` read with `useMutationState`.
-  ~70. If the conversation's keeping moves to `@kanzo-tech/ai` first, its queue goes with it. *What
+  ~70. *What
   would reverse it:* a write that must merge with the one before it rather than wait for it.
   The two module stores are the exception: a build's state names its graph before it ends, and a
   live run holds its Stop and its ending, neither of which a mutation's state carries; they stay
@@ -167,8 +161,8 @@ Each is TanStack Query's own pattern, already a dependency.
 - **Formats are fossil's.** `connections/new/page.tsx` hard-codes *CSV, Parquet, JSON* and *ShEx,
   SHACL, RDF* while the connection page reads fossil's `formats()`; the source picker picks an icon
   from the extension while each file carries its `reader`. Both read `formats()` (`formatsQuery`).
-  `bindingName` is fossil's, derived from the lexer, and both call sites (`sources.ts`,
-  `assistant/tasks/profile.ts`) call it. *What would reverse it:* nothing keasy can see — the formats
+  `bindingName` is fossil's, derived from the lexer, and its call sites (`sources.ts`,
+  `assistant/read.ts`) call it. *What would reverse it:* nothing keasy can see — the formats
   and the grammar are fossil's to say.
 
 ## e2e

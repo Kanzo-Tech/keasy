@@ -70,30 +70,27 @@ once its rework lands, and **Rules**, once their refactor does.
 
 - **Hero tab:** `assistant` · label **Assistant**
 - **Stat line:** *From two CSV files to a graph, with the Assistant beside you*
-- **Example / seed:** none seeded: the example's button on the Assistant's start (`ExampleStarts`) adds
-  its `data/` and `shapes/` from the dev stack's *NYC bike share* connection
-- **The model is a double** (`support/model.ts`), and nothing on camera asks it: the program is written
-  from fossil's profile, so its names are the columns' (`year_opened`, `lon`, `end_station`), not the
-  shape's: what the product writes without a model. No subtitle names a field.
+- **Example / seed:** none seeded: the example's button in the Assistant's dock picks its `data/` and
+  `shapes/` from the dev stack's *NYC bike share* connection and sends its request
+- **The model is a double** (`support/model.ts`): it writes the example's own `mapping.fossil` with the
+  Assistant's `write` tool, and fossil checks it as it checks any model's.
 
 **Arrange (off camera)**
 
 1. `page.goto("/graphs")`; the model double at a model's pace.
-2. `page.goto("/graphs/new")`; the *New York by bike* button is on the start.
+2. `page.goto("/graphs/new")`; the *New York by bike* button is in the dock.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Start from New York's bike share | the *New York by bike* button | the first `[data-reply]` holds the example's prompt |
-| 2 | The program is written in the editor, beside the conversation | — | `[data-plan]` visible · **poster** |
-| 3 | What it assumed is said, and can be changed | — | an `[data-assumption]` visible |
-| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM:SS* (a graph already writes where the unnamed one would); the plan's **Build** | the page goes on to Discover by itself |
+| 1 | Start from New York's bike share | the *New York by bike* button | the example's request is in the conversation |
+| 2 | The Assistant writes the program, and fossil checks it | — | *Checked by fossil* visible · **poster** |
+| 3 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM:SS*; **Build graph** | the page goes on to the graph |
 
 **Risks**
 
-- Written from the components without a browser: the selectors are read, not observed. What step 3
-  shows depends on what the double leaves assumed; the subtitle names no assumption.
+- Written from the components without a browser: the selectors are read, not observed.
 
 ---
 

@@ -4,7 +4,6 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSuspenseQueries } from "@tanstack/react-query";
 import { BookMarked, Check, FileText, Plus, X } from "lucide-react";
-import { PromptInputHeader } from "@kanzo-tech/ai";
 import {
   Badge,
   Button,
@@ -25,10 +24,18 @@ import {
   TooltipTrigger,
 } from "@kanzo-tech/ui";
 import { closePalette, openPalette, PaletteInput, PalettePage } from "@/components/command-palette";
-import { connectionNode, type SourceBranch, type SourceFile } from "../sources";
-import type { AssistantData } from "./model";
+import type { StorageConnection } from "@/lib/connections";
+import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 
-export interface SourceBarProps extends Pick<AssistantData, "connections" | "list" | "selected" | "vocabularies"> {
+export interface SourceBarProps {
+  /** The connections whose files can be picked: the sources, not the sink. */
+  connections: readonly StorageConnection[];
+  /** A folder's children, listed when it is opened. */
+  list: (node: SourceBranch) => Promise<SourceNode[]>;
+  /** The picked files, by id. */
+  selected: ReadonlySet<string>;
+  /** The ids of the picked files that are vocabularies: drawn apart from the data. */
+  vocabularies: ReadonlySet<string>;
   /** Pick `files`, or drop them. */
   onPick: (files: readonly SourceFile[], on: boolean) => void;
   /** Drop files by id: a card's cross. */
@@ -45,8 +52,8 @@ const split = (id: string) => {
 };
 
 /**
- * Above the composer's field, once something is picked: what is picked as **file cards** — *awards.csv*, then *+4 more files · Nobel laureates* — each
- * with a cross (docs/design/assistant.md, *One +, as Claude's*). A connection's vocabulary comes with
+ * In the composer, once something is picked: what is picked as **file cards** — *awards.csv*, then *+4 more files · Nobel laureates* — each
+ * with a cross (docs/design/assistant.md, *The + and the file cards*). A connection's vocabulary comes with
  * its data, as a card of its own (*Vocabulary · comes with Nobel laureates*), which the person may
  * remove.
  */
@@ -60,7 +67,7 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
     byConnection.set(connection, entry);
   }
   return (
-    <PromptInputHeader aria-label="Sources">
+    <span aria-label="Sources" className="contents" role="group">
       {[...byConnection].map(([connection, { data: ids, vocabulary }]) => (
         <span className="contents" data-connection={connection} key={connection}>
           {vocabulary.length > 0 && (
@@ -83,7 +90,7 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
           )}
         </span>
       ))}
-    </PromptInputHeader>
+    </span>
   );
 }
 

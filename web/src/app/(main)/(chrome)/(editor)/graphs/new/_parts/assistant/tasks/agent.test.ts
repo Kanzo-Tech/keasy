@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { UIMessage, UIMessageChunk } from "ai";
+import { initFossilWasm, open, type FossilProgram } from "@fossil-lang/wasm";
+import { scriptedModel } from "@kanzo-tech/ai/testing";
+import { promptOf } from "@kanzo-tech/testing";
+import { assistantTransport, type Context } from "./agent";
+
+/** The paper's example, fossil's: its shapes, and its program before anything maps. */
+const SHAPES = `PREFIX ex:  <http://ex.org/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+ex:Character { ex:name rdf:langString + ; ex:age xsd:integer ? ;
+               ex:rides @ex:Mount ? }
+ex:Mount     { ex:name rdf:langString + ; ex:species xsd:string }
+`;
+const EMPTY = `type { Character, Mount } := io.shex("quijote.shex")
+
+Beast := io.csv("mounts.csv")
+`;
+const BROKEN = `${EMPTY}
+Mounts : Mount(Beast.id) from Beast
+    name = Beast.name @ "es"
+    species = Beast.species
+`;
+const WRITTEN = `type { Character, Mount } := io.shex("quijote.shex")
+
+Mount(id: Text) := "http://ex.org/{id}"
+
+Beast := io.csv("mounts.csv")
+
+Mounts : Mount(Beast.id) from Beast
+    name = Beast.name @ "es"
+    species = Beast.species
+`;
+
+const host = { connections: async () => ({}), credentials: async () => [] };
+const CONTEXT: Context = { documents: { "quijote.shex": SHAPES }, columns: { "mounts.csv": ["id", "name", "species"] } };
+let program: FossilProgram;
+
+beforeAll(async () => {
+  const wasm = createRequire(import.meta.url).resolve("@fossil-lang/wasm/pkg/fossil_wasm_bg.wasm");
+  await initFossilWasm(readFileSync(wasm));
+  program = await open("graph.fossil", { host, text: EMPTY, documents: { "quijote.shex": SHAPES } });
+});
+
+/** Every chunk the Assistant writes for one message, the model answering `turns` in order; what it read, and what it was told. */
+async function ask(parts: UIMessage["parts"], ...turns: unknown[]) {
+  const model = scriptedModel({ turns: turns.map((reply) => ({ once: true, reply })) } as never);
+  const read: string[] = [];
+  const transport = assistantTransport({
+    model,
+    program,
+    script: () => EMPTY,
+    read: async (text) => {
+      read.push(text);
+      return CONTEXT;
+    },
+  });
+  const stream = await transport.sendMessages({
+    trigger: "submit-message",
+    chatId: "c",
+    messageId: undefined,
+    abortSignal: undefined,
+    messages: [{ id: "m", role: "user", parts }],
+  });
+  const chunks: UIMessageChunk[] = [];
+  for await (const chunk of stream as unknown as AsyncIterable<UIMessageChunk>) chunks.push(chunk);
+  return { chunks, read, told: model.doStreamCalls.map((c) => promptOf(c as never)) };
+}
+
+const changeIn = (chunks: UIMessageChunk[]) => (chunks.find((c) => c.type === "data-change") as { data: { original: string; text: string } } | undefined)?.data;
+const outputs = (chunks: UIMessageChunk[]) => chunks.flatMap((c) => (c.type === "tool-output-available" ? [c.output] : []));
+
+describe("the Assistant", () => {
+  it("writes a program from one that maps nothing: fossil's errors go back, and the clean one is the change", async () => {
+    const { chunks } = await ask(
+      [{ type: "text", text: "Map the mounts" }],
+      { tool: "write", input: { program: BROKEN } },
+      { tool: "write", input: { program: WRITTEN } },
+      { text: "I mapped each mount, with its name in Spanish and its species." },
+    );
+    const [first, second] = outputs(chunks) as [{ errors: string[] }, { ok: true }];
+    expect(first.errors.join("\n")).toMatch(/Line \d+: .*Mount/);
+    expect(second).toEqual({ ok: true });
+    expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
+  });
+
+  it("answers in words a request that asks nothing of the program, and changes nothing", async () => {
+    const { chunks } = await ask([{ type: "text", text: "who is the oldest character?" }], { text: "That is a question about the data: ask it in Discover." });
+    expect(chunks.some((c) => c.type === "data-change" || c.type === "tool-input-available")).toBe(false);
+  });
+
+  it("hands over nothing when no program it wrote checked clean", async () => {
+    const { chunks } = await ask([{ type: "text", text: "Map the mounts" }], { tool: "write", input: { program: BROKEN } }, { text: "I could not." });
+    expect(changeIn(chunks)).toBeUndefined();
+  });
+
+  it("tells the model the program, the shapes, the columns, and the files picked, which it reads too", async () => {
+    const line = 'Person := io.csv("characters.csv")';
+    const { read, told } = await ask(
+      [
+        { type: "text", text: "Map the characters too" },
+        { type: "data-files", data: { lines: [line] } },
+      ],
+      { text: "Done." },
+    );
+    expect(read).toEqual([`${EMPTY}\n${line}`]);
+    expect(told[0]).toContain(EMPTY.trim());
+    expect(told[0]).toContain("ex:Mount     { ex:name rdf:langString +");
+    expect(told[0]).toContain("The columns of mounts.csv: id, name, species");
+    expect(told[0]).toContain(`Read these files in the program, each by its line:\n${line}`);
+  });
+});

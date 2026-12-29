@@ -5,7 +5,7 @@ import type { UIMessage, UIMessageChunk } from "ai";
 import { initFossilWasm, open, type FossilProgram } from "@fossil-lang/wasm";
 import { scriptedModel } from "@kanzo-tech/ai/testing";
 import { promptOf } from "@kanzo-tech/testing";
-import { assistantTransport, type Context } from "./agent";
+import { assistantTransport, type Context, programNow } from "./agent";
 
 /** The paper's example, fossil's: its shapes, and its program before anything maps. */
 const SHAPES = `PREFIX ex:  <http://ex.org/>
@@ -111,5 +111,10 @@ describe("the Assistant", () => {
     expect(told[0]).toContain("ex:Mount     { ex:name rdf:langString +");
     expect(told[0]).toContain("The columns of mounts.csv: id, name, species");
     expect(told[0]).toContain(`Read these files in the program, each by its line:\n${line}`);
+  });
+
+  it("says when there is no program, so the example is not taken for it", () => {
+    expect(programNow("  \n")).toMatch(/There is no program yet/);
+    expect(programNow("x := io.csv(\"a.csv\")\n")).toMatch(/^The person's program as it is now:\n```fossil\nx := io.csv/);
   });
 });

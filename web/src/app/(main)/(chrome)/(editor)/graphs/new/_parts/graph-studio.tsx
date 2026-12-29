@@ -525,7 +525,7 @@ function Studio({
           onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}
         />
-        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, saved })}</span>
+        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, saved, drafted: !!draftId })}</span>
         <span className="ms-auto" />
         <GraphOutput
           folder={folder}
@@ -548,10 +548,14 @@ function Studio({
   );
 }
 
-/** What the status bar says of the program: written, saved, built. */
-function statusOf(s: { building: boolean; built: boolean; saving: boolean; saved: boolean }): string {
+/**
+ * What the status bar says of the program: written, saved, built. Nothing before there is a draft
+ * to speak of: a new graph with nothing written has saved nothing.
+ */
+function statusOf(s: { building: boolean; built: boolean; saving: boolean; saved: boolean; drafted: boolean }): string {
   if (s.building) return "Building the graph…";
   if (s.built) return "Built · up to date";
   if (s.saving) return "Saving…";
-  return s.saved ? "Draft saved" : "Unsaved changes";
+  if (!s.saved) return "Unsaved changes";
+  return s.drafted ? "Draft saved" : "";
 }

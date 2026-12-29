@@ -52,7 +52,7 @@ const STEPS = 8;
  * what each line of it is. The model has never read fossil, and a grammar is not how a person
  * learns one either.
  */
-const INSTRUCTIONS = `You write programs in fossil, a language that maps source files to an RDF graph. This is a whole program:
+const INSTRUCTIONS = `You write programs in fossil, a language that maps source files to an RDF graph. An example of a whole program, about other files than the person's:
 
 \`\`\`fossil
 type { Character, Mount } := io.shex("quijote.shex")
@@ -90,6 +90,13 @@ export function contextOf({ documents, columns }: Context): string {
   ].join("\n\n");
 }
 
+/**
+ * The person's program, under its own heading — or that there is none. Told "the program as it is
+ * now" over an empty block, a small model took the example above for it.
+ */
+export const programNow = (original: string) =>
+  original.trim() === "" ? "There is no program yet: the editor is empty. Write the person's program from nothing." : `The person's program as it is now:\n\`\`\`fossil\n${original}\`\`\``;
+
 /** fossil's errors, as the tool answers them: where, and what. */
 const errorsOf = (diagnostics: readonly Diagnostic[]) =>
   diagnostics.filter((d) => d.severity === 1).map((d) => `Line ${d.range.start.line + 1}: ${d.message}`);
@@ -114,7 +121,7 @@ export function assistantAgent({
   const facts = contextOf(context);
   return new ToolLoopAgent({
     model,
-    instructions: [INSTRUCTIONS, `The program as it is now:\n\`\`\`fossil\n${original}\`\`\``, ...(facts ? [facts] : [])].join("\n\n"),
+    instructions: [INSTRUCTIONS, programNow(original), ...(facts ? [facts] : [])].join("\n\n"),
     stopWhen: isStepCount(STEPS),
     tools: {
       write: tool({

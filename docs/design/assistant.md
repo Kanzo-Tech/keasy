@@ -71,93 +71,22 @@ The dock's `+` starts a new conversation under a new id over the same program; t
 the lines that read them, each program written with fossil's answer, and the change. The agent is
 never given a row, so nothing it wrote can quote one.
 
-## The model badge in the dock's header
+## The model is the one the workspace connects
 
-The model's badge (`ModelStatus`, kanzo-ui's `ModelBadge`) sits in the Assistant's dock header **and
-only says what is wrong**: a model that failed to load, with its retry, or one outside the device
-(#210). Ready, or still loading, it says nothing (`loading={false}`); a green *Model ready* was a thing
-to read that said nothing to do (2026-12-22). *What would reverse it:* a dock too narrow for it — then
-it goes in the composer's toolbar, as Ask's does.
+Ask and the Assistant ask **the model an admin connected** (`/v1/ai/model`), every call through the
+server's relay (`/v1/ai/chat/completions`), which holds the key: a local endpoint (Ollama and the
+like) or a provider's. A workspace with none shows kanzo-ui's `Empty` in their place — *No model is
+connected*, and where an admin connects one — instead of a conversation that cannot answer. There is
+no model in the page: Ángel chose connected models only on 2026-12-29, and the WebLLM model, its
+worker, its pinned weights, its badge and the `llm/unavailable`, `llm/silent` and `llm/truncated`
+problems went with it. *What would reverse it:* a model in the page that answers the Assistant and Ask
+as well as a connected one does.
 
-## What left keasy's configuration
-
-**Done 2026-10-13**, on kanzo-ui 0.44's `localModel`: one model, in a worker of its own, for Ask, its
-offers and the assistant alike — since kanzo-ui 0.46, the first model `/models/app-config.json` lists.
-
-| Before | Now |
-| --- | --- |
-| `ai-gateway`, `ai-postgres` and, locally, `ai-models` with Docker Model Runner | none |
-| `KEASY_AI_URL`, `KEASY_AI_CHAT_CONTEXT`, `KEASY_AI_COMPLETE_CONTEXT`, `AI_CHAT`, `AI_COMPLETE`, `AI_DB_PASSWORD` | none: the page reads `/models/app-config.json`; no listing, no model |
-| the BFF's `/api/ai` forward, with its token exchange for the `ai-gateway` audience | nothing to forward |
-| context windows that must match the deployed model | the window travels with the model |
-| `make demo` switches the gateway to Qwen3 and back | the demo uses everyone's model |
-
-**The weights come from WebLLM's own arrangement, pinned** (2026-10-14). The browser fetches the MLC
-weights from Hugging Face and the compiled library from GitHub, the two places WebLLM's prebuilt list
-names, and keasy hosts neither: what it serves is one static file, `web/public/models/app-config.json`
-— WebLLM's own `AppConfig`, which `lib/ai.ts` hands to `@kanzo-tech/llm`'s provider once,
-`localProvider({ baseURL: "/models", worker })`, and which serves exactly what it lists; a listing
-that lists nothing is no model, and Ask and the assistant say so (`llm/unavailable` with
-`reason: "unserved"`). keasy's code names no model, no URL and no pin. Unlike the prebuilt list, the
-record is pinned: `model` is the weights' repository at a commit
-(`.../Qwen3-4B-q4f16_1-MLC/resolve/<40 hex>/`), `model_lib` the library at a commit of
-`binary-mlc-llm-libs`, under the release of WebLLM it was compiled for, and `integrity` is WebLLM's
-SRI on `mlc-chat-config.json`, the library and `tokenizer.json` — the three it verifies; `ai.test.ts`
-holds the record to WebLLM's `ModelRecord` and `AppConfig`, every URL to a commit, and the library to
-the installed release. A commit-sha URL resolves on Hugging Face (checked 2026-10-14); the large
-files redirect to `us.aws.cdn.hf.co`, which answers CORS with `*`, range requests included. The
-browser therefore needs egress to `huggingface.co`, `us.aws.cdn.hf.co` and
-`raw.githubusercontent.com`; the CSP's `connect-src https:` already covers them, and a policy that
-enumerated hosts would add exactly those. Privacy is unchanged: inference stays in the page and
-nothing about a question is sent; what the three hosts see is a download of public files, with the
-person's IP address and user agent.
-
-To point keasy at another model or host, edit that record: `model` takes the base URL of any host that
-serves the same files, `model_lib` the library for the WebLLM release the web installs (`v0_2_86` in
-its path today), and `integrity` the SRI of the three files whose bytes are pinned — `openssl dgst
--sha256 -binary <file> | base64`, prefixed `sha256-`. A host of your own must answer cross-origin
-requests (`Access-Control-Allow-Origin`), range requests included, and its hostname joins the egress
-list above.
-
-What this does not cover, and nothing here has verified: the weight shards. WebLLM checks no hash on
-them, so the commit in the URL is the only pin — a commit's files do not change, and Hugging Face
-could still withdraw them. Hugging Face's terms have not been read for this use. Its anonymous
-resolver limit is 3,000 requests per five minutes per IP address, and a first load is about 80
-requests, so a few dozen first loads from one shared address in that window are refused (HTTP 429)
-and the model fails to load, retried by the person. Whether the CDN host answers CORS identically
-from every region is unverified: only `us.aws.cdn.hf.co` was seen. The browser keeps the files in Cache Storage, so
-only the first load pays any of this.
-
-*What would reverse it:* an organization that cannot open egress to Hugging Face and GitHub, or many
-first loads behind one IP address meeting the limit — then the operator mirrors the files to a host
-of its own and edits `app-config.json` to name it (above); and Hugging Face's terms,
-once read, forbidding this use.
-
-**The download starts with intent** — when a graph opens, or the assistant — not when
-Ask's panel does: `usePreloadModel` calls `loadLocalModel` once per page, in the background, and the
-page works without the model meanwhile. How it stands is `@kanzo-tech/llm/local`'s `localModelLoad`,
-drawn as kanzo-ui 0.45's `ModelBadge` (`ModelStatus`) in Ask's composer and the page's header over the
-assistant —
-*Preparing the model · 42%* (Ask's composer only), or *Model failed* with the problem behind it, and
-nothing once it is ready; a question
-asked meanwhile waits for it. WebLLM keeps it in
-Cache Storage, behind `navigator.storage.persist()`. Not yet: versioning — the old one serving until
-the new one is whole. *What would reverse it:* people who open graphs and never ask, on metered
-connections — then the download waits for the first screen that asks.
-
-**The e2e suite runs on `@kanzo-tech/llm`'s model double**, because CI's Chromium has no WebGPU:
-`e2e/support/model.ts` registers a scripted model with `@kanzo-tech/testing`'s
-`playwright(page, { models })` before the page loads. It goes into `@kanzo-tech/llm/local`'s provider
-registry, which `localModel()` asks before the models the origin serves, so it answers in their place
-— its load included — and every prompt is recorded. keasy's code has no branch for it, and the
-library's has none either: a test is a provider like any other. A script that runs in the page before
-keasy could register one too, as it could replace `fetch` or `Worker`; one that runs there can already
-do anything the page can. The Assistant's unit tests use the same double, `scriptedModel` from
-`@kanzo-tech/ai/testing` (`tasks/agent.test.ts`). Scenario 11 still forces a browser without WebGPU,
-with no script; 12–16 and the dashboard's run over the script. What it cannot show is WebLLM itself:
-that the pinned shards load and answer is a browser with WebGPU's to check (open a graph, then
-kanzo-ui's evaluation set). *What would reverse it:* a page that runs third-party script before its
-own — then the registry must refuse what the page did not register, in the library.
+**The e2e suite answers the relay with a double**: `e2e/support/model.ts` connects a model for the
+page (`/v1/ai/model`) and answers the relay's URL with `@kanzo-tech/testing`'s
+`playwright(page, { models })`, which records every prompt. keasy's code has no branch for it. The
+Assistant's unit tests use the same script, `scriptedModel` from `@kanzo-tech/ai/testing`
+(`tasks/agent.test.ts`). Scenario 11 connects no model; 13–16 and the dashboard's run over the script.
 
 ## A run is the page's engine and graphar's writer
 

@@ -15,9 +15,8 @@ export const SCENARIOS: Record<number, string> = {
   6: "API answers 500",
   8: "Keycloak down during sign-in",
   10: "session expired mid-way",
-  // The model runs in the page, so 11–16 are the failures of a model there.
-  11: "a browser without WebGPU, where the model cannot run",
-  12: "the model's shards cannot be downloaded",
+  // 11–16 are the failures of the workspace's model, answered through the server's relay.
+  11: "a workspace with no model connected",
   13: "a model that stops writing",
   14: "a model that fails mid-answer",
   15: "a structured answer that does not parse",

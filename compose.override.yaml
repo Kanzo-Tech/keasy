@@ -31,8 +31,6 @@ services:
     pull_policy: build
     volumes:
       - ./web/src:/app/web/src
-      # The model's listing (public/models/app-config.json), edited without a rebuild.
-      - ./web/public:/app/web/public
       # The contract (@keasy/api) whole — spec, types and client — so `make api` reaches the running
       # web; its node_modules stay the image's.
       - ./api:/app/api

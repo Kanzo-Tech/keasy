@@ -15,7 +15,7 @@ export function takeQuestion(href: string): { question: string | null; rest: str
 }
 
 /**
- * Send the handed question with `send` once `ready` — the model loaded, the chat drawn — and take it
+ * Send the handed question with `send` once `ready` — the chat drawn — and take it
  * off the URL. Nothing when the URL carries none.
  *
  * What a mount sent goes with it when it unmounts — the chat it was sent into is gone — so the

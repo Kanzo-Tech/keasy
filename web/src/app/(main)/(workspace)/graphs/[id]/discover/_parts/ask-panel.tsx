@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback } from "react";
 // eslint-disable-next-line no-restricted-imports -- suggested questions: a failure leaves no pills, and the chat works the same
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
@@ -11,46 +11,33 @@ import { Chat, ChatSkeleton, useAgentChat, type ToolPart } from "@kanzo-tech/ai"
 import { AnswerCard, askOffers, questionOf, type AskQueryInput, type AskQueryOutput, type AskShowOutput, type AskSpec } from "@kanzo-tech/ai/data";
 import type { LanguageModel } from "ai";
 import { describeProblem, ProblemView } from "@/components/problem-view";
-import { ModelStatus } from "@/components/model-status";
-import { useModel, useModelLoad, useWorkspaceModel } from "@/lib/ai";
+import { useModel } from "@/lib/ai";
 import { coded } from "@/lib/errors";
 import { useGraphAgent } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { ModelPicker, type PickedModel } from "@/components/model-picker";
+import { ModelPicker, NoModel } from "@/components/model-picker";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
 /**
- * The Ask panel — `@kanzo-tech/ai/data`'s agent over the graph (`useGraphAgent`), one chat whatever
- * model answers: the browser's (Qwen, through the AI SDK's WebLLM provider) or the workspace's,
- * through keasy's relay. The same tools, the same steps, the same answer: the model looks values up,
+ * The Ask panel — `@kanzo-tech/ai/data`'s agent over the graph (`useGraphAgent`) on the workspace's
+ * model, through keasy's relay; with none connected, it says so. The same tools, the same steps, the same answer: the model looks values up,
  * writes its own queries over the graph's tables, and shows charts, each an `AnswerCard` — the
  * dashboard tile it is, which *Filter the page to these rows* narrows the page to, *Add to the
  * dashboard* adds to the Dashboard view's saved document, and *Open on the dashboard* then shows
  * there. Questions to start from are read off the schema (`askOffers`) and sent as words.
  */
 export function AskPanel() {
-  // The model picked in the composer: the one in this browser until the person picks the workspace's.
-  const [picked, setPicked] = useState<PickedModel>("browser");
-  const browser = useModel();
-  const workspace = useWorkspaceModel();
-  const remote = picked === "workspace" && workspace !== null;
+  const model = useModel();
+  if (!model) return <NoModel what="Ask" />;
   return (
     <Suspense fallback={<ChatSkeleton className="p-2" empty={<AskEmpty />} />}>
-      {/* A chat per model: the agent is the chat's from its first render. */}
-      <AskChat key={remote ? "workspace" : "browser"} model={remote ? workspace : browser} onPicked={setPicked} picked={picked} remote={remote} />
+      <AskChat model={model} />
     </Suspense>
   );
 }
 
-interface Picking {
-  picked: PickedModel;
-  onPicked: (picked: PickedModel) => void;
-}
-
-/** The browser's model, by the name its build is listed under (`public/models/app-config.json`). */
-const BROWSER_MODEL = "Qwen3-4B";
 
 /** A count of rows in words: *1 row*, *12 rows*, and *1,000+ rows* past the engine's cap (`readSql` reads one more). */
 const rowsOf = (count: number) => (count > CAP ? `${CAP.toLocaleString()}+ rows` : `${count.toLocaleString()} ${count === 1 ? "row" : "rows"}`);
@@ -157,38 +144,29 @@ function useAdding() {
  * each query is a step titled by what it looked for, its SQL and rows a press away. The answer is one
  * stretch of words under it, streamed, with each chart where the words place it.
  */
-function AskChat({ model, remote, picked, onPicked }: Picking & { model: LanguageModel; remote: boolean }) {
-  const agent = useGraphAgent(model, remote);
+function AskChat({ model }: { model: LanguageModel }) {
+  const agent = useGraphAgent(model, true);
   const chat = useAgentChat(agent);
   const { graph } = useAttachedGraph();
-  // The download started when the graph opened (`usePreloadModel`); the badge says how it stands.
-  const load = useModelLoad();
-  const ready = remote || load.state === "ready";
-  // The question the assistant handed over (`?q=`), asked once the model is ready.
+  // The question the assistant handed over (`?q=`), asked as the panel opens.
   const { sendMessage } = chat;
-  useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), ready);
+  useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), true);
   const starters = useStarters();
   const adding = useAdding();
 
   return (
-    // `data-model`: how the model stands, which a harness waits on before it asks.
-    <div className="flex h-full min-h-0 flex-col" data-model={remote ? "remote" : load.state}>
+    <div className="flex h-full min-h-0 flex-col">
       <Chat
         answers={["show"]}
-        // What stopped the answer, by its code as `@kanzo-tech/ai/local` names it, and anything uncoded as
-        // `llm/failed`, in keasy's words.
+        // What stopped the answer, by its code (the relay's `ai/*`), and anything uncoded as `llm/failed`, in keasy's words.
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
         className="p-2"
         context={
           <>
             <ModelPicker
-              browser={{ name: BROWSER_MODEL, description: "Fast answers and charts about what is in view." }}
-              deeper="Thinks deeper: explains and relates across tables."
-              onValue={onPicked}
+              description="Explains and relates across tables, with charts."
               sends={(rows) => `your question, the tables with their commonest values, and up to ${rows} rows of each query`}
-              value={picked}
             />
-            <ModelStatus remote={remote ? "ask" : undefined} />
           </>
         }
         describe={describeProblem}

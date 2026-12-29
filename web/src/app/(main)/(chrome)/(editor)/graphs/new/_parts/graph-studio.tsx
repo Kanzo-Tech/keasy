@@ -33,12 +33,10 @@ import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import type { Diagnostic, Format } from "@fossil-lang/types";
 import { $api, http, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
-import { ModelStatus } from "@/components/model-status";
 import { GraphOutput } from "@/components/graph-output";
 import { ProblemView } from "@/components/problem-view";
 import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
-import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
 import { type FieldProblem, fieldProblem } from "@/lib/errors";
@@ -170,8 +168,6 @@ function Studio({
   draft,
   conversation,
 }: Workspace & { draft?: Schemas["Graph"]; conversation: AssistantConversation }) {
-  // The model the Assistant answers with starts downloading as the screen opens.
-  usePreloadModel();
   // Every graph the workspace lists, for the folder one of them writes to already.
   const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
   const store = useGraphEditorStore();
@@ -488,7 +484,6 @@ function Studio({
               <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
-                  <ModelStatus loading={false} />
                   {/* Zed's New Thread: the program stays, the conversation starts again; the one before stays kept. */}
                   <Button aria-label="New conversation" disabled={!started} onClick={conversation.restart} size="icon-sm" variant="ghost">
                     <Plus />

@@ -61,7 +61,6 @@ import { QueryPanel } from "./_parts/query-panel";
 import { RulesBadge } from "./_parts/rules-badge";
 import { useDiscoverState, type PanelId, type ViewId } from "./_parts/discover-url";
 import { Boundary } from "@/components/boundary";
-import { usePreloadModel } from "@/lib/ai";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
 import { visit } from "@/lib/recents";
@@ -107,8 +106,6 @@ const VIEWS = [
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  // The model Ask runs on starts downloading as the graph opens, not as its panel does.
-  usePreloadModel();
   const [failure, setFailure] = useState<unknown>(undefined);
   // Opening the graph is the one door: a missing graph (404), one that has not completed (409) and an
   // unreadable output all fail it, and the boundary shows that failure in place of the workspace.

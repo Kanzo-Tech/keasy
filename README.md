@@ -29,18 +29,10 @@ overrides any of them. Anything past `make dev` is plain
 
 ### AI in development
 
-The model runs in the browser, on WebGPU — Chrome or Edge, Safari 26, Firefox on Windows — through
-WebLLM. The browser downloads it in the background when a graph or the assistant opens, about
-2.3 GB once, and keeps it; nothing about a question leaves the browser, and no server holds a key.
-It comes from where WebLLM's own arrangement has it: the public MLC weights from Hugging Face and
-the compiled library from GitHub, both at pinned revisions and the small files checked against
-their hashes, as `web/public/models/app-config.json` lists them. Nothing to download or run
-for it here, but the browser needs egress to those hosts. In a browser without WebGPU, Ask and
-the assistant say so (`llm/unavailable`); everything else works.
-
-An admin can instead point the workspace at an external OpenAI-compatible model (Settings → AI
-model); then the question and the graph's context leave the browser for that provider, through the
-server, which holds the key. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated,
+The model is the one an admin connects (Settings → AI model): any OpenAI-compatible endpoint, a
+local one (Ollama and the like) or a provider's. The question and the graph's context go to it
+through the server, which holds the key; a workspace with none has no Ask and no Assistant, and says
+so. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated,
 `host` or `host:port`); in development that is the public APIs and a model on your machine
 (`host.docker.internal`, `ollama`), and a deployment that sets none allows no external model.
 
@@ -173,11 +165,6 @@ and never reads a data file. Every graph names a sink as its destination. The wo
 is shared: everyone in the workspace reads every graph, every editor runs it, and its
 owner or an admin changes it (roles `reader ⊂ editor ⊂ admin`, from the Keycloak
 organization the instance serves; the matrix is `docs/design/permissions.md`).
-
-The model runs in the browser too: `localModel` from `@kanzo-tech/llm/local`, WebLLM on
-WebGPU in a worker of its own, the models this origin's `/models/app-config.json` lists
-(`web/public/models/`; the weights themselves come from Hugging Face, once). No call
-leaves the page, so there is nothing to forward, no model key and no budget to keep.
 
 A **connection** is a storage location by name — a source or the one sink, `s3://`,
 `abfss://` or `gs://` — and nothing that opens it: keasy stores no key. Every credential

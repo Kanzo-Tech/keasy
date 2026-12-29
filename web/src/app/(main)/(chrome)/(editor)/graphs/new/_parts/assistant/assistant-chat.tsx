@@ -12,14 +12,14 @@ import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo
 import { BookMarked, FileText } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
-import { useModel, useWorkspaceModel } from "@/lib/ai";
+import type { LanguageModel } from "ai";
+import { useModel } from "@/lib/ai";
 import { checkOn } from "@/lib/fossil/check";
 import { engine } from "@kanzo-tech/mosaic/engine";
 import type { StorageConnection } from "@/lib/connections";
 import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
-import { ModelPicker, type PickedModel } from "@/components/model-picker";
-import { ModelStatus } from "@/components/model-status";
+import { ModelPicker, NoModel } from "@/components/model-picker";
 import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
 import { contextReader } from "./read";
@@ -72,23 +72,17 @@ const NONE: readonly Diagnostic[] = [];
  * compiler's lexer, which needs no workspace, and with the errors the `write` tool answered, drawn
  * where the editor draws its own. It checks nothing itself: the step is what was checked then.
  */
-const checkedAs = (program: FossilProgram, errors: readonly Diagnostic[]): FossilProgram => ({
-  uri: errors[0]?.uri ?? program.uri,
-  tokenize: (text) => program.tokenize(text),
-  update: () => undefined,
-  diagnostics: async () => [...errors],
-  semanticTokens: () => [],
-  hover: () => null,
-  completion: () => [],
-  definition: () => [],
-  editSchema: () => ({}),
-  edit: () => program.edit([]),
-  inputs: async () => [],
-  compile: () => program.compile(),
-  describe: (io) => program.describe(io),
-  close: () => undefined,
-  [Symbol.dispose]: () => undefined,
-});
+const checkedAs = (program: FossilProgram, errors: readonly Diagnostic[]): FossilProgram =>
+  // The program, read through, with what would ask the workspace about another text answered for this step.
+  Object.assign(Object.create(program) as FossilProgram, {
+    uri: errors[0]?.uri ?? program.uri,
+    update: () => undefined,
+    diagnostics: async () => [...errors],
+    semanticTokens: () => [],
+    hover: () => null,
+    completion: () => [],
+    definition: () => [],
+  });
 
 /**
  * A `write` step, opened, as Zed's agent panel draws an edit: the program it wrote, in fossil's
@@ -156,7 +150,14 @@ const filesPart = (part: { data: unknown }) => (
  * editor's bar and Build check (`lib/fossil/check.ts`); `script` reads the editor's text when a request is
  * sent; `onChange` hands each change to the editor, and `onRestore` a checkpoint's program.
  */
-export function AssistantChat({
+export function AssistantChat(props: Omit<Parameters<typeof AssistantOn>[0], "model">) {
+  const model = useModel();
+  return model ? <AssistantOn model={model} {...props} /> : <NoModel what="The Assistant" />;
+}
+
+/** The Assistant on the workspace's model. */
+function AssistantOn({
+  model,
   program,
   script,
   connections,
@@ -168,6 +169,7 @@ export function AssistantChat({
   opening = false,
   pending,
 }: {
+  model: LanguageModel;
   program: FossilProgram;
   /** Where the conversation is kept: read once, saved after each reply. */
   conversation: KeptChatOptions<UIMessage>;
@@ -183,12 +185,6 @@ export function AssistantChat({
   /** New graph's opening: the chat alone in the page, its composer and examples in the middle. */
   opening?: boolean;
 }) {
-  // Ask's two models, Ask's way: the browser's by default, the workspace's only when picked.
-  const [picked, setPicked] = useState<PickedModel>("browser");
-  const browser = useModel();
-  const workspace = useWorkspaceModel();
-  const model = picked === "workspace" && workspace ? workspace : browser;
-
   // The files picked for the next request, by id.
   const [files, setFiles] = useState<ReadonlyMap<string, SourceFile>>(new Map());
   const pick = useCallback(
@@ -211,15 +207,15 @@ export function AssistantChat({
   // SDK's per-request `body` and the message's own parts.
   // keasy's one check, on the Assistant's own program, one at a time: each check sets its text.
   const check = useMemo<Check>(() => checkOn(program, engine), [program]);
-  const asked = useTransportChat((onError) => assistantTransport({ model: browser, check, script, read: contextReader(check), onError }), conversation);
+  const asked = useTransportChat((onError) => assistantTransport({ model, check, script, read: contextReader(check), onError }), conversation);
   const send = useCallback(
     (text: string, with_: readonly SourceFile[]) => {
       const parts: UIMessage["parts"] = [{ type: "text", text }];
       if (with_.length > 0) parts.push({ type: "data-files", data: { lines: with_.map(lineOf) } satisfies Files });
       setFiles(new Map());
-      return asked.sendMessage({ parts }, { body: { model } });
+      return asked.sendMessage({ parts });
     },
-    [asked, model],
+    [asked],
   );
   // A message edited in place (`Chat`'s pencil) is sent again under its id, with the files it carried;
   // a new one with the files picked now.
@@ -230,7 +226,7 @@ export function AssistantChat({
       const edited = message?.messageId ? asked.messages.find((m) => m.id === message.messageId) : undefined;
       if (!edited) return send(text, [...files.values()]);
       const carried = edited.parts.filter((p) => p.type === "data-files");
-      return asked.sendMessage({ parts: [{ type: "text", text }, ...carried], messageId: edited.id }, { ...options, body: { model } });
+      return asked.sendMessage({ parts: [{ type: "text", text }, ...carried], messageId: edited.id }, options);
     },
   };
 
@@ -270,13 +266,9 @@ export function AssistantChat({
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
           <SourceBar onDrop={drop} selected={new Set(files.keys())} vocabularies={vocabularies} />
           <ModelPicker
-            browser={{ name: "Qwen3-4B", description: "Writes the program in this browser; fossil checks it." }}
-            deeper="Writes longer programs, and gets more of them right."
-            onValue={setPicked}
+            description="Writes the program; fossil checks it."
             sends={() => "your request, the program as written with every path, URL and value in it, the shape documents it imports, and the column names of its files; no row of data"}
-            value={picked}
           />
-          <ModelStatus loading={false} remote={picked === "workspace" ? "assistant" : undefined} />
         </>
       }
       data={{ files: filesPart }}

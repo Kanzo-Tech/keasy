@@ -1,48 +1,45 @@
 "use client";
 
 import { ModelSelector, type ModelOption } from "@kanzo-tech/ai";
+import { Button, EmptyContent, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot, EmptyTitle } from "@kanzo-tech/ui";
+import { Link } from "@kanzo-tech/navigation/next";
+import { Sparkles } from "lucide-react";
 import { useExternalModel } from "@/lib/ai";
 import { hostOf } from "@/components/ai-shared";
 
-/** Which model answers: the one in this browser, or the workspace's. */
-export type PickedModel = "browser" | "workspace";
-
 /**
- * The two models in `@kanzo-tech/ai`'s `ModelSelector`, for Ask and for the Assistant alike: the
- * browser's, private and the default, and the workspace's, which leaves the browser and is offered
- * only once an admin has set one (its line says an admin sets it in Settings). `browser` names the browser's model and
- * says what it is for there; `deeper` what the workspace's adds, and `sends` what it is sent.
- *
- * Where a use's requests go is said on its line in the menu, which names the host, and once it is
- * picked by `ModelStatus` beside the picker — the badge the browser's model shows its load in, saying
- * *Leaves browser*, with the same words behind it (`Shared`).
+ * The workspace's model in `@kanzo-tech/ai`'s `ModelSelector`, for Ask and for the Assistant alike:
+ * the one an admin connected, its line naming the host it is sent to, through keasy's server, and
+ * what. `description` says what it does there, and `sends` what it is sent given the row limit an
+ * admin set. One model, until kanzo-ui's selector offers the connected ones by where each runs.
  */
-export function ModelPicker({
-  value,
-  onValue,
-  browser,
-  deeper,
-  sends,
-}: {
-  value: PickedModel;
-  onValue: (value: PickedModel) => void;
-  browser: { name: string; description: string };
-  deeper: string;
-  /** What the workspace's model is sent, given the row limit an admin set. */
-  sends: (rows: number) => string;
-}) {
+export function ModelPicker({ description, sends }: { description: string; sends: (rows: number) => string }) {
   const external = useExternalModel();
+  if (!external) return null;
   const models: ModelOption[] = [
-    { id: "browser", name: browser.name, description: browser.description, private: true },
-    {
-      id: "workspace",
-      name: external?.model ?? "Workspace model",
-      description: external
-        ? `${deeper} Sent to ${hostOf(external.base_url)} through keasy's server: ${sends(external.rows)}.`
-        : "An admin sets it in Settings.",
-      private: false,
-      disabled: !external,
-    },
+    { id: "workspace", name: external.model, description: `${description} Sent to ${hostOf(external.base_url)} through keasy's server: ${sends(external.rows)}.`, private: false },
   ];
-  return <ModelSelector models={models} onValueChange={(id) => onValue(id as PickedModel)} value={value} />;
+  return <ModelSelector models={models} onValueChange={() => undefined} value="workspace" />;
+}
+
+/** A workspace with no model connected: what Ask and the Assistant say in place of a conversation. */
+export function NoModel({ what }: { what: string }) {
+  return (
+    <EmptyRoot>
+      <EmptyHeader>
+        <EmptyIndicator variant="icon">
+          <Sparkles />
+        </EmptyIndicator>
+        <EmptyTitle asChild>
+          <h2>No model is connected</h2>
+        </EmptyTitle>
+        <EmptyDescription>{what} needs a model. An admin connects one, local or a provider&apos;s, in Settings.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="flex-row justify-center">
+        <Button asChild size="sm" variant="outline">
+          <Link href="/settings/ai">Open AI settings</Link>
+        </Button>
+      </EmptyContent>
+    </EmptyRoot>
+  );
 }

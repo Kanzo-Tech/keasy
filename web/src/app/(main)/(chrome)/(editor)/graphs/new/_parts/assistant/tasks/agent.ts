@@ -161,8 +161,7 @@ export function assistantAgent({
 export type Read = (text: string, signal?: AbortSignal) => Promise<Context>;
 
 /**
- * The Assistant as a `ChatTransport`, for `useChat`: each message is one run of the agent, on the
- * model the request's `body` names (the one picked when it was sent) or else `model`, over the
+ * The Assistant as a `ChatTransport`, for `useChat`: each message is one run of the agent on `model`, over the
  * program as the editor holds it (`script`), each program checked by `check`. The program it wrote last that fossil checked clean
  * goes in a `data-change` part, for the editor to show as a diff.
  */
@@ -181,14 +180,14 @@ export function assistantTransport({
   onError?: (error: unknown) => string;
 }): ChatTransport<UIMessage> {
   return {
-    async sendMessages({ messages, abortSignal, body }) {
+    async sendMessages({ messages, abortSignal }) {
       const original = script();
       // The files picked for this request, by the lines that read them: what the agent reads too.
       const picked = (messages.at(-1)?.parts ?? []).flatMap((p) => (p.type === "data-files" ? (p as { data: Files }).data.lines : []));
       const context = await read([original, ...picked].join("\n"), abortSignal);
       let written: string | undefined;
       const agent = assistantAgent({
-        model: (body as { model?: LanguageModel } | undefined)?.model ?? model,
+        model,
         check,
         original,
         context,

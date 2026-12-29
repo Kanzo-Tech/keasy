@@ -24,15 +24,6 @@ const GPU = {
   args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "--enable-gpu", "--ignore-gpu-blocklist"],
 };
 
-/**
- * The GPU, with WebGPU on: the model runs in the page (`web/src/lib/ai.ts`), and headless Chromium
- * offers WebGPU only when asked — on Linux, over Vulkan. A machine with no GPU still has none, and
- * Ask says so (`llm/unavailable`).
- */
-const WEBGPU = {
-  args: [...GPU.args, "--enable-unsafe-webgpu", ...(process.platform === "linux" ? ["--enable-features=Vulkan"] : [])],
-};
-
 export default defineConfig({
   testDir: ".",
   fullyParallel: false,
@@ -81,8 +72,7 @@ export default defineConfig({
         // An action waits for its element without bound by default, so a demo whose step never appears
         // hangs instead of failing; 30 s names the step that did not come.
         actionTimeout: 30_000,
-        // A demo that asks the model asks the page's, on this machine's GPU.
-        launchOptions: WEBGPU,
+        launchOptions: GPU,
       },
     },
   ],

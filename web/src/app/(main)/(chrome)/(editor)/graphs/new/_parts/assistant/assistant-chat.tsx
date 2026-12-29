@@ -254,10 +254,7 @@ function AssistantOn({
       className={opening ? "mx-auto h-auto w-full max-w-2xl flex-none" : "min-h-0 flex-1"}
       context={
         <span className="ms-auto">
-          <ModelPicker
-            description="Writes the program; fossil checks it."
-            sends={() => "your request, the program as written with every path, URL and value in it, the shape documents it imports, and the column names of its files; no row of data"}
-          />
+          <ModelPicker />
         </span>
       }
       data={{ files: filesPart }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { apiError } from "@keasy/api";
@@ -12,28 +12,58 @@ import { API } from "@/lib/routes";
 import { type Json, type JsonObject, mendedCompletion, refusesSchema, schemaRequests } from "@/lib/strict-schema";
 
 /**
- * The model keasy asks: the one an admin connected (`/v1/ai/model`), every call through the server's
- * relay (`/v1/ai/chat/completions`), which holds the key and names the model. A workspace with none
- * has no model, and the screens that ask one say so. There is no model in the page: Ángel chose
- * connected models only, local (Ollama and the like) or a provider's, on 2026-12-29. What would
- * reverse it is a model in the page that answers the Assistant and Ask as well as a connected one.
+ * The models keasy asks: those an admin connected (`/v1/ai/connections`), local (Ollama and the like)
+ * or a provider's, every call through the server's relay (`/v1/ai/chat/completions`), which holds each
+ * key. A member picks one under the composer; the pick is this browser's. A workspace with none has
+ * no model, and the screens that ask one say so. There is no model in the page: Ángel chose connected
+ * models only on 2026-12-29. What would reverse it is a model in the page that answers the Assistant
+ * and Ask as well as a connected one.
  *
  * An end-to-end test answers the relay's URL with `@kanzo-tech/testing`'s double; nothing here knows.
  */
 
-/** The workspace's external model, as every member reads it. */
-export type ExternalModel = Schemas["AiModelView"];
+/** The workspace's connections and the rows a model reads, as every member reads them. */
+export type AiSettings = Schemas["AiSettings"];
+export type AiConnection = Schemas["AiConnectionView"];
 
-/** Which model the workspace runs on, read once a minute at most: an admin changes it rarely. */
+/** Which models the workspace offers, read once a minute at most: an admin changes them rarely. */
 const STALE_MS = 60_000;
 
-/**
- * The workspace's external model, or `null` when it has none.
- * Suspends while it is read; a failure throws to the screen's boundary.
- */
-export function useExternalModel(): ExternalModel | null {
-  const { external } = settled($api.useSuspenseQuery("get", "/v1/ai/model", undefined, { staleTime: STALE_MS }));
-  return external ?? null;
+/** The workspace's connections. Suspends while they are read; a failure throws to the screen's boundary. */
+export function useAiSettings(): AiSettings {
+  return settled($api.useSuspenseQuery("get", "/v1/ai/connections", undefined, { staleTime: STALE_MS }));
+}
+
+/** A model as the relay names it: its connection, then the name the endpoint gives it. */
+export const modelId = (connection: AiConnection, model: string) => `${connection.id}:${model}`;
+
+/** The model this browser last picked, by `modelId`. Per workspace: each is its own origin. */
+const PICKED = "keasy:model";
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const stored = () => localStorage.getItem(PICKED);
+
+/** Picks `id` for every composer in this browser. */
+export function pickModel(id: string) {
+  localStorage.setItem(PICKED, id);
+  listeners.forEach((l) => l());
+}
+
+/** The model a member asks: the one this browser picked while the workspace still offers it, else its first. */
+export interface Picked {
+  id: string;
+  connection: AiConnection;
+}
+
+/** The picked model, or `null` while the workspace offers none. */
+export function usePicked(): Picked | null {
+  const { connections } = useAiSettings();
+  const last = useSyncExternalStore(subscribe, stored, () => null);
+  const offered = connections.flatMap((connection) => connection.models.map((model) => ({ id: modelId(connection, model), connection })));
+  return offered.find((o) => o.id === last) ?? offered[0] ?? null;
 }
 
 /** Nothing came back from the relay within `ms`: before the answer began, or between two chunks of it. */
@@ -74,8 +104,8 @@ const relayFetch: typeof fetch = async (input, init) => {
 };
 
 /**
- * `model` through the relay, as an OpenAI-compatible provider: the name is the page's to show, the
- * server answers with the workspace's whatever it says. The URL is absolute: the provider builds it
+ * `model` (a `modelId`) through the relay, as an OpenAI-compatible provider: the server finds its
+ * connection and calls it with that connection's key. The URL is absolute: the provider builds it
  * with `new URL`.
  */
 function relayModel(model: string): LanguageModel {
@@ -89,8 +119,8 @@ function relayModel(model: string): LanguageModel {
   return relay.chatModel(model);
 }
 
-/** The workspace's model through the relay, or `null` while the workspace has none. */
+/** The picked model through the relay, or `null` while the workspace has none. */
 export function useModel(): LanguageModel | null {
-  const name = useExternalModel()?.model;
-  return useMemo(() => (name && typeof window !== "undefined" ? relayModel(name) : null), [name]);
+  const id = usePicked()?.id;
+  return useMemo(() => (id && typeof window !== "undefined" ? relayModel(id) : null), [id]);
 }

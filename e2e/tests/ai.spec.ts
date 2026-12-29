@@ -34,7 +34,7 @@ const charted = (words: string, reading: object = COUNT_PEOPLE) => [
 const PEOPLE = readFileSync(new URL("../fixtures/data/people.csv", import.meta.url), "utf8").trim().split("\n").length - 1;
 
 test("11 a workspace with no model says so in Ask and in the Assistant, in place of a conversation", async ({ page, env, builtGraph }) => {
-  await page.route("**/v1/ai/model", (route) => route.fulfill({ json: { external: null } }));
+  await page.route("**/v1/ai/connections", (route) => route.fulfill({ json: { connections: [], rows: 100 } }));
   await DiscoverPage.open(page, env, builtGraph, { panel: "ask" });
   await expect(page.getByRole("heading", { name: "No model is connected" })).toBeVisible();
   await page.goto("/graphs/new");

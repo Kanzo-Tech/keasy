@@ -33,7 +33,6 @@ use utoipa_axum::routes;
 use crate::ai_connections::{self, AiConnection};
 use crate::authentication::role::Reader;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::routes::ai_connections::ids;
 use crate::startup::{AppState, REQUEST_DEADLINE};
 
 /// The one HTTP client every call goes out on. A connect timeout and no total
@@ -151,20 +150,6 @@ pub async fn chat_completions(
     let body = request.body(&upstream.model)?;
     info!(user = %caller.user_id, model = %upstream.model, "AI call relayed");
     relay(&upstream, &body, IDLE).await
-}
-
-/// What `upstream` serves, by its `GET /models`.
-pub(crate) async fn models_of(upstream: &Upstream, idle: Duration) -> Result<Vec<String>, Refusal> {
-    let response = answered(
-        authorized(HTTP.get(format!("{}/models", upstream.base_url)), upstream),
-        idle,
-    )
-    .await?;
-    let listing: Value = tokio::time::timeout(idle, response.json())
-        .await
-        .map_err(|_| silent("the AI provider did not finish its answer in time", idle))?
-        .map_err(|_| refused("the provider answered, but not with JSON"))?;
-    ids(&listing).ok_or_else(|| refused("the provider answered, but not with a list of models"))
 }
 
 fn silent(detail: &str, idle: Duration) -> Refusal {
@@ -467,30 +452,10 @@ mod tests {
             )
         }))
         .await;
-        let (_, body) = problem(models_of(&upstream(url), SHORT).await.unwrap_err()).await;
+        let (_, body) = problem(relay(&upstream(url), &json!({}), SHORT).await.unwrap_err()).await;
         assert!(
             body["detail"].as_str().unwrap().contains("llama9"),
             "{body}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_listing_that_is_not_one_fails_discovery_and_one_that_is_is_read() {
-        let url =
-            serve(axum::Router::new().fallback(|| async { Json(json!({ "hello": 1 })) })).await;
-        let (_, body) = problem(models_of(&upstream(url), SHORT).await.unwrap_err()).await;
-        assert_eq!(body["code"], "ai/refused");
-
-        let url = serve(axum::Router::new().route(
-            "/v1/models",
-            axum::routing::get(|| async {
-                Json(json!({ "data": [{ "id": "qwen3:32b" }, { "id": "gpt-oss:20b" }] }))
-            }),
-        ))
-        .await;
-        assert_eq!(
-            models_of(&upstream(url), SHORT).await.unwrap(),
-            ["gpt-oss:20b", "qwen3:32b"]
         );
     }
 

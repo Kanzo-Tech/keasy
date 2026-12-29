@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use crate::helpers::{ADMIN, EDITOR, READER, spawn_app};
+use crate::helpers::{ADMIN, READER, spawn_app};
 
 /// The last call a fake provider saw: its `Authorization` and body.
 type Seen = Arc<Mutex<Option<(Option<String>, Value)>>>;
@@ -84,102 +84,85 @@ async fn a_readers_call_goes_to_the_connection_it_names_with_its_key() {
     assert!(seen.lock().unwrap().is_none(), "nothing was called");
 }
 
-/// A provider that lists its models over `GET /models`, and keeps the last
-/// call's `Authorization`.
-async fn listing_provider() -> (String, Arc<Mutex<Option<Option<String>>>>) {
-    let seen: Arc<Mutex<Option<Option<String>>>> = Default::default();
-    let keep = seen.clone();
-    let app = Router::new().route(
-        "/v1/models",
-        axum::routing::get(move |headers: HeaderMap| async move {
-            *keep.lock().unwrap() = Some(headers.get(header::AUTHORIZATION).map(|v| v.to_str().unwrap().to_owned()));
-            Json(json!({ "object": "list", "data": [{ "id": "qwen3:32b" }, { "id": "gpt-oss:20b" }] }))
-        }),
-    );
+/// A provider shaped as Anthropic's OpenAI-compatible API: chat completions
+/// with the Bearer key, and a `GET /models` that refuses without the
+/// `anthropic-version` header, as Anthropic's does. Counts the listings asked.
+async fn anthropic_like() -> (String, Arc<Mutex<u32>>) {
+    let listed: Arc<Mutex<u32>> = Default::default();
+    let count = listed.clone();
+    let app = Router::new()
+        .route(
+            "/v1/models",
+            axum::routing::get(move || async move {
+                *count.lock().unwrap() += 1;
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "type": "error", "error": { "type": "invalid_request_error", "message": "anthropic-version: header is required" } })),
+                )
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            axum::routing::post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+                assert_eq!(headers.get(header::AUTHORIZATION).unwrap(), "Bearer sk-ant-test");
+                Json(json!({
+                    "id": "x", "object": "chat.completion", "model": body["model"],
+                    "choices": [{ "index": 0, "message": { "role": "assistant", "content": "OK" }, "finish_reason": "stop" }],
+                }))
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/v1", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    (url, seen)
+    (url, listed)
 }
 
-/// Only an admin asks an endpoint what it serves; it says where a question
-/// would go, stores nothing, and with an `id` and no key tries that
-/// connection's stored key.
+/// An admin connects Claude by typing its model; a reader's question goes to
+/// it, and nothing ever asks the endpoint for its list of models.
 #[tokio::test]
-async fn an_admin_discovers_the_models_with_the_stored_key_and_stores_nothing() {
+async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models() {
     let app = spawn_app().await;
-    let (url, seen) = listing_provider().await;
-    let ask = json!({ "base_url": url });
-
-    let (status, _) = app
+    let (url, listed) = anthropic_like().await;
+    let (status, made) = app
         .send(
             Method::POST,
-            "/v1/ai/connections/discover",
-            &app.token(EDITOR),
-            ask.clone(),
-        )
-        .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-
-    let (status, found) = app
-        .send(
-            Method::POST,
-            "/v1/ai/connections/discover",
-            &app.token(ADMIN),
-            ask.clone(),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{found}");
-    assert_eq!(found["models"], json!(["gpt-oss:20b", "qwen3:32b"]));
-    assert_eq!(found["local"], true);
-    assert_eq!(found["to"], "127.0.0.1");
-    assert!(found["latency_ms"].is_u64());
-    assert_eq!(
-        seen.lock().unwrap().take().unwrap(),
-        None,
-        "nothing stored, no key"
-    );
-    let (_, read) = app
-        .send(
-            Method::GET,
             "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Claude", "base_url": url, "api_key": "sk-ant-test", "models": ["claude-sonnet-4-5"] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let (status, answer) = app
+        .send(
+            Method::POST,
+            "/v1/ai/chat/completions",
             &app.token(READER),
-            json!(null),
+            json!({ "model": format!("{}:claude-sonnet-4-5", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
-    assert_eq!(read["connections"], json!([]), "discovery stores nothing");
-
-    let (_, made) = app
-        .send(
-            Method::POST,
-            "/v1/ai/connections",
-            &app.token(ADMIN),
-            json!({ "name": "Local", "base_url": url, "models": ["qwen3:32b"], "api_key": "sk-test-stored" }),
-        )
-        .await;
-    app.send(
-        Method::POST,
-        "/v1/ai/connections/discover",
-        &app.token(ADMIN),
-        json!({ "base_url": url, "id": made["id"] }),
-    )
-    .await;
-    assert_eq!(
-        seen.lock().unwrap().take().unwrap().as_deref(),
-        Some("Bearer sk-test-stored")
-    );
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["choices"][0]["message"]["content"], "OK");
+    assert_eq!(*listed.lock().unwrap(), 0, "no GET /models");
 }
 
 /// A provider no one answers at is named, not the server.
 #[tokio::test]
 async fn a_provider_no_one_answers_at_is_ai_unreachable() {
     let app = spawn_app().await;
+    let (_, made) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Gone", "base_url": "http://127.0.0.1:1/v1", "models": ["m"] }),
+        )
+        .await;
     let (status, body) = app
         .send(
             Method::POST,
-            "/v1/ai/connections/discover",
-            &app.token(ADMIN),
-            json!({ "base_url": "http://127.0.0.1:1/v1" }),
+            "/v1/ai/chat/completions",
+            &app.token(READER),
+            json!({ "model": format!("{}:m", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");

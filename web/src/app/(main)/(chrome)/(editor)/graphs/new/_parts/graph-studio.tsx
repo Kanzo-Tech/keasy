@@ -21,7 +21,6 @@ import {
   ShellFooter,
   ShellHeader,
   Show,
-  SidebarIntent,
   Spinner,
   Kbd,
   Tooltip,
@@ -575,9 +574,6 @@ function Studio({
       </ShellFooter>
       )}
 
-      {/* The editor and its dock want the width, as Discover does: the sidebar collapses while they
-          are shown, and the person's own preference returns when they leave. */}
-      <SidebarIntent collapsed />
       <UnsavedChangesGuard dirty={dirty} />
     </div>
   );

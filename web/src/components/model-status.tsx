@@ -18,7 +18,7 @@ import { coded } from "@/lib/errors";
  * `remote`: the workspace's model is picked instead (Ask's composer). The same badge in the same place
  * then says *Leaves browser*, and its popover what is sent, to whom and the row limit (`Shared`, the
  * words Settings says in full): one badge for what there is to know about the picked model, whichever
- * it is. Nothing while the workspace has no model (`DeeperNotice` says that).
+ * it is. Nothing while the workspace has no model, which the picker then offers disabled.
  */
 export function ModelStatus({ className, loading = true, remote = false }: { className?: string; loading?: boolean; remote?: boolean }) {
   const load = useModelLoad();

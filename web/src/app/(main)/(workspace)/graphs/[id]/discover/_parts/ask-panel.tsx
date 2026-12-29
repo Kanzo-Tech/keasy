@@ -6,38 +6,40 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageCircleIcon } from "lucide-react";
 import { useClauses } from "@kanzo-tech/analytics";
 import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
-import { clauseLabel } from "@kanzo-tech/mosaic";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kanzo-tech/ui";
 import { Chat, ChatSkeleton, useAgentChat, type ToolPart } from "@kanzo-tech/ai";
-import { AnswerCard, askEdit, askOffers, type AskQueryInput, type AskQueryOutput, type AskShowOutput } from "@kanzo-tech/ai/data";
-import { askParts } from "@/components/ask-parts";
+import { AnswerCard, askOffers, questionOf, type AskQueryInput, type AskQueryOutput, type AskShowOutput, type AskSpec } from "@kanzo-tech/ai/data";
+import type { LanguageModel } from "ai";
 import { describeProblem, ProblemView } from "@/components/problem-view";
 import { ModelStatus } from "@/components/model-status";
-import { useModelLoad, useWorkspaceModel } from "@/lib/ai";
+import { useModel, useModelLoad, useWorkspaceModel } from "@/lib/ai";
 import { coded } from "@/lib/errors";
-import { useGraphAgent, useGraphAsk } from "@/lib/fossil/ask";
+import { useGraphAgent } from "@/lib/fossil/ask";
 import { graphKey, useAttachedGraph } from "@/lib/fossil/graph";
 import { useHandedQuestion } from "./ask-handoff";
-import { type AskModel, DeeperNotice, ModelPicker } from "./ask-mode";
+import { type AskModel, ModelPicker } from "./ask-mode";
 import { useDashboardStore } from "./dashboard-store";
 import { DockEmpty } from "./dock-empty";
 
 /**
- * The Ask panel — `@kanzo-tech/ai/data` over the graph (`useGraphAsk`, which the assistant's chat
- * reads its preview through too): graphar's `Graph` and what it holds, each question one run of the `ask` Task on the page's engine under
- * the page's one selection (`useAskChat`), questions read off its schema as the pills (`askOffers`), and each
- * answer an `AnswerCard` — the dashboard tile it is, which *Filter the page to these rows* narrows the
- * page to (when it filters at all), *Add to the dashboard* adds to the Dashboard view's saved
- * document, and *Open on the dashboard* then shows there — with `AskChips` under it, each part of
- * what the answer was read as, open to its checked alternatives and asked again with no model.
- * Nothing here writes SQL, and neither does the model: it fills a spec, and the graph's `match` reads it.
+ * The Ask panel — `@kanzo-tech/ai/data`'s agent over the graph (`useGraphAgent`), one chat whatever
+ * model answers: the browser's (Qwen, through the AI SDK's WebLLM provider) or the workspace's,
+ * through keasy's relay. The same tools, the same steps, the same answer: the model looks values up,
+ * writes its own queries over the graph's tables, and shows charts, each an `AnswerCard` — the
+ * dashboard tile it is, which *Filter the page to these rows* narrows the page to, *Add to the
+ * dashboard* adds to the Dashboard view's saved document, and *Open on the dashboard* then shows
+ * there. Questions to start from are read off the schema (`askOffers`) and sent as words.
  */
 export function AskPanel() {
   // The model picked in the composer: the one in this browser until the person picks the workspace's.
   const [picked, setPicked] = useState<AskModel>("browser");
+  const browser = useModel();
+  const workspace = useWorkspaceModel();
+  const remote = picked === "workspace" && workspace !== null;
   return (
     <Suspense fallback={<ChatSkeleton className="p-2" empty={<AskEmpty />} />}>
-      <Asked onPicked={setPicked} picked={picked} />
+      {/* A chat per model: the agent is the chat's from its first render. */}
+      <AskChat key={remote ? "workspace" : "browser"} model={remote ? workspace : browser} onPicked={setPicked} picked={picked} remote={remote} />
     </Suspense>
   );
 }
@@ -49,15 +51,6 @@ interface Picking {
 
 /** The browser's model, by the name its build is listed under (`public/models/app-config.json`). */
 const BROWSER_MODEL = "Qwen3-4B";
-
-function Asked({ picked, onPicked }: Picking) {
-  const model = useWorkspaceModel();
-  return picked === "workspace" && model ? (
-    <DeeperChat model={model} onPicked={onPicked} picked={picked} />
-  ) : (
-    <AskChat onPicked={onPicked} picked={picked} />
-  );
-}
 
 /** A count of rows in words: *1 row*, *12 rows*, and *1,000+ rows* past the engine's cap (`readSql` reads one more). */
 const rowsOf = (count: number) => (count > CAP ? `${CAP.toLocaleString()}+ rows` : `${count.toLocaleString()} ${count === 1 ? "row" : "rows"}`);
@@ -115,55 +108,8 @@ function stepLabel(part: ToolPart) {
   return undefined;
 }
 
-/**
- * The workspace's model picked: Ask's agent (`askAgent`) on the workspace's model, in the same chat.
- * Its work is one line that folds itself once the answer begins (`Chat`'s fold, as Databricks Genie's
- * *Analysis* and Hex's threads fold theirs): while it works, the line says what it is looking for;
- * done, *Ran 5 queries*, and each query is a step titled by what it looked for, its SQL and rows a
- * press away; a chart it draws (`show`) is a step too. The answer is one stretch of words under it,
- * streamed, with each chart where the words place it: the `AnswerCard` every Ask answer is, which goes
- * on the dashboard as any other does.
- */
-function DeeperChat({ picked, onPicked, model }: Picking & { model: Parameters<typeof useGraphAgent>[0] }) {
-  const agent = useGraphAgent(model);
-  const chat = useAgentChat(agent);
-  const { graph } = useAttachedGraph();
-  const adding = useAdding();
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-deeper="">
-      <Chat
-        answers={["show"]}
-        chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
-        className="p-2"
-        context={
-          <>
-            <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
-            <ModelStatus remote />
-          </>
-        }
-        describe={describeProblem}
-        empty={<DockEmpty icon={<MessageCircleIcon />}>Ask for an explanation or a relation across the graph.</DockEmpty>}
-        label={stepLabel}
-        proposals={[]}
-        tools={{
-          query: (part) => <QueryStep {...part} />,
-          show: (part, { stopped }) => {
-            const output = part.state === "output-available" ? (part.output as AskShowOutput) : undefined;
-            if (!output || "refused" in output) return null;
-            return <AnswerCard answer={output} describe={describeProblem} graph={graph} stopped={stopped} {...(adding as object)} />;
-          },
-        }}
-        translations={{
-          placeholder: "Ask why, or how things relate…",
-          worked: ({ query = 0 }) => (query === 0 ? "Looked the values up" : `Ran ${query} ${query === 1 ? "query" : "queries"}`),
-        }}
-      />
-    </div>
-  );
-}
-
 function AskEmpty() {
-  return <DockEmpty icon={<MessageCircleIcon />}>Ask about the graph. Every answer is a tile over what is in view.</DockEmpty>;
+  return <DockEmpty icon={<MessageCircleIcon />}>Ask about the graph: what it holds, and how things relate.</DockEmpty>;
 }
 
 /**
@@ -205,67 +151,60 @@ function useAdding() {
 }
 
 /**
- * What the next question is asked over, in the composer: *Filtered* while the page holds a filter,
- * and nothing while it does not — every question then reads the whole graph. Its tooltip says what
- * that means for the question, naming the filter as its chips do. Not how many: that is the page's
- * one count, the filter bar's readout.
+ * The chat: Ask's agent on `model`. Its work is one line that folds itself once the answer begins
+ * (`Chat`'s fold): while it works, the line says what it is looking for; done, *Ran 5 queries*, and
+ * each query is a step titled by what it looked for, its SQL and rows a press away. The answer is one
+ * stretch of words under it, streamed, with each chart where the words place it.
  */
-function SubsetPill() {
-  const { selection } = useMosaic();
-  const clauses = useClauses(selection);
-  if (clauses.length === 0) return null;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge pill tabIndex={0} variant="outline">
-          Filtered
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>
-        Your next question has a filter applied: it reads only what {clauses.map(clauseLabel).join("; ")} keeps, not the
-        whole graph. Each answer above says the filter it was asked with, which may differ.
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function AskChat({ picked, onPicked }: Picking) {
-  const deeper = picked === "workspace";
-  const { chat, over } = useGraphAsk();
+function AskChat({ model, remote, picked, onPicked }: Picking & { model: LanguageModel; remote: boolean }) {
+  const agent = useGraphAgent(model, remote);
+  const chat = useAgentChat(agent);
+  const { graph } = useAttachedGraph();
   // The download started when the graph opened (`usePreloadModel`); the badge says how it stands.
   const load = useModelLoad();
+  const ready = remote || load.state === "ready";
   // The question the assistant handed over (`?q=`), asked once the model is ready.
   const { sendMessage } = chat;
-  useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), load.state === "ready");
+  useHandedQuestion(useCallback((text: string) => void sendMessage({ text }), [sendMessage]), ready);
   const starters = useStarters();
   const adding = useAdding();
 
   return (
-    // `data-model`: how the model's load stands, which a harness waits on before it asks.
-    <div className="flex h-full min-h-0 flex-col" data-model={load.state}>
+    // `data-model`: how the model stands, which a harness waits on before it asks.
+    <div className="flex h-full min-h-0 flex-col" data-model={remote ? "remote" : load.state}>
       <Chat
+        answers={["show"]}
         // What stopped the answer, by its code as `@kanzo-tech/ai/local` names it, and anything uncoded as
         // `llm/failed`, in keasy's words.
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
-        describe={describeProblem}
         className="p-2"
-        // Each answer the dashboard tile it is, with its chips; a decision Ask needs, as a question.
-        data={askParts({ over, send: (message) => void sendMessage(message), adding })}
         context={
           <>
             <ModelPicker browser={BROWSER_MODEL} onValue={onPicked} value={picked} />
-            <ModelStatus />
-            <SubsetPill />
+            <ModelStatus remote={remote} />
           </>
         }
+        describe={describeProblem}
         empty={<AskEmpty />}
-        // An offer is sent as Ask's spec, as it is: a starter is not re-asked of the model.
-        message={askEdit}
+        label={stepLabel}
+        // An offer is sent as its question, in words: the agent answers it as any other.
+        message={(spec: AskSpec) => ({ text: questionOf(spec) })}
         // The offers are read off the schema, with no model: a failure is theirs, whatever the model's state.
-        notice={deeper ? <DeeperNotice /> : starters.failure}
-        proposing={!deeper && starters.proposing}
-        proposals={deeper ? [] : starters.proposals}
-        translations={{ placeholder: "Ask in English about your data…" }}
+        notice={starters.failure}
+        proposing={starters.proposing}
+        proposals={starters.proposals}
+        tools={{
+          query: (part) => <QueryStep {...part} />,
+          show: (part, { stopped }) => {
+            const output = part.state === "output-available" ? (part.output as AskShowOutput) : undefined;
+            if (!output || "refused" in output) return null;
+            return <AnswerCard answer={output} describe={describeProblem} graph={graph} stopped={stopped} {...(adding as object)} />;
+          },
+        }}
+        translations={{
+          placeholder: "Ask about your data…",
+          worked: ({ query = 0 }) => (query === 0 ? "Looked the values up" : `Ran ${query} ${query === 1 ? "query" : "queries"}`),
+        }}
       />
     </div>
   );

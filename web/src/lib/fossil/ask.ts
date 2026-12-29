@@ -1,42 +1,25 @@
 "use client";
 
-import { useMemo } from "react";
-import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { askAgent, useAskChat } from "@kanzo-tech/ai/data";
+import { askAgent } from "@kanzo-tech/ai/data";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { LanguageModel } from "ai";
-import { useExternalModel, useModel } from "@/lib/ai";
+import { useExternalModel } from "@/lib/ai";
 import { graphKey, useAttachedGraph } from "./graph";
 
 /**
- * Ask over the graph in scope (`GraphScope`): Discover's panel over a graph, and the assistant's
- * chat over its preview. `chat` is `useAskChat` on the page's model and engine under the scope's
- * selection, offered the graph alone — its types and properties, and what each holds, are graphar's
- * `Graph`'s. Each `data-answer` part is drawn as an `AnswerCard` over `over.graph`, and `over` is what
- * `AskChips` reads.
+ * Ask's agent over the graph in scope, on `model` — the browser's or the workspace's, the same agent
+ * either way: it looks values up, writes its own queries over the graph's tables and shows charts,
+ * and answers in words. Made once per graph and model; it reads the graph's commonest values first,
+ * for its instructions. `remote`: the model leaves the browser, so it reads only as many rows of each
+ * query as the admin allows; the browser's reads `askAgent`'s default.
  */
-export function useGraphAsk() {
-  const { selection } = useMosaic();
-  const { engine, graph } = useAttachedGraph();
-  const model = useModel();
-  const chat = useAskChat({ model, engine, graph, selection });
-  const over = useMemo(() => ({ graph, engine }), [graph, engine]);
-  return { chat, over };
-}
-
-/**
- * Ask's agent over the graph in scope, on `model` — the workspace's, when a person turns on *Deeper*:
- * it writes its own queries over the graph's tables, as many as the question needs, and answers in
- * words. Made once per graph and model; it reads the graph's commonest values first, for its
- * instructions.
- */
-export function useGraphAgent(model: LanguageModel) {
+export function useGraphAgent(model: LanguageModel, remote: boolean) {
   const { name: catalog, engine, graph } = useAttachedGraph();
-  // As many rows of each query as the model reads: the admin's limit, said under the composer too.
-  const rows = useExternalModel()?.rows;
+  const limit = useExternalModel()?.rows;
+  const rows = remote ? limit : undefined;
   return useSuspenseQuery({
-    queryKey: [...graphKey(catalog), "agent", (model as { modelId?: string }).modelId ?? "", rows],
-    queryFn: () => askAgent({ model, graph, engine, rows }),
+    queryKey: [...graphKey(catalog), "agent", remote ? ((model as { modelId?: string }).modelId ?? "") : "browser", rows],
+    queryFn: ({ signal }) => askAgent({ model, graph, engine, rows }, signal),
     staleTime: Infinity,
   }).data;
 }

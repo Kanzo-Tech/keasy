@@ -249,7 +249,17 @@ function AssistantOn({
   useEffect(() => onStarted?.(started), [started, onStarted]);
 
   const vocabularies = useMemo(() => new Set([...files.values()].filter((f) => f.vocabulary).map((f) => f.id)), [files]);
-  return (
+  const starts = (
+    <Starts
+      connections={sources}
+      list={list}
+      onStart={(some, prompt) => {
+        void send(prompt, some);
+      }}
+      words={!opening}
+    />
+  );
+  const chatView = (
     <Chat
       after={(message, messages) => {
         const made = changeOf(message);
@@ -272,15 +282,7 @@ function AssistantOn({
         </span>
       }
       data={{ files: filesPart, refused: refusedPart }}
-      empty={
-        <Starts
-          connections={sources}
-          list={list}
-          onStart={(some, prompt) => {
-            void send(prompt, some);
-          }}
-        />
-      }
+      empty={opening ? null : starts}
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
@@ -300,6 +302,14 @@ function AssistantOn({
       }}
     />
   );
+  // On the opening screen the examples go under the box, as they did before the Assistant.
+  if (opening) return (
+    <>
+      {chatView}
+      {starts}
+    </>
+  );
+  return chatView;
 }
 
 /**
@@ -310,10 +320,13 @@ function Starts({
   connections,
   list,
   onStart,
+  words,
 }: {
   connections: readonly StorageConnection[];
   list: (node: SourceBranch) => Promise<SourceNode[]>;
   onStart: (files: readonly SourceFile[], prompt: string) => void;
+  /** What the Assistant does, above the examples: in the dock, not under the opening screen's heading. */
+  words: boolean;
 }): ReactNode {
   const [starting, setStarting] = useState<string | null>(null);
   const offered = EXAMPLES.flatMap((example) => {
@@ -321,8 +334,8 @@ function Starts({
     return connection && example.prompt ? [{ example, connection, prompt: example.prompt }] : [];
   });
   return (
-    <div className="m-auto flex max-w-xs flex-col items-center gap-4 text-balance text-center text-muted-foreground text-sm">
-      <p>Pick files with +, and describe the graph. Or ask for a change to the program. fossil checks every program before it reaches the editor.</p>
+    <div className={`${words ? "m-auto" : "mx-auto"} flex max-w-xs flex-col items-center gap-4 text-balance text-center text-muted-foreground text-sm`}>
+      {words && <p>Pick files with +, and describe the graph. Or ask for a change to the program. fossil checks every program before it reaches the editor.</p>}
       {offered.length > 0 && (
         <div className="flex flex-wrap justify-center gap-2">
           {offered.map(({ example, connection, prompt }) => (

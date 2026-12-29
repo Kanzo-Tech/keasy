@@ -25,13 +25,13 @@ export const EXAMPLE_DATA = "data/";
  */
 export const EXAMPLE_SHAPES = "shapes/";
 
-/** The first is the one the dashboard leads with. */
+/**
+ * The one example: New York's bike share. Ángel kept it alone on 2026-12-29; the other datasets stay
+ * the dev seed's (`infra/dev/examples/`), which the smoke suite and the demos build, and are offered
+ * nowhere. *What would reverse it:* a second example a person is shown something new by.
+ */
 export const EXAMPLES: readonly Example[] = [
   { connection: "NYC bike share", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },
-  { connection: "Nobel laureates", title: "Nobel prizes", blurb: "Laureates, prizes and where they worked", emoji: "🏆", prompt: "Nobel prizes, the people who won them and where they worked" },
-  { connection: "Spanish housing", title: "Empty homes in Spain", blurb: "Provinces and municipalities, from the INE", emoji: "🏠", prompt: "Empty homes, rents and tourist flats in Spain's provinces and municipalities" },
-  { connection: "OpenFlights", title: "Flights of the world", blurb: "Airports and the routes between them", emoji: "✈️", prompt: "Airports and the direct flights between them" },
-  { connection: "LDBC SNB", title: "A social network", blurb: "LDBC's people, forums and posts", emoji: "👥" },
 ];
 
 /** The connections a graph reads, as its program names them (`@name/path`) or its import's files do. */

@@ -129,7 +129,7 @@ function Body() {
   const me = useSession().session?.user.id;
   const [filter, setFilter] = useState<Filter>("recent");
 
-  const [featured, ...rest] = EXAMPLES;
+  const [featured] = EXAMPLES;
   // Each example's graph, as its card opens it. A graph an example card opens is not counted again
   // among the workspace's own.
   const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.connection, builtFrom(e, graphs)])), [graphs]);
@@ -158,17 +158,6 @@ function Body() {
     <>
       {featured && <Featured example={featured} graph={built.get(featured.connection)} />}
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-medium">More examples</h2>
-          <span className="text-muted-foreground text-xs">Public data, built and ready to explore</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {rest.map((example) => (
-            <ExampleCard example={example} graph={built.get(example.connection)} key={example.connection} />
-          ))}
-        </div>
-      </section>
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Tabs onValueChange={(d) => setFilter(d.value as Filter)} value={filter}>
@@ -388,39 +377,6 @@ function GraphCard({ graph }: { graph: Graph }) {
         )}
       </div>
       </Link>
-    </Card>
-  );
-}
-
-function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
-  const build = useBuild(example);
-  const body = (
-    <>
-      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
-      <span className="flex min-w-0 flex-col gap-0.5 text-start">
-        <span className="truncate font-medium text-sm">{example.title}</span>
-        <span className="line-clamp-2 text-muted-foreground text-xs">{example.blurb}</span>
-        <span className="flex items-center gap-1.5 text-primary text-xs">
-          {graph ? `${WORDS.explore} →` : build.isPending ? (
-            <>
-              <Spinner className="size-3" /> Building…
-            </>
-          ) : (
-            "Build it →"
-          )}
-        </span>
-      </span>
-    </>
-  );
-  return (
-    <Card asChild className={`${LIFT} flex-row items-center gap-3 p-3`}>
-      {graph ? (
-        <Link href={exploreHref(graph)}>{body}</Link>
-      ) : (
-        <button disabled={build.isPending} onClick={() => build.mutate()} type="button">
-          {body}
-        </button>
-      )}
     </Card>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
+import { MessageSquareOff, Play, Plus, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
   EmptyContent,
@@ -490,6 +490,10 @@ function Studio({
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
                   <ModelStatus loading={false} />
+                  {/* Zed's New Thread: the program stays, the conversation starts again; the one before stays kept. */}
+                  <Button aria-label="New conversation" onClick={conversation.restart} size="icon-sm" variant="ghost">
+                    <Plus />
+                  </Button>
                   <Button aria-label="Close panel" onClick={() => setDock(null)} size="icon-sm" variant="ghost">
                     <XIcon />
                   </Button>
@@ -497,6 +501,7 @@ function Studio({
               </ShellHeader>
               {fossilProgram ? (
                 <AssistantChat
+                  key={conversation.id}
                   connections={connections}
                   conversation={conversation.kept}
                   formats={formats}

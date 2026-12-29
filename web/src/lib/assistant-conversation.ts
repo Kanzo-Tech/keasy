@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- a failed read is the hook's `problem`, which New graph says in place of the screen
 import { useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
@@ -59,18 +59,13 @@ export interface AssistantConversation {
   pending: boolean;
   /** The kept chat's store, for `useTransportChat`. */
   kept: KeptChatOptions<UIMessage>;
+  /** Starts a new conversation under a new id, as Zed's New Thread does; the one before stays kept. */
+  restart: () => void;
 }
 
-/**
- * The conversation `opened`, or a new one: where the Assistant's chat resumes from and saves to.
- * Reading, validating and saving one at a time are the kept chat's; what is keasy's is the store and
- * the gate.
- */
-export function useAssistantConversation(opened?: string | null): AssistantConversation {
-  const [fresh] = useState(() => crypto.randomUUID());
-  const source = useQuery({ ...conversationQuery(opened ?? ""), enabled: !!opened, staleTime: Infinity, retry: false });
-  const id = opened || fresh;
-  const [kept] = useState<KeptChatOptions<UIMessage>>(() => ({
+/** The kept chat's store for the conversation `id`. */
+function keptAt(id: string): KeptChatOptions<UIMessage> {
+  return {
     id,
     load: async (at, { signal }) => {
       try {
@@ -87,6 +82,18 @@ export function useAssistantConversation(opened?: string | null): AssistantConve
       queryClient.setQueryData(conversationQuery(at).queryKey, data);
     },
     keep: (part) => keptPart(part),
-  }));
-  return { id, problem: source.error ?? undefined, pending: !!opened && source.isPending, kept };
+  };
+}
+
+/**
+ * The conversation `opened`, or a new one: where the Assistant's chat resumes from and saves to.
+ * Reading, validating and saving one at a time are the kept chat's; what is keasy's is the store and
+ * the gate.
+ */
+export function useAssistantConversation(opened?: string | null): AssistantConversation {
+  const source = useQuery({ ...conversationQuery(opened ?? ""), enabled: !!opened, staleTime: Infinity, retry: false });
+  const [kept, setKept] = useState(() => keptAt(opened || crypto.randomUUID()));
+  const restart = useCallback(() => setKept(keptAt(crypto.randomUUID())), []);
+  const reading = !!opened && kept.id === opened;
+  return { id: kept.id, problem: reading ? (source.error ?? undefined) : undefined, pending: reading && source.isPending, kept, restart };
 }

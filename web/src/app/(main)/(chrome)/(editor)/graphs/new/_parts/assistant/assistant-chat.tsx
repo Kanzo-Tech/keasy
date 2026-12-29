@@ -7,6 +7,8 @@ import type { FossilProgram } from "@fossil-lang/wasm";
 import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, ToolInput, ToolOutput, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
 import { Badge, Button, Spinner } from "@kanzo-tech/ui";
 import { FileText } from "lucide-react";
+import { unifiedMergeView } from "@codemirror/merge";
+import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { useModel, useWorkspaceModel } from "@/lib/ai";
 import type { StorageConnection } from "@/lib/connections";
 import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
@@ -38,20 +40,46 @@ const quoted = (request: string) => `“${request.length > 32 ? `${request.slice
  */
 const lineOf = (f: SourceFile) => (f.vocabulary ? `type { Shape } := io.${f.reader}("${f.reference}")` : f.line);
 
-/** A `write` step, opened: the program it wrote, and what fossil said of it. */
-const writeStep = (part: ToolPart) => {
-  const written = part.state === "output-available" ? (part.output as Written) : undefined;
-  return (
-    <>
-      <ToolInput label="Program">
-        <pre className="overflow-x-auto font-mono text-xs">{(part.input as { program?: string } | undefined)?.program}</pre>
-      </ToolInput>
-      <ToolOutput label="fossil">
-        {written && ("ok" in written ? "Checked: no errors" : <p className="whitespace-pre-line">{written.errors.join("\n")}</p>)}
-      </ToolOutput>
-    </>
-  );
+/**
+ * The program a `write` step changed: the one the step before it in the same answer wrote, or, for
+ * the first, the program the request was sent over — known from the change the answer made. An
+ * answer that made none has no first program to tell, and its first step is drawn whole.
+ */
+const beforeOf = (id: string, messages: readonly UIMessage[]): string | undefined => {
+  for (const message of messages) {
+    const writes = message.parts.filter((p) => p.type === "tool-write") as unknown as ToolPart[];
+    const at = writes.findIndex((p) => p.toolCallId === id);
+    if (at < 0) continue;
+    if (at > 0) return (writes[at - 1].input as { program?: string } | undefined)?.program;
+    return changeOf(message)?.original;
+  }
+  return undefined;
 };
+
+/** The diff only, as Zed's agent panel draws an edit: what changed, with a little of what did not around it. */
+const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } })];
+
+/** A `write` step, opened: what it changed in the program, and what fossil said of it. */
+const writeStep = (messages: readonly UIMessage[]) =>
+  function WriteStep(part: ToolPart) {
+    const written = part.state === "output-available" ? (part.output as Written) : undefined;
+    const program = (part.input as { program?: string } | undefined)?.program ?? "";
+    const before = beforeOf(part.toolCallId, messages);
+    return (
+      <>
+        <ToolInput label={before === undefined ? "Program" : "Change"}>
+          {before === undefined ? (
+            <pre className="overflow-x-auto font-mono text-xs">{program}</pre>
+          ) : (
+            <CodeEditor chrome={false} extensions={diffOf(before)} readOnly value={program} wrap={false} />
+          )}
+        </ToolInput>
+        <ToolOutput label="fossil">
+          {written && ("ok" in written ? "Checked: no errors" : <p className="whitespace-pre-line">{written.errors.join("\n")}</p>)}
+        </ToolOutput>
+      </>
+    );
+  };
 
 /** The files a request was sent with, under its words. */
 const filesPart = (part: { data: unknown }) => (
@@ -189,7 +217,7 @@ export function AssistantChat({
       }
       label={() => "Writing the program"}
       notice={picked === "workspace" && !workspace ? <DeeperNotice use="the Assistant" /> : undefined}
-      tools={{ write: writeStep }}
+      tools={{ write: writeStep(chat.messages) }}
       translations={{
         placeholder: "Describe the graph, or a change to the program…",
         worked: (calls) => {

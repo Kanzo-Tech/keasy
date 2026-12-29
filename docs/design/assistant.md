@@ -18,8 +18,15 @@ graph and do not see where to begin, in a user test — then the dock opens wide
 A request is one run of the agent (`assistant/tasks/agent.ts`). Its one tool, `write`, takes the
 **whole program**; fossil checks it and the tool answers `ok` or fossil's errors, line by line, which
 the agent fixes in its next step, up to eight. What it wrote last that checked clean reaches the
-editor as a diff to keep or undo (`@codemirror/merge`), with a checkpoint in the conversation to go
-back to the program as it was. A request that asks nothing of the program is answered in words.
+editor as a diff to keep or undo (`@codemirror/merge`), chunk by chunk or all at once, with a
+checkpoint in the conversation to go back to the program as it was. Each step, opened, is the diff
+of what it changed. A request that asks nothing of the program is answered in words.
+
+The reference for how this looks is Zed's agent panel (zed.dev/docs/ai/agent-panel): the thread beside
+the editor, the edit reviewed in the editor with Keep and Reject per hunk and for all, a checkpoint to
+restore, the model picked in the composer, and New Thread. Still Zed's and not ours: files mentioned
+with `@` in the composer (here, `+`), a summary of the pending change above the composer, editing a
+sent message, and a history of threads — the first three wait on `@kanzo-tech/ai`'s `Chat`.
 
 What the agent reads besides the program: the shape documents it imports, as written, and the column
 names of each file it reads and of each file picked — read by fossil's own `inputs`, `resolveDocuments`
@@ -58,6 +65,7 @@ source the **+** lists.
 The Assistant's conversation is kept as the AI SDK keeps a chat: its `UIMessage[]` under a chat id
 the client makes, read once and saved whole after each reply, in keasy's `conversations` table
 (`PUT /v1/conversations/{id}`), its id on the URL (`?conversation=`) once the first change arrives.
+The dock's `+` starts a new conversation under a new id over the same program; the one before stays kept.
 `lib/assistant-conversation.ts`'s `keptPart` is the gate: what was typed and said, the files picked by
 the lines that read them, each program written with fossil's answer, and the change. The agent is
 never given a row, so nothing it wrote can quote one.

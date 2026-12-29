@@ -18,15 +18,16 @@ graph and do not see where to begin, in a user test — then the dock opens wide
 A request is one run of the agent (`assistant/tasks/agent.ts`). Its one tool, `write`, takes the
 **whole program**; fossil checks it and the tool answers `ok` or fossil's errors, line by line, which
 the agent fixes in its next step, up to eight. What it wrote last that checked clean reaches the
-editor as a diff to keep or undo (`@codemirror/merge`), chunk by chunk or all at once, with a
+editor as a diff to keep or undo (`@codemirror/merge`), chunk by chunk in the editor or all at once above the composer, with a
 checkpoint in the conversation to go back to the program as it was. Each step, opened, is the diff
 of what it changed. A request that asks nothing of the program is answered in words.
 
 The reference for how this looks is Zed's agent panel (zed.dev/docs/ai/agent-panel): the thread beside
-the editor, the edit reviewed in the editor with Keep and Reject per hunk and for all, a checkpoint to
+the editor, the edit reviewed in the editor with Keep and Undo per chunk and for all above the composer
+(`Chat`'s `pending`), a sent message edited in place and sent again with its files, a checkpoint to
 restore, the model picked in the composer, and New Thread. Still Zed's and not ours: files mentioned
-with `@` in the composer (here, `+`), a summary of the pending change above the composer, editing a
-sent message, and a history of threads — the first three wait on `@kanzo-tech/ai`'s `Chat`.
+with `@` in the composer (here, `+`), which waits on `@kanzo-tech/ai`'s `PromptInputTextarea`, and a
+history of threads.
 
 What the agent reads besides the program: the shape documents it imports, as written, and the column
 names of each file it reads and of each file picked — read by fossil's own `inputs`, `resolveDocuments`

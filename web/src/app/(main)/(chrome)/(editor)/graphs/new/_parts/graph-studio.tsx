@@ -386,8 +386,8 @@ function Studio({
     setReview(null);
     useGraphEditorStore.getState().setScript(program);
   }, []);
-  // The whole change at once, as Zed's review offers beside each chunk's own: kept, the diff goes and
-  // the text stays; undone, the program is what it was before it.
+  // The whole change at once, as Zed's agent panel offers above its message editor beside each chunk's
+  // own in the editor: kept, the diff goes and the text stays; undone, the program is what it was.
   const keepAll = useCallback(() => setReview(null), []);
   const undoAll = useCallback(() => review && onRestore(review.original), [review, onRestore]);
   const script = useCallback(() => useGraphEditorStore.getState().script, []);
@@ -448,19 +448,6 @@ function Studio({
         size={open ? sizes : [100, 0]}
       >
         <ResizablePanel className="flex min-w-0 flex-col overflow-hidden" id="editor">
-          {review && (
-            <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1 text-sm">
-              <Sparkles aria-hidden className="size-4 text-muted-foreground" />
-              <span className="truncate">{toReview === 1 ? "1 change from the Assistant" : `${toReview} changes from the Assistant`}</span>
-              <span className="ms-auto" />
-              <Button onClick={undoAll} size="sm" variant="ghost">
-                Undo all
-              </Button>
-              <Button onClick={keepAll} size="sm" variant="outline">
-                Keep all
-              </Button>
-            </ShellHeader>
-          )}
           <StudioEditor
             documents={store.documents}
             files={files}
@@ -498,6 +485,20 @@ function Studio({
                   formats={formats}
                   onChange={onChange}
                   onRestore={onRestore}
+                  pending={
+                    review && (
+                      <div className="flex items-center gap-2 border-t px-3 py-1.5 text-sm">
+                        <span className="truncate">{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>
+                        <span className="ms-auto" />
+                        <Button onClick={undoAll} size="sm" variant="ghost">
+                          Undo all
+                        </Button>
+                        <Button onClick={keepAll} size="sm" variant="outline">
+                          Keep all
+                        </Button>
+                      </div>
+                    )
+                  }
                   program={fossilProgram}
                   script={script}
                 />

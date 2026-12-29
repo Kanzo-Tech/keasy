@@ -8,13 +8,12 @@ import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptio
 import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { BookMarked, FileText } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
-import { EditorView } from "@codemirror/view";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { useModel, useWorkspaceModel } from "@/lib/ai";
 import type { StorageConnection } from "@/lib/connections";
 import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
-import { DeeperNotice, ModelPicker, type PickedModel } from "@/components/model-picker";
+import { ModelPicker, type PickedModel } from "@/components/model-picker";
 import { ModelStatus } from "@/components/model-status";
 import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
@@ -57,18 +56,8 @@ const beforeOf = (id: string, messages: readonly UIMessage[]): string | undefine
   return undefined;
 };
 
-/**
- * The folded lines as Zed draws them: a quiet row in the theme's muted ink, no band and no marks.
- * `@codemirror/merge`'s own is a light gradient between ⦚ marks, drawn white in a dark theme. Goes
- * when `@kanzo-tech/ui/editor`'s `CodeEditor` themes `.cm-collapsedLines` itself.
- */
-const folded = EditorView.theme({
-  ".cm-collapsedLines": { background: "var(--muted)", color: "var(--muted-foreground)", padding: "2px 10px" },
-  ".cm-collapsedLines:before, .cm-collapsedLines:after": { content: "none" },
-});
-
 /** The diff only, as Zed's agent panel draws an edit: what changed, with a little of what did not around it. */
-const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } }), folded];
+const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } })];
 
 /** A `write` step, opened: what it changed in the program, and what fossil said of it. */
 const writeStep = (messages: readonly UIMessage[]) =>
@@ -141,6 +130,7 @@ export function AssistantChat({
   conversation,
   onChange,
   onRestore,
+  pending,
 }: {
   program: FossilProgram;
   /** Where the conversation is kept: read once, saved after each reply. */
@@ -150,6 +140,8 @@ export function AssistantChat({
   formats: readonly Format[];
   onChange: (change: Change) => void;
   onRestore: (program: string) => void;
+  /** What waits on the reader above the composer: the change to keep or undo, whole. */
+  pending?: ReactNode;
 }) {
   // Ask's two models, Ask's way: the browser's by default, the workspace's only when picked.
   const [picked, setPicked] = useState<PickedModel>("browser");
@@ -187,9 +179,17 @@ export function AssistantChat({
     },
     [asked, model],
   );
+  // A message edited in place (`Chat`'s pencil) is sent again under its id, with the files it carried;
+  // a new one with the files picked now.
   const chat: typeof asked = {
     ...asked,
-    sendMessage: (message) => send(message && "text" in message ? (message.text ?? "") : "", [...files.values()]),
+    sendMessage: (message, options) => {
+      const text = message && "text" in message ? (message.text ?? "") : "";
+      const edited = message?.messageId ? asked.messages.find((m) => m.id === message.messageId) : undefined;
+      if (!edited) return send(text, [...files.values()]);
+      const carried = edited.parts.filter((p) => p.type === "data-files");
+      return asked.sendMessage({ parts: [{ type: "text", text }, ...carried], messageId: edited.id }, { ...options, body: { model } });
+    },
   };
 
   // Each change once, as it arrives: the newest message's, when it carries one.
@@ -245,7 +245,7 @@ export function AssistantChat({
         />
       }
       label={() => "Writing the program"}
-      notice={picked === "workspace" && !workspace ? <DeeperNotice use="the Assistant" /> : undefined}
+      pending={pending}
       tools={{ write: writeStep(chat.messages) }}
       translations={{
         placeholder: "Describe the graph, or a change to the program…",

@@ -21,8 +21,20 @@ const withoutWebGPU = (page: Page) =>
 const askPanel = async (page: Page, env: HarnessEnvironment, graphId: string) =>
   (await DiscoverPage.open(page, env, graphId, { panel: "ask" })).ask();
 
-/** The prompt of Ask's Task for `question`: what a rule answers it by. */
-const question = (words: string) => `Question: ${words}`;
+/** A call that holds `words`: every call of a turn does, since each carries the conversation. */
+const question = (words: string) => words;
+
+/** `show`'s reading of a count of Person: what the agent's chart is drawn from. */
+const COUNT_PEOPLE = { reading: "count people", answer: "number", measure: { agg: "count", of: "Person" }, group: null, show: null, filters: [], top: null };
+
+/**
+ * The agent's turn for `words`, as a model answers it: `show` with `reading` once, then the reply
+ * placing its chart. Every call of the turn holds `words`, so the first is spent and the second answers.
+ */
+const charted = (words: string, reading: object = COUNT_PEOPLE) => [
+  { when: question(words), once: true, reply: { tool: "show", input: reading } },
+  { when: question(words), reply: { text: "[[chart-1]]" } },
+];
 
 /** The rows of the people fixture: what a count of Person reads. */
 const PEOPLE = readFileSync(new URL("../fixtures/data/people.csv", import.meta.url), "utf8").trim().split("\n").length - 1;
@@ -50,7 +62,7 @@ test("13 a model that stops writing mid-answer can be stopped, and the next ques
   await scriptModel(page, {
     turns: [
       { when: question(words), reply: { hang: true }, once: true },
-      { when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" } } } }) } },
+      ...charted(words),
     ],
   });
   const panel = await askPanel(page, env, builtGraph);
@@ -70,41 +82,34 @@ test("13 a model that stops writing mid-answer can be stopped, and the next ques
 });
 
 test("14 a model that fails mid-answer fails the answer in Ask as llm/failed, not as a short answer", async ({ page, env, builtGraph }) => {
-  // Half a spec, then the engine fails: what was written is not taken for the answer.
+  // Half a sentence, then the engine fails: what was written is not taken for the answer.
   const words = "How many people are there?";
   await scriptModel(page, {
-    turns: [{ when: question(words), reply: { after: '{"spec":{"match":[{"as":"person","type":"Person"}],"show":{"kind":"stat"', fail: "The GPU device was lost" } }],
+    turns: [{ when: question(words), reply: { after: "There are", fail: "The GPU device was lost" } }],
   });
   await (await askPanel(page, env, builtGraph)).send(words);
   await expect(page.locator('[data-slot="chat-error"] [data-code="llm/failed"]')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
 });
 
-test("15 a structured answer that does not parse fails the answer in Ask as llm/failed, not as no answer", async ({ page, env, builtGraph }) => {
-  // The spec is asked for as JSON; prose instead fails the call, and says so.
-  const words = "How many people are there?";
-  await scriptModel(page, { turns: [{ when: question(words), reply: { text: "You should look at the people table." } }] });
-  await (await askPanel(page, env, builtGraph)).send(words);
-  await expect(page.locator('[data-slot="chat-error"] [data-code="llm/failed"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
-});
-
-test("16 an answer the spec does not admit is refused in the reply, and the model reads why", async ({ page, env, builtGraph }) => {
-  // The model names a field Person does not have, every time it is asked: the spec is checked before
-  // anything runs, sent back with the check's own words, and refused once the attempts are spent.
-  const words = "How many people wear a 42?";
-  const spec = { match: [{ as: "person", type: "Person" }], where: [{ field: "person.shoeSize", in: ["42"] }], show: { kind: "stat", measure: { op: "count" } } };
-  await scriptModel(page, { turns: [{ when: question(words), reply: { text: JSON.stringify({ spec }) } }] });
-  await (await askPanel(page, env, builtGraph)).send(words);
-  // The person reads that it could not; why is the model's to read, below.
-  await expect(page.getByText("I couldn't answer that over this data. Try asking it another way, or start from one of the suggestions.")).toBeVisible({
-    timeout: 15_000,
+test("16 a chart the graph does not admit is refused to the model, which reads why, and draws no card", async ({ page, env, builtGraph }) => {
+  // A list that names nothing to list: `show` refuses it before anything runs, in its own words,
+  // and the model answers in words instead.
+  const words = "Which people are there?";
+  const reading = { ...COUNT_PEOPLE, reading: "list people", answer: "list" };
+  await scriptModel(page, {
+    turns: [
+      { when: question(words), once: true, reply: { tool: "show", input: reading } },
+      { when: question(words), reply: { text: "I could not chart that over this data." } },
+    ],
   });
+  await (await askPanel(page, env, builtGraph)).send(words);
+  await expect(page.getByText("I could not chart that over this data.")).toBeVisible({ timeout: 15_000 });
   // No card: nothing was read on the engine.
   await expect(page.locator('[data-slot="answer-card"]')).toHaveCount(0);
   const asked = (await promptsOf(page)).filter((prompt) => prompt.includes(question(words)));
   expect(asked.length).toBeGreaterThan(1);
-  expect(asked[1]).toMatch(/It does not hold:[\s\S]*Person has no property shoeSize/);
+  expect(asked[1]).toMatch(/a list says the property it shows/);
 });
 
 test("the assistant on a browser without WebGPU says so as llm/unavailable, not as no suggestions", async ({ page }) => {
@@ -116,11 +121,10 @@ test("the assistant on a browser without WebGPU says so as llm/unavailable, not 
 });
 
 test("an answer added to the dashboard is saved as a tile of its relation", async ({ page, env, builtGraph }) => {
-  const title = `Asked ${Date.now()}`;
   const words = "How many people are there?";
-  await scriptModel(page, {
-    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" }, title } } }) } }],
-  });
+  await scriptModel(page, { turns: charted(words) });
+  const saved = async () => JSON.stringify((await api(page).GET("/v1/graphs/{id}/dashboard", { params: { path: { id: builtGraph } } })).data);
+  const before = await saved();
   const answers = await (await askPanel(page, env, builtGraph)).composer();
   await answers.ask(words);
   // The figure is proven from the engine's result, against the fixture it was read from.
@@ -128,18 +132,13 @@ test("an answer added to the dashboard is saved as a tile of its relation", asyn
   // Resolves on the card's own *Open on the dashboard*, read from the dashboards the page handed back.
   await answers.addToDashboard();
   // Written at once, not after the editor's pause: an addition is a decision, not typing.
-  await expect
-    .poll(async () => JSON.stringify((await api(page).GET("/v1/graphs/{id}/dashboard", { params: { path: { id: builtGraph } } })).data), {
-      timeout: 10_000,
-    })
-    .toContain(title);
+  await expect.poll(saved, { timeout: 10_000 }).not.toBe(before);
+  expect(await saved()).toContain('"kind":"stat"');
 });
 
 test("the assistant's question reaches Ask once: asked as Discover opens, not again on a refresh", async ({ page, env, builtGraph }) => {
   const words = "How many people are there?";
-  await scriptModel(page, {
-    turns: [{ when: question(words), reply: { text: JSON.stringify({ spec: { match: [{ as: "person", type: "Person" }], show: { kind: "stat", measure: { op: "count" } } } }) } }],
-  });
+  await scriptModel(page, { turns: charted(words) });
   // What the assistant's last turn links to: Ask docked, the person's question handed over.
   await page.goto(`/graphs/${builtGraph}/discover?panel=ask&q=${encodeURIComponent(words)}`);
   const ask = await env.getHarness(AskPanel);
@@ -147,7 +146,8 @@ test("the assistant's question reaches Ask once: asked as Discover opens, not ag
   const answers = await ask.composer();
   expect(await answers.rows()).toEqual([{ Count: String(PEOPLE) }]);
   await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
-  expect((await promptsOf(page)).filter((prompt) => prompt.includes(question(words)))).toHaveLength(1);
+  // One turn: `show`, then the reply that places the chart.
+  expect((await promptsOf(page)).filter((prompt) => prompt.includes(question(words)))).toHaveLength(2);
 
   // The question left the URL as it was sent: the page opened again asks nothing.
   await page.reload();

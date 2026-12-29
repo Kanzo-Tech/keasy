@@ -237,17 +237,20 @@ function Studio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sinks]);
   const destination = store.sinkConnectionId;
-  // Unnamed, a graph is named for what it reads, as a document is for its first line.
-  const suggested = sourcesOf({ script: store.script })[0] ?? "";
+  // A folder another graph holds is said before Build, from the graphs already listed
+  // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
+  // Never the graph this screen made: once built, it is the one writing there.
+  const self = progress?.state === "building" || progress?.state === "done" ? (progress.graphId ?? undefined) : (draftIdRef.current ?? undefined);
+  // Unnamed, a graph is named for what it reads, as a document is for its first line — and, as a
+  // file manager names a second copy, numbered past the names whose folder another graph holds:
+  // a suggestion that collides was a Build disabled by a name nobody typed (2026-12-29).
+  const read = sourcesOf({ script: store.script })[0] ?? "";
+  const suggested = read && destination ? freeName(read, (n) => !folderHolder(graphs, destination, folderSlug(n), self)) : read;
   const name = store.name.trim() || suggested;
   const folder = store.folder ?? folderSlug(name);
   const refusedOn = (field: string, value: string) =>
     refused?.field === field && refused.value === value ? refused.message : null;
   const nameError = (name ? nameProblem(name) : null) ?? refusedOn("name", name);
-  // A folder another graph holds is said before Build, from the graphs already listed
-  // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
-  // Never the graph this screen made: once built, it is the one writing there.
-  const self = progress?.state === "building" || progress?.state === "done" ? (progress.graphId ?? undefined) : (draftIdRef.current ?? undefined);
   const holder = destination ? folderHolder(graphs, destination, folder, self) : undefined;
   const folderError =
     folderProblem(folder) ?? (holder ? `is where "${holder.name ?? holder.id}" writes already.` : null) ?? refusedOn("folder", folder);
@@ -420,7 +423,7 @@ function Studio({
           value: store.name,
           onValueChange: store.setName,
           placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
-          invalid: !!nameError || !!folderError,
+          error: nameError ?? (folderError ? `Its folder ${folderError}` : null),
           edit: naming,
           onEditChange: setNaming,
         }}
@@ -600,4 +603,13 @@ const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name 
 const isProgramProblem = (cause: unknown) => {
   const code = (cause as { code?: unknown } | null)?.code;
   return typeof code === "string" && /^(run\/does-not-compile|source\/|name\/|type\/|shape\/|document\/|provider\/|identity\/|storage\/)/.test(code);
+};
+
+/** `base`, or the first of `base 2`, `base 3`, … that is `free`. */
+const freeName = (base: string, free: (name: string) => boolean) => {
+  for (let n = 1; n < 100; n++) {
+    const name = n === 1 ? base : `${base} ${n}`;
+    if (free(name)) return name;
+  }
+  return base;
 };

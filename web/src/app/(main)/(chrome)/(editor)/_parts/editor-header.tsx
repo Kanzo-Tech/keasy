@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Editable, EditableArea, EditableInput, EditablePreview, Input, ShellHeader } from "@kanzo-tech/ui";
+import { Button, Editable, EditableArea, EditableInput, EditablePreview, Field, FieldError, Input, ShellHeader } from "@kanzo-tech/ui";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@kanzo-tech/navigation/next";
 import type { ReactNode } from "react";
@@ -11,7 +11,8 @@ export interface EditorName {
   onValueChange: (value: string) => void;
   /** What the name will be if nobody types one. */
   placeholder: string;
-  invalid?: boolean;
+  /** What is wrong with it, said beside the field: a tooltip on a disabled button was the only place it was read. */
+  error?: string | null;
   /** Controlled editing, for a screen that opens the field itself (New graph, on a refused name). */
   edit?: boolean;
   onEditChange?: (edit: boolean) => void;
@@ -33,9 +34,10 @@ export function EditorHeader({ back, name, children }: { back: { href: string; l
           <ArrowLeft />
         </Link>
       </Button>
+      <Field className="min-w-0 flex-1 items-center gap-2" invalid={!!name.error} orientation="horizontal">
       <Editable
         edit={name.edit}
-        invalid={name.invalid}
+        invalid={!!name.error}
         onEditChange={name.onEditChange && (({ edit }) => name.onEditChange?.(edit))}
         onValueChange={({ value }) => name.onValueChange(value)}
         placeholder={name.placeholder}
@@ -49,6 +51,8 @@ export function EditorHeader({ back, name, children }: { back: { href: string; l
           <EditablePreview />
         </EditableArea>
       </Editable>
+      {name.error && <FieldError className="min-w-0 shrink truncate text-xs" title={name.error}>{name.error}</FieldError>}
+      </Field>
       <div className="ms-auto flex items-center gap-1.5">{children}</div>
     </ShellHeader>
   );

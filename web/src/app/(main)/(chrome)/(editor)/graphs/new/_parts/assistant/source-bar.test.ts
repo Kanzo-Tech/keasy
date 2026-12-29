@@ -115,10 +115,10 @@ describe("Add from a connection first above the field, then each picked file as 
     const { host, onDrop } = mount(["nobel:laureates.csv", "nobel:shapes.shex"], vi.fn(), vi.fn(), ["nobel:shapes.shex"]);
     const cards = [...host.querySelectorAll('[data-slot="attachment"]')];
     expect(cards.map((c) => [c.textContent, c.hasAttribute("data-vocabulary")])).toEqual([
-      ["Vocabulary · nobel", true],
+      ["shapes.shex", true],
       ["laureates.csv", false],
     ]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Remove Vocabulary · nobel"]')!.click());
+    act(() => host.querySelector<HTMLElement>('[aria-label="Remove shapes.shex"]')!.click());
     expect(onDrop).toHaveBeenCalledWith(["nobel:shapes.shex"]);
   });
 });

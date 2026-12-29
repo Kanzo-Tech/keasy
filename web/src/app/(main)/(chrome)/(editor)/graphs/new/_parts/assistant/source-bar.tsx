@@ -55,7 +55,7 @@ const split = (id: string) => {
  * In the composer's row above the field, after the **+**: what is picked, each an `Attachment` —
  * *awards.csv*, then *+4 more files · Nobel laureates* — with a cross (docs/design/assistant.md, *The +
  * and the file cards*). A connection's vocabulary comes with its data, as one of its own
- * (*Vocabulary · Nobel laureates*), which the person may remove.
+ * by its file's name and the vocabulary's book (*shop.shex*), which the person may remove.
  */
 export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProps, "selected" | "vocabularies" | "onDrop">) {
   if (selected.size === 0) return null;
@@ -75,7 +75,7 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
               data-vocabulary=""
               detail={<span className="whitespace-pre-line">{vocabulary.map((id) => split(id).path).join("\n")}</span>}
               icon={<BookMarked aria-hidden />}
-              name={`${vocabulary.length === 1 ? "Vocabulary" : `${vocabulary.length} vocabularies`} · ${connection}`}
+              name={vocabulary.length === 1 ? split(vocabulary[0]).path.split("/").pop()! : `${vocabulary.length} vocabularies · ${connection}`}
               onRemove={() => onDrop(vocabulary)}
             />
           )}

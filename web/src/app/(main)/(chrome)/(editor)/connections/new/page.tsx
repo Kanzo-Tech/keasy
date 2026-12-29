@@ -127,7 +127,7 @@ function NewConnection() {
             setName(value);
           },
           placeholder: suggested || "New connection",
-          invalid: !!problem,
+          error: problem,
         }}
       >
         <Button

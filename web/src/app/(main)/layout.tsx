@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { forbidden } from "next/navigation";
-import { parseSidebarCookie, SIDEBAR_COOKIE_NAME, SidebarProvider } from "@kanzo-tech/ui";
+import { parseSidebarCookie, SIDEBAR_COOKIE_NAME } from "@kanzo-tech/ui";
 import { AuthProvider, can } from "@kanzo-tech/auth";
 import { auth } from "@/lib/auth/server";
-import { Shell } from "./shell";
+import { Shell, ShellProvider } from "./shell";
 
 /**
  * Nothing under here is the same for two people: every page is read from the token the edge
@@ -26,9 +26,9 @@ export default async function MainLayout({
 
   return (
     <AuthProvider session={session}>
-      <SidebarProvider className="h-dvh min-h-0 overflow-hidden" defaultOpen={defaultOpen} hotkey="mod+b">
+      <ShellProvider defaultOpen={defaultOpen}>
         <Shell>{children}</Shell>
-      </SidebarProvider>
+      </ShellProvider>
     </AuthProvider>
   );
 }

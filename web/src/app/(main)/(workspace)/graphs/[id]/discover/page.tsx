@@ -43,7 +43,6 @@ import {
   ShellHeader,
   ShellMain,
   Show,
-  SidebarIntent,
   Skeleton,
   Spinner,
   ToggleGroup,
@@ -110,34 +109,29 @@ export default function DiscoverPage({ params }: { params: Promise<{ id: string 
   // Opening the graph is the one door: a missing graph (404), one that has not completed (409) and an
   // unreadable output all fail it, and the boundary shows that failure in place of the workspace.
   return (
-    <>
-      {/* Discovery is judged at full width: the sidebar collapses while it is shown, and the
-          person's own preference returns when they leave. */}
-      <SidebarIntent collapsed />
-      <Boundary
-        fallback={
-          <ShellMain className="items-center justify-center">
-            <Spinner className="text-muted-foreground" />
-          </ShellMain>
-        }
-        frame={(failure) => <ShellMain className="p-4">{failure}</ShellMain>}
-      >
-        {/* The page's one failure handler: the provider hands it every client's failure, the graph's
-            included. A canvas that cannot draw shows why in its own region; anything else that
-            failed leaves the page drawn, so the toast is where it is said. */}
-        <GraphFailure value={failure}>
-          <GraphProvider
-            graphId={id}
-            onFailure={(error) => {
-              setFailure(error);
-              toastError(error, "Discover could not do that");
-            }}
-          >
-            <Workspace id={id} />
-          </GraphProvider>
-        </GraphFailure>
-      </Boundary>
-    </>
+    <Boundary
+      fallback={
+        <ShellMain className="items-center justify-center">
+          <Spinner className="text-muted-foreground" />
+        </ShellMain>
+      }
+      frame={(failure) => <ShellMain className="p-4">{failure}</ShellMain>}
+    >
+      {/* The page's one failure handler: the provider hands it every client's failure, the graph's
+          included. A canvas that cannot draw shows why in its own region; anything else that
+          failed leaves the page drawn, so the toast is where it is said. */}
+      <GraphFailure value={failure}>
+        <GraphProvider
+          graphId={id}
+          onFailure={(error) => {
+            setFailure(error);
+            toastError(error, "Discover could not do that");
+          }}
+        >
+          <Workspace id={id} />
+        </GraphProvider>
+      </GraphFailure>
+    </Boundary>
   );
 }
 

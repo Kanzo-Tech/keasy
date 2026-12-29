@@ -46,6 +46,7 @@ import {
   SidebarRail,
   SidebarTrigger,
   useSidebar,
+  SidebarProvider,
 } from "@kanzo-tech/ui";
 
 import { Link } from "@kanzo-tech/navigation/next";
@@ -53,7 +54,7 @@ import { $api } from "@/lib/api/client";
 import { useBranding } from "@/lib/branding-context";
 import { displayRole, ROLE_LABEL, switchable, type Role } from "@/lib/auth/roles";
 import { initials } from "@/lib/ui/format";
-import { generateBreadcrumbs, getSidebarRoutes } from "@/app/(main)/_parts/route-config";
+import { generateBreadcrumbs, getSidebarRoutes, sidebarIntent } from "@/app/(main)/_parts/route-config";
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
 import { CommandPalette, openPalette } from "@/components/command-palette";
@@ -74,6 +75,21 @@ function workspaceUrl(slug: string, current: string) {
  * menu in the rail; trigger and breadcrumbs in the header. Reads `useSidebar()`, so it renders
  * below the provider.
  */
+/**
+ * The sidebar's provider, with the route's intent read where it renders: `usePathname()` holds in
+ * the server's render of a client component, so a page that wants the width (`sidebarIntent`) is
+ * collapsed in the HTML itself, and a reload never shows the sidebar open to fold it on hydration.
+ * `defaultOpen` is the person's own preference, the cookie the layout reads.
+ */
+export function ShellProvider({ defaultOpen, children }: { defaultOpen: boolean; children: React.ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <SidebarProvider className="h-dvh min-h-0 overflow-hidden" defaultOpen={defaultOpen} hotkey="mod+b" intent={sidebarIntent(pathname)}>
+      {children}
+    </SidebarProvider>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { session, signOutUrl } = useSession();

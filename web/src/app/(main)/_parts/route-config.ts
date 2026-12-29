@@ -16,6 +16,8 @@ type RouteDef = {
   icon?: LucideIcon;
   /** In the sidebar, for every role. */
   sidebar?: true;
+  /** Wants the width: the sidebar is collapsed while it is shown, over the person's preference. */
+  immersive?: true;
 };
 
 type RouteEntry = RouteDef & { path: string };
@@ -34,7 +36,7 @@ export type Crumb = RouteEntry & { label?: CrumbLabel };
 const ROUTES: Record<string, RouteDef> = {
   "/":                            { name: "Dashboard", icon: Home, sidebar: true },
   "/graphs":                        { name: WORDS.graphs, icon: Workflow, sidebar: true },
-  "/graphs/new":                    { name: `New ${lower(WORDS.graph)}` },
+  "/graphs/new":                    { name: `New ${lower(WORDS.graph)}`, immersive: true },
   "/graphs/new/import":             { name: `Import RDF` },
   "/connections":                 { name: "Connections", icon: Database, sidebar: true },
   "/connections/new":             { name: "New connection" },
@@ -52,9 +54,9 @@ const ROUTES: Record<string, RouteDef> = {
  * what to resolve it from. Static routes win, so `/graphs/new` is not a graph.
  * A connection is keyed by its name, so the segment is it.
  */
-const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label?: (id: string) => CrumbLabel }[] = [
+const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label?: (id: string) => CrumbLabel; immersive?: true }[] = [
   { pattern: /^\/graphs\/([^/]+)$/, name: WORDS.graph, label: (id) => ({ kind: "graph", id }) },
-  { pattern: /^\/graphs\/[^/]+\/discover$/, name: WORDS.explore },
+  { pattern: /^\/graphs\/[^/]+\/discover$/, name: WORDS.explore, immersive: true },
   { pattern: /^\/connections\/([^/]+)$/, name: (name) => name },
 ];
 
@@ -63,11 +65,11 @@ const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label
 function findRoute(path: string): Crumb | undefined {
   const def = ROUTES[path];
   if (def) return { ...def, path };
-  for (const { pattern, name, label } of DYNAMIC) {
+  for (const { pattern, name, label, immersive } of DYNAMIC) {
     const match = pattern.exec(path);
     if (!match) continue;
     const id = match[1] === undefined ? "" : decodeURIComponent(match[1]);
-    return { path, name: typeof name === "function" ? name(id) : name, label: label?.(id) };
+    return { path, name: typeof name === "function" ? name(id) : name, label: label?.(id), immersive };
   }
   return undefined;
 }
@@ -107,4 +109,14 @@ export function getSidebarRoutes(): RouteEntry[] {
   return Object.entries(ROUTES)
     .filter(([, def]) => def.sidebar)
     .map(([path, def]) => ({ ...def, path }));
+}
+
+/**
+ * The sidebar's intent at `path`: collapsed where the page wants the width — the editor and its
+ * dock, Discover — and the person's own preference everywhere else. Read where the sidebar's
+ * provider renders, so the server's HTML is already collapsed and a reload draws no frame of it
+ * open.
+ */
+export function sidebarIntent(path: string): "collapsed" | undefined {
+  return findRoute(path)?.immersive ? "collapsed" : undefined;
 }

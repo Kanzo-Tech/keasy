@@ -42,7 +42,7 @@ const ROUTES: Record<string, RouteDef> = {
   "/settings":                    { name: "Settings", icon: Settings2 },
   "/settings/preferences":        { name: "Preferences" },
   "/settings/security":           { name: "Security" },
-  "/settings/ai":                 { name: "AI model" },
+  "/settings/ai":                 { name: "Models" },
   "/settings/storage":            { name: "Workspace storage", icon: GalleryVerticalEnd },
   "/settings/members":            { name: "Members", icon: Users },
 };

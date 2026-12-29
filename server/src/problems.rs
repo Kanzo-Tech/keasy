@@ -111,9 +111,12 @@ pub enum ServerCode {
     /// rudof refused a rules document: it is not Turtle, or not a SHACL shapes graph. `line` and `column` place it when the Turtle parser does.
     #[serde(rename = "rules/refused")]
     RulesRefused,
-    /// No external model is set: Ask and the assistant run on the model in the page, and nothing is relayed.
+    /// No connection serves the model asked for: none is connected, or the one picked was removed. Nothing is relayed.
     #[serde(rename = "ai/not-configured")]
     AiNotConfigured,
+    /// No AI connection has that id: an admin edits or removes one that was removed.
+    #[serde(rename = "ai/connection-not-found")]
+    AiConnectionNotFound,
     /// The workspace's AI provider could not be reached: a wrong URL, or it is down.
     #[serde(rename = "ai/unreachable")]
     AiUnreachable,
@@ -167,6 +170,7 @@ impl ServerCode {
             Self::StoreSilent => "store/silent",
             Self::RulesRefused => "rules/refused",
             Self::AiNotConfigured => "ai/not-configured",
+            Self::AiConnectionNotFound => "ai/connection-not-found",
             Self::AiUnreachable => "ai/unreachable",
             Self::AiRefused => "ai/refused",
             Self::AiSilent => "ai/silent",
@@ -214,7 +218,8 @@ impl ServerCode {
             Self::StoreRefused => "The store refused",
             Self::StoreSilent => "The store did not answer in time",
             Self::RulesRefused => "The rules could not be read",
-            Self::AiNotConfigured => "No external AI model is set",
+            Self::AiNotConfigured => "No AI model is connected",
+            Self::AiConnectionNotFound => "AI connection not found",
             Self::AiUnreachable => "The AI provider could not be reached",
             Self::AiRefused => "The AI provider refused",
             Self::AiSilent => "The AI provider did not answer in time",
@@ -263,6 +268,7 @@ impl ServerCode {
             Self::StoreSilent => Some(504),
             Self::RulesRefused => Some(422),
             Self::AiNotConfigured => Some(409),
+            Self::AiConnectionNotFound => Some(404),
             Self::AiUnreachable => Some(502),
             Self::AiRefused => Some(502),
             Self::AiSilent => Some(504),

@@ -1,12 +1,20 @@
-//! Every call of Ask and the assistant to the workspace's external model,
-//! relayed. The browser speaks OpenAI chat completions to this route as it
-//! would to the provider itself; what the server adds is what the browser must
-//! not hold or decide: the key, which model, and how much an answer may cost.
-//! It is the relay keasy had before October, its gateway now the admin's choice
-//! (`/v1/ai/model`).
+//! Every call of Ask and the assistant to a model of the workspace's, relayed.
+//! The browser speaks OpenAI chat completions to this route as it would to the
+//! provider itself, naming the model as `<connection>:<model>`; what the server
+//! adds is what the browser must not hold or decide: the key, which endpoint,
+//! and how much an answer may cost. The connections are the admin's
+//! (`/v1/ai/connections`).
+//!
+//! Every call goes through the server, local endpoints too. A call from the
+//! browser would need the endpoint to answer CORS, would hold the key in the
+//! page, and would pass the deployment's allowlist by; Open WebUI relays the
+//! same way and keeps its browser-direct connections experimental for those
+//! reasons. So a local model is local to the server's network, not to the
+//! reader's machine. *What would reverse it:* a reader's own model on their
+//! own machine that the server cannot reach.
 
 use std::sync::LazyLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Json;
 use axum::body::{Body, Bytes};
@@ -22,10 +30,10 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::ai_model::{self, AiModel};
-use crate::authentication::role::{Admin, Reader};
+use crate::ai_connections::{self, AiConnection};
+use crate::authentication::role::Reader;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::routes::ai_model::{SetAiModelRequest, base_url, model};
+use crate::routes::ai_connections::ids;
 use crate::startup::{AppState, REQUEST_DEADLINE};
 
 /// The one HTTP client every call goes out on. A connect timeout and no total
@@ -52,31 +60,33 @@ const _: () = assert!(
 /// The most tokens one answer may take: the ceiling a page cannot raise.
 pub const CAP: u32 = 4096;
 
-/// Where a call goes: the stored model, or one an admin is about to store.
+/// Where a call goes: a stored connection's model, or an endpoint an admin is
+/// about to store.
 pub struct Upstream {
     pub base_url: String,
     pub model: String,
     pub key: Option<SecretString>,
 }
 
-impl From<AiModel> for Upstream {
-    fn from(m: AiModel) -> Self {
+impl Upstream {
+    fn of(c: AiConnection, model: &str) -> Self {
         Self {
-            base_url: m.base_url,
-            model: m.model,
-            key: m.api_key,
+            base_url: c.base_url,
+            model: model.to_string(),
+            key: c.api_key,
         }
     }
 }
 
-/// An OpenAI chat completion request. `model` is the workspace's, whatever the
-/// page names; everything else the protocol carries (`stream`, `tools`,
+/// An OpenAI chat completion request. `model` names a connection and one of
+/// its models; everything else the protocol carries (`stream`, `tools`,
 /// `response_format`, `temperature`) goes to the provider untouched.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ChatCompletionRequest {
-    /// Ignored: the workspace's model answers.
-    #[serde(default, skip_serializing)]
-    pub model: Option<String>,
+    /// `<connection id>:<model>`, as `/v1/ai/connections` lists them. Model
+    /// names hold colons of their own (`qwen3:32b`), connection ids none.
+    #[serde(skip_serializing)]
+    pub model: String,
     /// The conversation, in the OpenAI message format.
     #[schema(value_type = Vec<Object>)]
     pub messages: Vec<Value>,
@@ -106,105 +116,55 @@ impl ChatCompletionRequest {
     request_body = ChatCompletionRequest,
     responses(
         (status = 200, description = "The provider's answer as it streams: OpenAI chat completion chunks (`text/event-stream`), ended by an error event carrying `ai/silent` if the provider goes quiet mid-answer; or one completion (`application/json`)"),
-        (status = 409, description = "No external model is set", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "No connection serves that model", body = Problem, content_type = "application/problem+json"),
         (status = 502, description = "The provider could not be reached, or refused", body = Problem, content_type = "application/problem+json"),
         (status = 504, description = "The provider did not begin its answer in time", body = Problem, content_type = "application/problem+json"),
     )
 )]
-/// Relay one chat completion to the workspace's model, for any member. The
-/// answer streams back as the provider sends it, byte for byte; a reader who
-/// leaves drops the stream, and with it the call to the provider.
+/// Relay one chat completion to a model of the workspace's, for any member.
+/// The answer streams back as the provider sends it, byte for byte; a reader
+/// who leaves drops the stream, and with it the call to the provider.
 pub async fn chat_completions(
     caller: Reader,
     State(state): State<AppState>,
     Json(request): Json<ChatCompletionRequest>,
 ) -> Result<Response, Refusal> {
-    let db = &state.db;
-    let stored = ai_model::get(&*db.read().await, db.secret_key())?.ok_or_else(|| {
+    let unserved = || {
         Refusal::new(
             ServerCode::AiNotConfigured,
-            "No external model is set: Ask runs in the browser",
+            format!("No connection serves {}", request.model),
         )
-    })?;
+    };
+    let (id, model) = request.model.split_once(':').ok_or_else(unserved)?;
+    let db = &state.db;
+    let stored = ai_connections::get(&*db.read().await, db.secret_key(), id)?
+        .filter(|c| c.models.iter().any(|m| m == model))
+        .ok_or_else(unserved)?;
     // Stored before the deployment's list changed: called only while it is still allowed.
     if url::Url::parse(&stored.base_url).map_or(true, |u| !state.ai_hosts.allows(&u)) {
         return Err(Refusal::new(
             ServerCode::AiNotConfigured,
-            "The stored model's host is not one this deployment allows (KEASY_AI_HOSTS)",
+            "The connection's host is not one this deployment allows (KEASY_AI_HOSTS)",
         ));
     }
-    let upstream = Upstream::from(stored);
+    let upstream = Upstream::of(stored, model);
     let body = request.body(&upstream.model)?;
     info!(user = %caller.user_id, model = %upstream.model, "AI call relayed");
     relay(&upstream, &body, IDLE).await
 }
 
-/// The call that answered, its time to answer.
-#[derive(Debug, Serialize, ToSchema)]
-pub struct AiModelTested {
-    /// How long the provider took to answer, in milliseconds.
-    pub latency_ms: u64,
-}
-
-#[utoipa::path(post, path = "/v1/ai/model/test", tag = "AI", security(("bearer" = ["admin"])),
-    request_body = SetAiModelRequest,
-    responses(
-        (status = 200, description = "The model answered", body = AiModelTested),
-        (status = 400, description = "Not an http(s) root, or no model", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "The provider could not be reached, or refused: a wrong key, an unknown model", body = Problem, content_type = "application/problem+json"),
-        (status = 504, description = "The provider did not answer in time", body = Problem, content_type = "application/problem+json"),
+/// What `upstream` serves, by its `GET /models`.
+pub(crate) async fn models_of(upstream: &Upstream, idle: Duration) -> Result<Vec<String>, Refusal> {
+    let response = answered(
+        authorized(HTTP.get(format!("{}/models", upstream.base_url)), upstream),
+        idle,
     )
-)]
-/// An admin tries a model before saving it: one short question, its answer
-/// discarded. Nothing is stored. With no `api_key` the stored key is tried,
-/// as a save would keep it.
-pub async fn test_ai_model(
-    _: Admin,
-    State(state): State<AppState>,
-    Json(request): Json<SetAiModelRequest>,
-) -> Result<Json<AiModelTested>, Refusal> {
-    let base_url = base_url(&request.base_url, &state.ai_hosts)?;
-    let model = model(&request.model)?;
-    let key = match request.api_key {
-        None => {
-            let db = &state.db;
-            ai_model::get(&*db.read().await, db.secret_key())?.and_then(|m| m.api_key)
-        }
-        Some(key) => {
-            let key = key.expose_secret().trim();
-            (!key.is_empty()).then(|| SecretString::from(key))
-        }
-    };
-    let upstream = Upstream {
-        base_url,
-        model,
-        key,
-    };
-    let latency = probe(&upstream, IDLE).await?;
-    Ok(Json(AiModelTested {
-        latency_ms: latency.as_millis() as u64,
-    }))
-}
-
-/// Ask `upstream` one short question; how long it took to answer.
-async fn probe(upstream: &Upstream, idle: Duration) -> Result<Duration, Refusal> {
-    let body = json!({
-        "model": upstream.model,
-        "messages": [{ "role": "user", "content": "Reply with OK." }],
-        "stream": false,
-    });
-    let started = Instant::now();
-    let response = send(upstream, &body, idle).await?;
-    let answer: Value = tokio::time::timeout(idle, response.json())
+    .await?;
+    let listing: Value = tokio::time::timeout(idle, response.json())
         .await
         .map_err(|_| silent("the AI provider did not finish its answer in time", idle))?
         .map_err(|_| refused("the provider answered, but not with JSON"))?;
-    if answer.get("choices").and_then(Value::as_array).is_none() {
-        return Err(refused(
-            "the provider answered, but not with a chat completion",
-        ));
-    }
-    Ok(started.elapsed())
+    ids(&listing).ok_or_else(|| refused("the provider answered, but not with a list of models"))
 }
 
 fn silent(detail: &str, idle: Duration) -> Refusal {
@@ -234,6 +194,14 @@ fn message(status: reqwest::StatusCode, text: &str) -> String {
     }
 }
 
+/// `call` with `upstream`'s key, when it takes one.
+fn authorized(call: reqwest::RequestBuilder, upstream: &Upstream) -> reqwest::RequestBuilder {
+    match &upstream.key {
+        Some(key) => call.bearer_auth(key.expose_secret()),
+        None => call,
+    }
+}
+
 /// Send `body` to `upstream`'s chat completions and wait, at most `idle`, for
 /// its answer to begin. A failure of the provider's becomes `ai/refused`.
 async fn send(
@@ -241,12 +209,18 @@ async fn send(
     body: &Value,
     idle: Duration,
 ) -> Result<reqwest::Response, Refusal> {
-    let mut call = HTTP
+    let call = HTTP
         .post(format!("{}/chat/completions", upstream.base_url))
         .json(body);
-    if let Some(key) = &upstream.key {
-        call = call.bearer_auth(key.expose_secret());
-    }
+    answered(authorized(call, upstream), idle).await
+}
+
+/// `call`'s response once it begins, within `idle`. A failure of the
+/// provider's becomes `ai/refused`, with its own message.
+async fn answered(
+    call: reqwest::RequestBuilder,
+    idle: Duration,
+) -> Result<reqwest::Response, Refusal> {
     let response = tokio::time::timeout(idle, call.send())
         .await
         .map_err(|_| {
@@ -359,9 +333,7 @@ async fn relay(upstream: &Upstream, body: &Value, idle: Duration) -> Result<Resp
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(chat_completions))
-        .routes(routes!(test_ai_model))
+    OpenApiRouter::new().routes(routes!(chat_completions))
 }
 
 #[cfg(test)]
@@ -370,6 +342,7 @@ mod tests {
     use axum::http::{HeaderMap, StatusCode};
     use axum::response::IntoResponse;
     use std::sync::{Arc, Mutex};
+    use std::time::Instant;
 
     const SHORT: Duration = Duration::from_millis(300);
 
@@ -421,7 +394,7 @@ mod tests {
         assert_eq!(body["temperature"], 0.2);
 
         let bare: ChatCompletionRequest =
-            serde_json::from_value(json!({ "messages": [] })).unwrap();
+            serde_json::from_value(json!({ "model": "c:m", "messages": [] })).unwrap();
         let body = bare.body("m").unwrap();
         assert!(
             body.get("max_tokens").is_none() && body.get("max_completion_tokens").is_none(),
@@ -460,7 +433,7 @@ mod tests {
             key: None,
             ..upstream(url)
         };
-        probe(&keyless, SHORT).await.unwrap();
+        relay(&keyless, &json!({}), SHORT).await.unwrap();
         let (_, auth, _) = seen.lock().unwrap().take().unwrap();
         assert_eq!(auth, None, "no key, no Authorization: a local Ollama");
     }
@@ -494,7 +467,7 @@ mod tests {
             )
         }))
         .await;
-        let (_, body) = problem(probe(&upstream(url), SHORT).await.unwrap_err()).await;
+        let (_, body) = problem(models_of(&upstream(url), SHORT).await.unwrap_err()).await;
         assert!(
             body["detail"].as_str().unwrap().contains("llama9"),
             "{body}"
@@ -502,11 +475,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_answer_that_is_not_a_chat_completion_fails_the_test() {
+    async fn a_listing_that_is_not_one_fails_discovery_and_one_that_is_is_read() {
         let url =
             serve(axum::Router::new().fallback(|| async { Json(json!({ "hello": 1 })) })).await;
-        let (_, body) = problem(probe(&upstream(url), SHORT).await.unwrap_err()).await;
+        let (_, body) = problem(models_of(&upstream(url), SHORT).await.unwrap_err()).await;
         assert_eq!(body["code"], "ai/refused");
+
+        let url = serve(axum::Router::new().route(
+            "/v1/models",
+            axum::routing::get(|| async {
+                Json(json!({ "data": [{ "id": "qwen3:32b" }, { "id": "gpt-oss:20b" }] }))
+            }),
+        ))
+        .await;
+        assert_eq!(
+            models_of(&upstream(url), SHORT).await.unwrap(),
+            ["gpt-oss:20b", "qwen3:32b"]
+        );
     }
 
     #[tokio::test]

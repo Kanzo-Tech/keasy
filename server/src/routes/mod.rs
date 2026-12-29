@@ -1,5 +1,5 @@
 pub mod ai;
-pub mod ai_model;
+pub mod ai_connections;
 pub mod branding;
 pub mod connections;
 pub mod conversations;

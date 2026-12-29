@@ -145,7 +145,7 @@ function useAdding() {
  * stretch of words under it, streamed, with each chart where the words place it.
  */
 function AskChat({ model }: { model: LanguageModel }) {
-  const agent = useGraphAgent(model, true);
+  const agent = useGraphAgent(model);
   const chat = useAgentChat(agent);
   const { graph } = useAttachedGraph();
   // The question the assistant handed over (`?q=`), asked as the panel opens.
@@ -161,14 +161,7 @@ function AskChat({ model }: { model: LanguageModel }) {
         // What stopped the answer, by its code (the relay's `ai/*`), and anything uncoded as `llm/failed`, in keasy's words.
         chat={{ ...chat, error: chat.error === undefined ? undefined : coded(chat.error, "llm/failed") }}
         className="p-2"
-        context={
-          <>
-            <ModelPicker
-              description="Explains and relates across tables, with charts."
-              sends={(rows) => `your question, the tables with their commonest values, and up to ${rows} rows of each query`}
-            />
-          </>
-        }
+        context={<ModelPicker />}
         describe={describeProblem}
         empty={<AskEmpty />}
         label={stepLabel}

@@ -27,99 +27,147 @@ async fn fake_provider() -> (String, Seen) {
     (url, seen)
 }
 
-/// With no external model a call is refused, and says so: the page runs its own.
+/// A model no connection serves is refused, and says so.
 #[tokio::test]
-async fn with_no_model_set_a_call_is_ai_not_configured() {
+async fn a_model_no_connection_serves_is_ai_not_configured() {
     let app = spawn_app().await;
-    let (status, body) = app
-        .send(
-            Method::POST,
-            "/v1/ai/chat/completions",
-            &app.token(READER),
-            json!({ "messages": [{ "role": "user", "content": "hi" }] }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::CONFLICT, "{body}");
-    assert_eq!(body["code"], "ai/not-configured");
+    for model in ["gpt-4o-mini", "no-such-connection:gpt-4o-mini"] {
+        let (status, body) = app
+            .send(
+                Method::POST,
+                "/v1/ai/chat/completions",
+                &app.token(READER),
+                json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{body}");
+        assert_eq!(body["code"], "ai/not-configured");
+    }
 }
 
-/// The admin sets the model and the key; a reader's call goes to it, with the
-/// workspace's key and model whatever the page asked for.
+/// The admin connects an endpoint with its key; a reader's call names one of
+/// its models and goes to it with the connection's key. A model the connection
+/// does not offer is not called.
 #[tokio::test]
-async fn a_readers_call_goes_to_the_admins_model_with_the_workspaces_key() {
+async fn a_readers_call_goes_to_the_connection_it_names_with_its_key() {
     let app = spawn_app().await;
     let (url, seen) = fake_provider().await;
-    let (status, _) = app
-        .send(
-            Method::PUT,
-            "/v1/ai/model",
-            &app.token(ADMIN),
-            json!({ "base_url": url, "model": "gpt-4o-mini", "api_key": "sk-test-workspace" }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-
-    let (status, answer) = app
+    let (status, made) = app
         .send(
             Method::POST,
-            "/v1/ai/chat/completions",
-            &app.token(READER),
-            json!({ "model": "anything", "messages": [{ "role": "user", "content": "hi" }] }),
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Local", "base_url": url, "models": ["qwen3:32b"], "api_key": "sk-test-workspace" }),
         )
         .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let id = made["id"].as_str().unwrap();
+
+    let reader = app.token(READER);
+    let ask = |model: String| {
+        app.send(
+            Method::POST,
+            "/v1/ai/chat/completions",
+            &reader,
+            json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
+        )
+    };
+    let (status, answer) = ask(format!("{id}:qwen3:32b")).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["choices"][0]["message"]["content"], "OK");
     let (auth, body) = seen.lock().unwrap().take().unwrap();
     assert_eq!(auth.as_deref(), Some("Bearer sk-test-workspace"));
-    assert_eq!(body["model"], "gpt-4o-mini");
+    assert_eq!(body["model"], "qwen3:32b");
+
+    let (status, _) = ask(format!("{id}:gpt-4-the-expensive-one")).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(seen.lock().unwrap().is_none(), "nothing was called");
 }
 
-/// Only an admin tries a model; left out, the stored key is the one tried, and
-/// nothing a test sends is stored.
+/// A provider that lists its models over `GET /models`, and keeps the last
+/// call's `Authorization`.
+async fn listing_provider() -> (String, Arc<Mutex<Option<Option<String>>>>) {
+    let seen: Arc<Mutex<Option<Option<String>>>> = Default::default();
+    let keep = seen.clone();
+    let app = Router::new().route(
+        "/v1/models",
+        axum::routing::get(move |headers: HeaderMap| async move {
+            *keep.lock().unwrap() = Some(headers.get(header::AUTHORIZATION).map(|v| v.to_str().unwrap().to_owned()));
+            Json(json!({ "object": "list", "data": [{ "id": "qwen3:32b" }, { "id": "gpt-oss:20b" }] }))
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, seen)
+}
+
+/// Only an admin asks an endpoint what it serves; it says where a question
+/// would go, stores nothing, and with an `id` and no key tries that
+/// connection's stored key.
 #[tokio::test]
-async fn an_admin_tests_a_model_with_the_stored_key_and_stores_nothing() {
+async fn an_admin_discovers_the_models_with_the_stored_key_and_stores_nothing() {
     let app = spawn_app().await;
-    let (url, seen) = fake_provider().await;
-    let try_it = json!({ "base_url": url, "model": "llama3.2" });
+    let (url, seen) = listing_provider().await;
+    let ask = json!({ "base_url": url });
 
     let (status, _) = app
         .send(
             Method::POST,
-            "/v1/ai/model/test",
+            "/v1/ai/connections/discover",
             &app.token(EDITOR),
-            try_it.clone(),
+            ask.clone(),
         )
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
-    let (status, tested) = app
+    let (status, found) = app
         .send(
             Method::POST,
-            "/v1/ai/model/test",
+            "/v1/ai/connections/discover",
             &app.token(ADMIN),
-            try_it.clone(),
+            ask.clone(),
         )
         .await;
-    assert_eq!(status, StatusCode::OK, "{tested}");
-    assert!(tested["latency_ms"].is_u64());
-    let (auth, _) = seen.lock().unwrap().take().unwrap();
-    assert_eq!(auth, None, "nothing stored, no key");
+    assert_eq!(status, StatusCode::OK, "{found}");
+    assert_eq!(found["models"], json!(["gpt-oss:20b", "qwen3:32b"]));
+    assert_eq!(found["local"], true);
+    assert_eq!(found["to"], "127.0.0.1");
+    assert!(found["latency_ms"].is_u64());
+    assert_eq!(
+        seen.lock().unwrap().take().unwrap(),
+        None,
+        "nothing stored, no key"
+    );
     let (_, read) = app
-        .send(Method::GET, "/v1/ai/model", &app.token(READER), json!(null))
+        .send(
+            Method::GET,
+            "/v1/ai/connections",
+            &app.token(READER),
+            json!(null),
+        )
         .await;
-    assert_eq!(read, json!({ "external": null }), "a test stores nothing");
+    assert_eq!(read["connections"], json!([]), "discovery stores nothing");
 
+    let (_, made) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Local", "base_url": url, "models": ["qwen3:32b"], "api_key": "sk-test-stored" }),
+        )
+        .await;
     app.send(
-        Method::PUT,
-        "/v1/ai/model",
+        Method::POST,
+        "/v1/ai/connections/discover",
         &app.token(ADMIN),
-        json!({ "base_url": url, "model": "gpt-4o-mini", "api_key": "sk-test-stored" }),
+        json!({ "base_url": url, "id": made["id"] }),
     )
     .await;
-    app.send(Method::POST, "/v1/ai/model/test", &app.token(ADMIN), try_it)
-        .await;
-    let (auth, _) = seen.lock().unwrap().take().unwrap();
-    assert_eq!(auth.as_deref(), Some("Bearer sk-test-stored"));
+    assert_eq!(
+        seen.lock().unwrap().take().unwrap().as_deref(),
+        Some("Bearer sk-test-stored")
+    );
 }
 
 /// A provider no one answers at is named, not the server.
@@ -129,9 +177,9 @@ async fn a_provider_no_one_answers_at_is_ai_unreachable() {
     let (status, body) = app
         .send(
             Method::POST,
-            "/v1/ai/model/test",
+            "/v1/ai/connections/discover",
             &app.token(ADMIN),
-            json!({ "base_url": "http://127.0.0.1:1/v1", "model": "m", "api_key": "" }),
+            json!({ "base_url": "http://127.0.0.1:1/v1" }),
         )
         .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");

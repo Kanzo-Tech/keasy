@@ -57,7 +57,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "Relay one chat completion to the workspace's model, for any member. The\nanswer streams back as the provider sends it, byte for byte; a reader who\nleaves drops the stream, and with it the call to the provider.",
+        "summary": "Relay one chat completion to a model of the workspace's, for any member.\nThe answer streams back as the provider sends it, byte for byte; a reader\nwho leaves drops the stream, and with it the call to the provider.",
         "operationId": "chat_completions",
         "requestBody": {
           "content": {
@@ -74,7 +74,7 @@
             "description": "The provider's answer as it streams: OpenAI chat completion chunks (`text/event-stream`), ended by an error event carrying `ai/silent` if the provider goes quiet mid-answer; or one completion (`application/json`)"
           },
           "409": {
-            "description": "No external model is set",
+            "description": "No connection serves that model",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -113,20 +113,20 @@
         ]
       }
     },
-    "/v1/ai/model": {
+    "/v1/ai/connections": {
       "get": {
         "tags": [
           "AI"
         ],
-        "summary": "Every member reads which model their Ask and assistant run on.",
-        "operationId": "get_ai_model",
+        "summary": "Every member reads which models their Ask and assistant may run on.",
+        "operationId": "get_ai_settings",
         "responses": {
           "200": {
-            "description": "The workspace's external model, or none; never its key",
+            "description": "The workspace's connections, each with where a question to it goes; never a key",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiModelSettings"
+                  "$ref": "#/components/schemas/AiSettings"
                 }
               }
             }
@@ -140,17 +140,154 @@
           }
         ]
       },
-      "put": {
+      "post": {
         "tags": [
           "AI"
         ],
-        "summary": "An admin sets the workspace's external model; every member's calls go to it.",
-        "operationId": "set_ai_model",
+        "summary": "An admin connects an endpoint; every member may pick its models.",
+        "operationId": "create_ai_connection",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetAiModelRequest"
+                "$ref": "#/components/schemas/AiConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored, the key sealed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name, not an http(s) root, a host the deployment does not allow, or no model",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/ai/connections/discover": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "An admin asks an endpoint what it serves (`GET /models`, which OpenAI,\nOllama, LM Studio and vLLM all answer) before storing it. Nothing is stored.",
+        "operationId": "discover_ai_models",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The models the endpoint lists, and where a question to it would go",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discovered"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an http(s) root, or a host the deployment does not allow",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No connection has the `id` given",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The endpoint could not be reached, or refused: a wrong key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The endpoint did not answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/ai/connections/{id}": {
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "An admin changes a connection; left out, its key is kept.",
+        "operationId": "update_ai_connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The connection's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConnectionRequest"
               }
             }
           },
@@ -162,13 +299,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiModelView"
+                  "$ref": "#/components/schemas/AiConnectionView"
                 }
               }
             }
           },
           "400": {
-            "description": "Not an http(s) root, or no model",
+            "description": "No name, not an http(s) root, a host the deployment does not allow, or no model",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -190,11 +337,32 @@
         "tags": [
           "AI"
         ],
-        "summary": "An admin removes the external model, key and all.",
-        "operationId": "delete_ai_model",
+        "summary": "An admin removes a connection; a member who had picked one of its models\nis offered the rest.",
+        "operationId": "delete_ai_connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The connection's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
-            "description": "Removed, or there was none: Ask and the assistant run on the model in the page"
+            "description": "Removed, key and all"
+          },
+          "404": {
+            "description": "No such connection",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -206,56 +374,29 @@
         ]
       }
     },
-    "/v1/ai/model/test": {
-      "post": {
+    "/v1/ai/rows": {
+      "put": {
         "tags": [
           "AI"
         ],
-        "summary": "An admin tries a model before saving it: one short question, its answer\ndiscarded. Nothing is stored. With no `api_key` the stored key is tried,\nas a save would keep it.",
-        "operationId": "test_ai_model",
+        "summary": "An admin sets how many rows of each query a model reads, whichever model.",
+        "operationId": "set_ai_rows",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetAiModelRequest"
+                "$ref": "#/components/schemas/SetRowsRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "The model answered",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiModelTested"
-                }
-              }
-            }
+          "204": {
+            "description": "Stored"
           },
           "400": {
-            "description": "Not an http(s) root, or no model",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The provider could not be reached, or refused: a wrong key, an unknown model",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The provider did not answer in time",
+            "description": "Not from 1 to 1000",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1972,46 +2113,53 @@
           }
         }
       },
-      "AiModelSettings": {
+      "AiConnectionRequest": {
         "type": "object",
-        "description": "The workspace's model, as every member may see it.",
-        "properties": {
-          "external": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/AiModelView",
-                "description": "The external model Ask and the assistant call, or `null` while they run\non the model in the page."
-              }
-            ]
-          }
-        }
-      },
-      "AiModelTested": {
-        "type": "object",
-        "description": "The call that answered, its time to answer.",
+        "description": "A connection as an admin stores it.",
         "required": [
-          "latency_ms"
+          "name",
+          "base_url",
+          "models"
         ],
         "properties": {
-          "latency_ms": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How long the provider took to answer, in milliseconds.",
-            "minimum": 0
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "description": "The key the provider takes. Left out, the stored one is kept; empty, it\nis called with none, as a local Ollama is.",
+            "writeOnly": true
+          },
+          "base_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The root of an OpenAI-compatible API, `http` or `https`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models offered, as the provider names them: what `discover` found,\nor names typed."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it is called in the model picker: *Ollama*, *Anthropic*."
           }
         }
       },
-      "AiModelView": {
+      "AiConnectionView": {
         "type": "object",
-        "description": "What anyone may see of the external model: never its key, only whether\nthere is one.",
+        "description": "One connection as anyone may see it: never its key, only whether there is\none; and where a question to it goes, found as it is read.",
         "required": [
+          "id",
+          "name",
           "base_url",
-          "model",
           "has_key",
-          "rows",
+          "models",
+          "local",
+          "to",
           "updated_by",
           "updated_at"
         ],
@@ -2022,20 +2170,54 @@
           "has_key": {
             "type": "boolean"
           },
-          "model": {
+          "id": {
             "type": "string"
           },
-          "rows": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The rows of each query the model reads; the person sees them all.",
-            "minimum": 0
+          "local": {
+            "type": "boolean",
+            "description": "Whether the endpoint is on the server's own network: its host resolves\nto loopback, private or link-local addresses alone."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models offered, as the provider names them."
+          },
+          "name": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "description": "Who receives a question that is not local: the endpoint's host."
           },
           "updated_at": {
             "type": "string"
           },
           "updated_by": {
             "$ref": "#/components/schemas/Actor"
+          }
+        }
+      },
+      "AiSettings": {
+        "type": "object",
+        "description": "The workspace's connections, and the rows of each query any model reads.",
+        "required": [
+          "connections",
+          "rows"
+        ],
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConnectionView"
+            }
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The rows of each query a model reads; the person sees them all.",
+            "minimum": 0
           }
         }
       },
@@ -2116,7 +2298,7 @@
       },
       "ChatCompletionRequest": {
         "type": "object",
-        "description": "An OpenAI chat completion request. `model` is the workspace's, whatever the\npage names; everything else the protocol carries (`stream`, `tools`,\n`response_format`, `temperature`) goes to the provider untouched.",
+        "description": "An OpenAI chat completion request. `model` names a connection and one of\nits models; everything else the protocol carries (`stream`, `tools`,\n`response_format`, `temperature`) goes to the provider untouched.",
         "required": [
           "messages"
         ],
@@ -2360,6 +2542,65 @@
           "source",
           "sink"
         ]
+      },
+      "DiscoverRequest": {
+        "type": "object",
+        "description": "An endpoint an admin is about to store, asked what it serves.",
+        "required": [
+          "base_url"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "description": "Left out with an `id`, that connection's stored key is tried.",
+            "writeOnly": true
+          },
+          "base_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The connection being edited, whose key is tried when none is given."
+          }
+        }
+      },
+      "Discovered": {
+        "type": "object",
+        "description": "What an endpoint serves, and where a question to it would go.",
+        "required": [
+          "models",
+          "local",
+          "to",
+          "latency_ms"
+        ],
+        "properties": {
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long the endpoint took to list them, in milliseconds.",
+            "minimum": 0
+          },
+          "local": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "to": {
+            "type": "string"
+          }
+        }
       },
       "DraftEdits": {
         "type": "object",
@@ -2969,44 +3210,21 @@
           "store/silent",
           "rules/refused",
           "ai/not-configured",
+          "ai/connection-not-found",
           "ai/unreachable",
           "ai/refused",
           "ai/silent"
         ]
       },
-      "SetAiModelRequest": {
+      "SetRowsRequest": {
         "type": "object",
-        "description": "An external model for the whole workspace.",
         "required": [
-          "base_url",
-          "model"
+          "rows"
         ],
         "properties": {
-          "api_key": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "password",
-            "description": "The key the provider takes. Left out, the stored one is kept; empty, the\nmodel is called with none, as a local Ollama is.",
-            "writeOnly": true
-          },
-          "base_url": {
-            "type": "string",
-            "format": "uri",
-            "description": "The root of an OpenAI-compatible API, `http` or `https`."
-          },
-          "model": {
-            "type": "string",
-            "description": "The model to call, as the provider names it."
-          },
           "rows": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "format": "int32",
-            "description": "The rows of each query the model reads, 1 to 1000. Left out, the stored\nnumber is kept, or 100.",
             "maximum": 1000,
             "minimum": 1
           }

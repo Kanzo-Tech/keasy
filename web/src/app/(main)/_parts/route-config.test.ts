@@ -35,7 +35,7 @@ describe("getSidebarRoutes", () => {
     expect(generateBreadcrumbs("/settings/members").at(-1)?.name).toBe("Members");
   });
 
-  it("names the AI model settings", () => {
-    expect(generateBreadcrumbs("/settings/ai").at(-1)?.name).toBe("AI model");
+  it("names the model settings", () => {
+    expect(generateBreadcrumbs("/settings/ai").at(-1)?.name).toBe("Models");
   });
 });

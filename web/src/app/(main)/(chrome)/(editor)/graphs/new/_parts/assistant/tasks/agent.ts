@@ -78,6 +78,7 @@ Mounts : Mount(Beast.id) from Beast
 - \`A(id: Text) := "…/{id}"\` is a type's constructor: the IRI of each of its nodes, its parameters written as {name}. Each type has one.
 - \`Source := io.csv("…")\` reads a file's rows under a name.
 - \`Mapping : A(Source.column) from Source\` makes one node of A per row, identified by that column, and each indented line fills one field of A's shape from a column. A field that points to another type is that type's constructor over a column: \`rides = Mount(Person.mount)\`. \`@ "es"\` tags a text with its language.
+- \`from Source.where(Source.column > 1)\` keeps only the rows where the comparison holds; \`from A.join(B, on = A.x == B.y)\` reads two files together.
 
 Write the whole program with the write tool, every line of it, keeping what the person did not ask to change as it is. fossil checks it and answers its errors: fix each one and write it again, until it answers ok. Then say in one or two sentences what you changed. If the request asks nothing of the program (a question, a translation of the data), answer in words and do not write.`;
 

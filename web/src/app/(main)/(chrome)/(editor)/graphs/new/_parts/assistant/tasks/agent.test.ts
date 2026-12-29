@@ -51,7 +51,11 @@ async function ask(parts: UIMessage["parts"], ...turns: unknown[]) {
   const read: string[] = [];
   const transport = assistantTransport({
     model,
-    program,
+    // fossil's diagnostics as they are: these files have no store to describe them from (`check.test.ts` has keasy's check).
+    check: async (text) => {
+      program.update(text);
+      return { diagnostics: await program.diagnostics(), columns: {} };
+    },
     script: () => EMPTY,
     read: async (text) => {
       read.push(text);

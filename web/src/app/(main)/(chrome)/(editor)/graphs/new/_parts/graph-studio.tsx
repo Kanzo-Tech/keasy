@@ -186,6 +186,12 @@ function Studio({
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [editor, setEditor] = useState<EditorApi | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly Diagnostic[]>([]);
+  // The program's files still being read: until they are, no column is checked and nothing says valid.
+  const [reading, setReading] = useState(false);
+  const onDiagnostics = useCallback((rows: readonly Diagnostic[], state: { reading: boolean }) => {
+    setDiagnostics(rows);
+    setReading(state.reading);
+  }, []);
   // What was saved last, as one string: the program is unsaved while the store says otherwise.
   const [savedAs, setSavedAs] = useState(() => snapshot(useGraphEditorStore.getState()));
 
@@ -260,7 +266,9 @@ function Studio({
     ? { reason: "Built and up to date: change the program to build again." }
     : !store.script.trim()
       ? { reason: "Write the program first." }
-      : errors > 0
+      : reading
+        ? { reason: "Reading the files' columns…" }
+        : errors > 0
           ? {
               reason: `Fix the program's ${errors === 1 ? "error" : `${errors} errors`} first.`,
               show: () => setFindingsOpen(true),
@@ -365,11 +373,11 @@ function Studio({
 
   // ── Changes the Assistant makes ─────────────────────────────────────────
 
-  // The program open in fossil, the one the editor checks: the Assistant asks fossil to change it.
+  // The Assistant's own program open in fossil, with the documents the editor's keeps.
   const [fossilProgram, setFossilProgram] = useState<FossilProgram | null>(null);
   useEffect(() => {
     let alive = true;
-    void checker.graphProgram(store.documents).then((p) => alive && setFossilProgram(p), () => undefined);
+    void checker.assistantProgram(store.documents).then((p) => alive && setFossilProgram(p), () => undefined);
     return () => {
       alive = false;
     };
@@ -377,6 +385,8 @@ function Studio({
   // A change arrives as the editor's text, with the program before it under review as a diff.
   const [review, setReview] = useState<Review | null>(null);
   const [toReview, setToReview] = useState(0);
+  // A conversation with nothing in it has nothing to start again from: New conversation waits for a message.
+  const [started, setStarted] = useState(false);
   const onChange = useCallback((change: Change) => {
     setAsked(true);
     setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
@@ -451,7 +461,7 @@ function Studio({
           <StudioEditor
             documents={store.documents}
             files={files}
-            onDiagnostics={setDiagnostics}
+            onDiagnostics={onDiagnostics}
             onEditor={setEditor}
             onProgramChange={store.setScript}
             onSave={save}
@@ -469,7 +479,7 @@ function Studio({
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
                   <ModelStatus loading={false} />
                   {/* Zed's New Thread: the program stays, the conversation starts again; the one before stays kept. */}
-                  <Button aria-label="New conversation" onClick={conversation.restart} size="icon-sm" variant="ghost">
+                  <Button aria-label="New conversation" disabled={!started} onClick={conversation.restart} size="icon-sm" variant="ghost">
                     <Plus />
                   </Button>
                   <Button aria-label="Close panel" onClick={() => setDock(null)} size="icon-sm" variant="ghost">
@@ -485,6 +495,7 @@ function Studio({
                   formats={formats}
                   onChange={onChange}
                   onRestore={onRestore}
+                  onStarted={setStarted}
                   pending={
                     review && (
                       <div className="flex items-center gap-2 border-t px-3 py-1.5 text-sm">
@@ -513,6 +524,7 @@ function Studio({
       <ShellFooter className="h-8 flex-row items-center gap-3 px-2 text-muted-foreground text-xs">
         <FindingsBadge
           findings={diagnostics}
+          reading={reading}
           onOpenChange={setFindingsOpen}
           onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}

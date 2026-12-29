@@ -6,6 +6,10 @@ import { queryClient } from "@/lib/api/query-client";
 import { startBuild, useProgramBuild, type BuildProgress, type BuildSteps } from "@/lib/fossil/build";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
 import type { Program } from "@/lib/fossil/program";
+import { compileChecked } from "@/lib/fossil/check";
+import { host } from "@/lib/fossil/host";
+import { open } from "@fossil-lang/wasm";
+import { engine } from "@kanzo-tech/mosaic/engine";
 import { freshFolder } from "./folder";
 
 /** Where the graph lands and what it is called, when the caller knows; otherwise chosen here. */
@@ -25,6 +29,20 @@ export interface BuildOutput {
 
 const UNNAMED = "New graph";
 
+/**
+ * Build creates nothing from a program that does not compile: checked as the run checks it
+ * (`compileChecked`), on a program of its own, before the graph exists. Without it a program the
+ * editor's check had not finished reading became a graph whose run failed on the same errors.
+ */
+async function compiles({ script, documents }: Program): Promise<void> {
+  const opened = await open("build.fossil", { host, text: script, documents });
+  try {
+    await compileChecked(opened, { engine: await engine({}) });
+  } finally {
+    opened.close();
+  }
+}
+
 /** The sink the graph lands in: the one named, else the workspace's first. */
 async function sinkOf(named: string | undefined): Promise<string> {
   if (named) return named;
@@ -42,6 +60,7 @@ async function sinkOf(named: string | undefined): Promise<string> {
 export function keasySteps(output: BuildOutput = {}): BuildSteps<Schemas["Graph"]> {
   return {
     async create({ script, documents }) {
+      await compiles({ script, documents });
       const name = output.name?.trim() || UNNAMED;
       const folder = output.folder ?? freshFolder(name);
       const id = output.draft ? await output.draft() : await made({ script, documents }, name, folder, output);

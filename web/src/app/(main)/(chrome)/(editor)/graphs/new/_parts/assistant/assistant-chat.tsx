@@ -10,6 +10,8 @@ import { BookMarked, FileText } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { useModel, useWorkspaceModel } from "@/lib/ai";
+import { checkOn } from "@/lib/fossil/check";
+import { engine } from "@kanzo-tech/mosaic/engine";
 import type { StorageConnection } from "@/lib/connections";
 import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
@@ -17,9 +19,9 @@ import { ModelPicker, type PickedModel } from "@/components/model-picker";
 import { ModelStatus } from "@/components/model-status";
 import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
-import { readContext } from "./read";
+import { contextReader } from "./read";
 import { AddFiles, SourceBar } from "./source-bar";
-import { assistantTransport, type Change, type Files, type Written } from "./tasks/agent";
+import { assistantTransport, type Change, type Check, type Files, type Written } from "./tasks/agent";
 
 /** The change a message carries, when the agent wrote one fossil checked clean. */
 const changeOf = (message: UIMessage): Change | undefined =>
@@ -119,7 +121,8 @@ const filesPart = (part: { data: unknown }) => (
  *
  * The conversation is kept (`lib/assistant-conversation.ts`), so a draft reopened resumes it.
  *
- * `program` is the editor's, open in fossil; `script` reads the editor's text when a request is
+ * `program` is the Assistant's own, open in fossil, each program it writes checked on it as the
+ * editor's bar and Build check (`lib/fossil/check.ts`); `script` reads the editor's text when a request is
  * sent; `onChange` hands each change to the editor, and `onRestore` a checkpoint's program.
  */
 export function AssistantChat({
@@ -130,6 +133,7 @@ export function AssistantChat({
   conversation,
   onChange,
   onRestore,
+  onStarted,
   pending,
 }: {
   program: FossilProgram;
@@ -140,6 +144,8 @@ export function AssistantChat({
   formats: readonly Format[];
   onChange: (change: Change) => void;
   onRestore: (program: string) => void;
+  /** Whether the conversation has a message yet: a new one has nothing to start again from. */
+  onStarted?: (started: boolean) => void;
   /** What waits on the reader above the composer: the change to keep or undo, whole. */
   pending?: ReactNode;
 }) {
@@ -169,7 +175,9 @@ export function AssistantChat({
 
   // `useChat` keeps the first transport; the model and the files go with each request, in the AI
   // SDK's per-request `body` and the message's own parts.
-  const asked = useTransportChat((onError) => assistantTransport({ model: browser, program, script, read: readContext, onError }), conversation);
+  // keasy's one check, on the Assistant's own program, one at a time: each check sets its text.
+  const check = useMemo<Check>(() => checkOn(program, engine), [program]);
+  const asked = useTransportChat((onError) => assistantTransport({ model: browser, check, script, read: contextReader(check), onError }), conversation);
   const send = useCallback(
     (text: string, with_: readonly SourceFile[]) => {
       const parts: UIMessage["parts"] = [{ type: "text", text }];
@@ -201,6 +209,9 @@ export function AssistantChat({
     handed.current.add(last.id);
     onChange(change);
   }, [last, change, onChange]);
+
+  const started = chat.messages.length > 0;
+  useEffect(() => onStarted?.(started), [started, onStarted]);
 
   const vocabularies = useMemo(() => new Set([...files.values()].filter((f) => f.vocabulary).map((f) => f.id)), [files]);
   return (

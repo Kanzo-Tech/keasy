@@ -22,6 +22,7 @@ import type { FossilProgram } from "@fossil-lang/wasm";
 import type { Program } from "@/lib/fossil/program";
 import * as checker from "@/lib/fossil/checker";
 import { useSourceDescriptors } from "./use-source-descriptors";
+import { unreadAsErrors } from "@/lib/fossil/check";
 import { fileCompletions } from "./file-completions";
 import type { SourceFile } from "./sources";
 
@@ -62,8 +63,12 @@ export function StudioEditor({
   /** The documents kept beside it (`Program.documents`): the program is opened again when they change. */
   documents: Program["documents"];
   onProgramChange: (program: string) => void;
-  /** Every row of the last check — the ones the editor draws — or the one row of a check that never answered. */
-  onDiagnostics: (rows: readonly Diagnostic[]) => void;
+  /**
+   * Every row of the last check — the ones the editor draws, each source whose columns could not be
+   * read an error (`lib/fossil/check.ts`) — or the one row of a check that never answered; and
+   * whether the program's sources are still being read, when no row can say the program is valid.
+   */
+  onDiagnostics: (rows: readonly Diagnostic[], state: { reading: boolean }) => void;
   /** The editor's API, again whenever the view behind it changes. */
   onEditor: (editor: EditorApi) => void;
   /** ⌘S in the editor: the page's save, which a key typed in an editable region never reaches. */
@@ -78,6 +83,8 @@ export function StudioEditor({
   const [view, setView] = useState<EditorView | null>(null);
   const [opened, setOpened] = useState<FossilProgram | null>(null);
   const [definition, setDefinition] = useState<string | null>(null);
+  // fossil's rows as the linter last drew them.
+  const [checked, setChecked] = useState<readonly Diagnostic[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -87,7 +94,7 @@ export function StudioEditor({
         if (alive) setOpened(p);
       })
       .catch((cause: unknown) => {
-        if (alive) onDiagnostics([uncheckedDiagnostic(checker.GRAPH_URI, cause)]);
+        if (alive) onDiagnostics([uncheckedDiagnostic(checker.GRAPH_URI, cause)], { reading: false });
       });
     return () => {
       alive = false;
@@ -105,7 +112,7 @@ export function StudioEditor({
             fossil(opened, {
               // The program's own diagnostics, coded — a check that threw included, as the one
               // diagnostic the linter draws for it — so nothing reads "Valid" over a failed check.
-              onDiagnostics,
+              onDiagnostics: setChecked,
               // One pane: a definition in a shape document is reported, not jumped to.
               onNavigate: (target) =>
                 setDefinition(
@@ -116,7 +123,7 @@ export function StudioEditor({
             }),
           ]
         : [],
-    [opened, onDiagnostics, files],
+    [opened, files],
   );
 
   // The diff is the review's for its life: a new review is a new original, and the extensions with it.
@@ -136,10 +143,13 @@ export function StudioEditor({
 
   // Each `@conn/path` binding is described in the browser with a credential vended for its
   // connection; fossil types the program with it and warns at each source it could not describe.
-  const described = useSourceDescriptors(program, opened);
+  const { described, reading } = useSourceDescriptors(program, opened);
   useEffect(() => {
     if (described && view) forceLinting(view);
   }, [described, view]);
+  useEffect(() => {
+    if (opened) onDiagnostics(unreadAsErrors(checked, described ?? { undescribed: [] }), { reading });
+  }, [opened, checked, described, reading, onDiagnostics]);
 
   const editor = useMemo<EditorApi>(
     () => ({

@@ -46,11 +46,12 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 
 /**
  * The description's whole answer, or `null` until there is one — given to `opened`'s checker as it
- * answers. keasy shows none of it: fossil's check reports each undescribed source at its call. Not
+ * answers — and whether the sources of `script` are still being read: until they are, fossil has
+ * checked no column, and nothing may call the program valid (`lib/fossil/check.ts`). Not
  * suspending (fossil docs/design/failure, G2.4): it follows every pause in typing, and the editor
  * stays useful without it.
  */
-export function useSourceDescriptors(script: string, opened: FossilProgram | null): Described | null {
+export function useSourceDescriptors(script: string, opened: FossilProgram | null): { described: Described | null; reading: boolean } {
   const program = useDebouncedValue(script, TYPING_PAUSE_MS);
 
   const { data: sources } = useQuery({
@@ -59,7 +60,7 @@ export function useSourceDescriptors(script: string, opened: FossilProgram | nul
     staleTime: Infinity,
   });
 
-  const { data } = useQuery({
+  const { data, isFetching } = useQuery({
     queryKey: sourceDescriptorsKey(
       (sources ?? []).map((s) => `${s.format}:${s.location}:${s.option ?? ""}`).sort(),
     ),
@@ -69,5 +70,6 @@ export function useSourceDescriptors(script: string, opened: FossilProgram | nul
     staleTime: DESCRIPTION_FRESH_MS,
   });
 
-  return data ?? null;
+  const reading = script !== program || sources === undefined || (sources.length > 0 && (isFetching || (!!opened && data === undefined)));
+  return { described: data ?? null, reading };
 }

@@ -12,6 +12,12 @@ vi.mock("@/lib/api/query-client", () => ({
 const startRun = vi.fn();
 vi.mock("@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner", () => ({ startRun }));
 vi.mock("@/lib/api/spec", () => ({ stringRule: () => ({ maxLength: 63 }), stringProblem: () => null }));
+// The program as fossil checks it before the graph is made: described, then compiled.
+const compiled = { undescribed: [] as unknown[], compile: vi.fn(async () => ({})) };
+const close = vi.fn();
+vi.mock("@fossil-lang/wasm", () => ({ open: async () => ({ describe: async () => ({ undescribed: compiled.undescribed }), compile: compiled.compile, close }) }));
+vi.mock("@kanzo-tech/mosaic/engine", () => ({ engine: async () => ({}) }));
+vi.mock("@/lib/fossil/host", () => ({ host: {} }));
 
 const { keasySteps } = await import("./use-build");
 
@@ -33,6 +39,18 @@ describe("keasy's build steps", () => {
     expect(calls).toEqual(["/v1/graphs/{id}/submit", "/v1/graphs/{id}/run"]);
     expect(POST.mock.calls[0]![1]).toMatchObject({ params: { path: { id: "d1" } }, body: { name: "Nobel", folder: "nobel" } });
     expect(graph.id).toBe("d1");
+  });
+
+  it("make nothing of a program that does not compile, nor of one whose files' columns could not be read", async () => {
+    POST.mockClear();
+    calls.length = 0;
+    const refused = Object.assign(new Error("does not compile"), { code: "run/does-not-compile" });
+    compiled.compile.mockRejectedValueOnce(refused);
+    await expect(keasySteps({ name: "Nobel" }).create({ script: "program", documents: {} })).rejects.toBe(refused);
+    compiled.undescribed = [{ problem: { code: "storage/no-credential", title: "No credential was vended", detail: "none for lake", severity: "error" } }];
+    await expect(keasySteps({ name: "Nobel" }).create({ script: "program", documents: {} })).rejects.toMatchObject({ code: "storage/no-credential" });
+    compiled.undescribed = [];
+    expect(calls).toEqual([]);
   });
 
   it("answer the whole run's problem as theirs", async () => {

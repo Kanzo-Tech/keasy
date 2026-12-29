@@ -13,10 +13,14 @@
  * What it reads besides the program: the shapes each imported document declares, as written, and
  * the columns of each source fossil described — names only, never a row, which is what the badge
  * under the composer says goes.
+ *
+ * fossil's check is keasy's one (`lib/fossil/check.ts`): the sources described before the program is
+ * checked, so a column the files lack is an error the agent reads, and a file whose columns could
+ * not be read is one too — never a program that passed on columns nobody read.
  */
 
 import type { Diagnostic } from "@fossil-lang/types";
-import type { FossilProgram } from "@fossil-lang/wasm";
+import type { Checked } from "@/lib/fossil/check";
 import { createAgentUIStream, isStepCount, jsonSchema, type ChatTransport, type LanguageModel, tool, ToolLoopAgent, type UIMessage, type UIMessageChunk } from "ai";
 
 /** What the agent reads beside the program: each document's text by its reference, each source's columns by its binding. */
@@ -97,26 +101,31 @@ export function contextOf({ documents, columns }: Context): string {
 export const programNow = (original: string) =>
   original.trim() === "" ? "There is no program yet: the editor is empty. Write the person's program from nothing." : `The person's program as it is now:\n\`\`\`fossil\n${original}\`\`\``;
 
-/** fossil's errors, as the tool answers them: where, and what. */
+/** fossil's errors, as the tool answers them: where, what, and fossil's help when it has one. */
 const errorsOf = (diagnostics: readonly Diagnostic[]) =>
-  diagnostics.filter((d) => d.severity === 1).map((d) => `Line ${d.range.start.line + 1}: ${d.message}`);
+  diagnostics.filter((d) => d.severity === 1).map((d) => `Line ${d.range.start.line + 1}: ${d.message}${d.help ? ` (help: ${d.help})` : ""}`);
+
+/** keasy's check of a program's text (`lib/fossil/check.ts`), as the agent asks it. */
+export type Check = (text: string, signal?: AbortSignal) => Promise<Checked>;
 
 /**
- * The agent over `program`, the editor's open in fossil, starting from `original`. `wrote` hears
+ * The agent, checking each program it writes with `check`, starting from `original`. `wrote` hears
  * each program fossil checked clean.
  */
 export function assistantAgent({
   model,
-  program,
+  check,
   original,
   context,
   wrote,
+  signal,
 }: {
   model: LanguageModel;
-  program: FossilProgram;
+  check: Check;
   original: string;
   context: Context;
   wrote: (text: string) => void;
+  signal?: AbortSignal;
 }) {
   const facts = contextOf(context);
   return new ToolLoopAgent({
@@ -133,8 +142,7 @@ export function assistantAgent({
           additionalProperties: false,
         }),
         execute: async ({ program: text }): Promise<Written> => {
-          program.update(text);
-          const errors = errorsOf(await program.diagnostics());
+          const errors = errorsOf((await check(text, signal)).diagnostics);
           if (errors.length > 0) return { errors };
           wrote(text);
           return { ok: true };
@@ -150,18 +158,18 @@ export type Read = (text: string, signal?: AbortSignal) => Promise<Context>;
 /**
  * The Assistant as a `ChatTransport`, for `useChat`: each message is one run of the agent, on the
  * model the request's `body` names (the one picked when it was sent) or else `model`, over the
- * program as the editor holds it (`script`). The program it wrote last that fossil checked clean
+ * program as the editor holds it (`script`), each program checked by `check`. The program it wrote last that fossil checked clean
  * goes in a `data-change` part, for the editor to show as a diff.
  */
 export function assistantTransport({
   model,
-  program,
+  check,
   script,
   read,
   onError = (error) => (error instanceof Error ? error.message : String(error)),
 }: {
   model: LanguageModel;
-  program: FossilProgram;
+  check: Check;
   script: () => string;
   read: Read;
   /** What a failure is written into the stream as: `useTransportChat`'s, which keeps the value. */
@@ -170,16 +178,16 @@ export function assistantTransport({
   return {
     async sendMessages({ messages, abortSignal, body }) {
       const original = script();
-      program.update(original);
       // The files picked for this request, by the lines that read them: what the agent reads too.
       const picked = (messages.at(-1)?.parts ?? []).flatMap((p) => (p.type === "data-files" ? (p as { data: Files }).data.lines : []));
       const context = await read([original, ...picked].join("\n"), abortSignal);
       let written: string | undefined;
       const agent = assistantAgent({
         model: (body as { model?: LanguageModel } | undefined)?.model ?? model,
-        program,
+        check,
         original,
         context,
+        ...(abortSignal ? { signal: abortSignal } : {}),
         wrote: (text) => {
           written = text;
         },
@@ -198,9 +206,7 @@ export function assistantTransport({
           transform: (chunk, out) => {
             // The change goes before the message ends, so the message that made it carries it.
             if (chunk.type === "finish") {
-              // What the editor holds again, when nothing clean came of the request.
-              if (written === undefined || written === original) program.update(original);
-              else out.enqueue({ type: "data-change", data: { original, text: written } satisfies Change });
+              if (written !== undefined && written !== original) out.enqueue({ type: "data-change", data: { original, text: written } satisfies Change });
             }
             out.enqueue(chunk);
           },

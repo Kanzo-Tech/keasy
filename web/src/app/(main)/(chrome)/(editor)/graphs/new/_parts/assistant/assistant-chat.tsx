@@ -23,7 +23,7 @@ import { ModelPicker, NoModel } from "@/components/model-picker";
 import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
 import { contextReader } from "./read";
-import { AddFiles, SourceBar } from "./source-bar";
+import { AddFiles, SourceBar, useSourceFiles } from "./source-bar";
 import { assistantTransport, type Change, type Check, type Files, type Refused, type Written } from "./tasks/agent";
 
 /** The change a message carries, when the agent wrote one fossil checked clean. */
@@ -249,6 +249,20 @@ function AssistantOn({
   useEffect(() => onStarted?.(started), [started, onStarted]);
 
   const vocabularies = useMemo(() => new Set([...files.values()].filter((f) => f.vocabulary).map((f) => f.id)), [files]);
+  // `@` names any file the + lists, by where it is, and picks it as the + does: with its connection's
+  // vocabulary when it is data, the two being one dataset.
+  const every = useSourceFiles(sources, list);
+  const mentions = useMemo(() => every.map((f) => ({ value: f.id, label: f.reference })), [every]);
+  const mention = useCallback(
+    (id: string) => {
+      const file = every.find((f) => f.id === id);
+      if (!file) return;
+      const connection = id.slice(0, id.indexOf(":"));
+      const brought = file.vocabulary ? [] : every.filter((f) => f.vocabulary && f.id.startsWith(`${connection}:`) && !files.has(f.id));
+      pick([file, ...brought], true);
+    },
+    [every, files, pick],
+  );
   const starts = (
     <Starts
       connections={sources}
@@ -290,6 +304,8 @@ function AssistantOn({
         </>
       }
       label={() => "Writing the program"}
+      mentions={mentions}
+      onMention={mention}
       outcome={outcomeOf}
       pending={pending}
       tools={{ write: writeStep(chat.messages, program) }}

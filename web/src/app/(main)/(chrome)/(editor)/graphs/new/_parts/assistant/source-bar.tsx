@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSuspenseQueries } from "@tanstack/react-query";
+// eslint-disable-next-line no-restricted-imports -- `@`'s list is optional: the composer works before it, and a listing that fails is the ⌘K page's to show
+import { useQueries } from "@tanstack/react-query";
 import { BookMarked, Check, FileText, Plus } from "lucide-react";
 import { Attachment } from "@kanzo-tech/ai";
 import {
@@ -95,6 +97,22 @@ export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProp
   );
 }
 
+/** One connection's readable files, listed once a minute at most: the ⌘K page's query and `@`'s. */
+const filesQuery = (c: StorageConnection, list: SourceBarProps["list"]) => ({
+  queryKey: ["assistant", "files", c.name],
+  queryFn: () => filesUnder(connectionNode(c), list),
+  staleTime: 60_000,
+});
+
+/**
+ * Every readable file of every connection, as they arrive, for `@` in the composer to name: the same
+ * listing the ⌘K page shows, not a second one. Not suspending: the composer is usable before it.
+ */
+export function useSourceFiles(connections: readonly StorageConnection[], list: SourceBarProps["list"]): SourceFile[] {
+  const listings = useQueries({ queries: connections.map((c) => filesQuery(c, list)) });
+  return useMemo(() => listings.flatMap((l) => l.data ?? []), [listings]);
+}
+
 /** Every file under `node`, listing the folders it holds as it goes. */
 async function filesUnder(node: SourceBranch, list: SourceBarProps["list"]): Promise<SourceFile[]> {
   const children = await list(node);
@@ -164,13 +182,7 @@ function Listing({ text, onText }: Search) {
 
 /** The page's list: every readable file of every connection, found by its connection, folder or name. */
 function Files({ connections, list, selected, onPick, text, onText }: AddFilesProps & Search) {
-  const listings = useSuspenseQueries({
-    queries: connections.map((c) => ({
-      queryKey: ["assistant", "files", c.name],
-      queryFn: () => filesUnder(connectionNode(c), list),
-      staleTime: 60_000,
-    })),
-  });
+  const listings = useSuspenseQueries({ queries: connections.map((c) => filesQuery(c, list)) });
   const files = useMemo(() => listings.flatMap((l) => l.data), [listings]);
   const found = useMemo(() => {
     const terms = text.toLowerCase().split(/\s+/).filter(Boolean);

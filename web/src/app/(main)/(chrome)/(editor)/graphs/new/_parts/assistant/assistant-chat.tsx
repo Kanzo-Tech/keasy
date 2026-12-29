@@ -30,15 +30,6 @@ import { assistantTransport, type Change, type Check, type Files, type Refused, 
 const changeOf = (message: UIMessage): Change | undefined =>
   message.parts.flatMap((p) => (p.type === "data-change" ? [(p as { data: Change }).data] : []))[0];
 
-/** The request a message answers: the person's message before it. */
-const requestOf = (message: UIMessage, messages: readonly UIMessage[]) => {
-  const before = messages[messages.indexOf(message) - 1];
-  return (before?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
-};
-
-/** «los nombres de las monturas…»: a request, short enough for a checkpoint's line. */
-const quoted = (request: string) => `“${request.length > 32 ? `${request.slice(0, 32).trimEnd()}…` : request}”`;
-
 /**
  * The line that reads a picked file. A vocabulary's imports its shapes by name, which only its text
  * says: the agent reads the document and writes the names over `Shape`, as a person does after `@`.
@@ -275,20 +266,22 @@ function AssistantOn({
   );
   const chatView = (
     <Chat
-      after={(message, messages) => {
-        const made = changeOf(message);
+      before={(message, messages) => {
+        // Zed's place for it: above the request whose answer changed the program, and only then.
+        const answer = messages[messages.indexOf(message) + 1];
+        const made = answer && changeOf(answer);
         if (!made) return null;
         return (
           <Checkpoint asChild>
             <div>
               <CheckpointIcon />
-              <span className="truncate">Before {quoted(requestOf(message, messages))}</span>
-              <CheckpointTrigger onClick={() => onRestore(made.original)} />
+              <CheckpointTrigger onClick={() => onRestore(made.original)}>Restore checkpoint</CheckpointTrigger>
             </div>
           </Checkpoint>
         );
       }}
       chat={chat}
+      composer={opening ? "box" : "foot"}
       className={opening ? "mx-auto h-auto w-full max-w-2xl flex-none" : "min-h-0 flex-1"}
       context={
         <span className="ms-auto">
@@ -296,7 +289,7 @@ function AssistantOn({
         </span>
       }
       data={{ files: filesPart, refused: refusedPart }}
-      empty={opening ? null : starts}
+      empty={starts}
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />

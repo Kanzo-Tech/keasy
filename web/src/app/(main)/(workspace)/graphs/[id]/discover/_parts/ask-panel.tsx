@@ -105,6 +105,7 @@ function stepLabel(part: ToolPart) {
   if (part.type === "tool-query") return input?.title ?? "Writing a query";
   if (part.type === "tool-find") return input?.words ? `Looked up «${input.words}»` : "Looking up a value";
   if (part.type === "tool-show") return input?.reading ? `Charted «${input.reading}»` : "Drawing a chart";
+  if (part.type === "tool-select") return input?.title ? `Selected «${input.title}» in the graph` : "Selecting in the graph";
   return undefined;
 }
 

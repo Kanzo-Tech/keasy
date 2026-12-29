@@ -49,6 +49,8 @@ export function keptPart(part: UIMessage["parts"][number]): UIMessage["parts"][n
   const p = part as Json;
   if (p.type === "text") return str(p.text) ? { type: "text", text: p.text } : undefined;
   if (p.type === "data-files") return isObject(p.data) && strings(p.data.lines) ? { type: "data-files", data: { lines: p.data.lines } } : undefined;
+  if (p.type === "data-refused")
+    return isObject(p.data) && typeof p.data.errors === "number" && typeof p.data.kept === "boolean" ? { type: "data-refused", data: { errors: p.data.errors, kept: p.data.kept } } : undefined;
   if (p.type === "data-change")
     return isObject(p.data) && str(p.data.original) && str(p.data.text) ? { type: "data-change", data: { original: p.data.original, text: p.data.text } } : undefined;
   if (p.type === "tool-write" && str(p.toolCallId) && str(p.state)) {

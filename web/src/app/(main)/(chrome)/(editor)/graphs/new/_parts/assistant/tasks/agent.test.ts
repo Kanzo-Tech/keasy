@@ -75,6 +75,7 @@ async function ask(parts: UIMessage["parts"], ...turns: unknown[]) {
 }
 
 const changeIn = (chunks: UIMessageChunk[]) => (chunks.find((c) => c.type === "data-change") as { data: { original: string; text: string } } | undefined)?.data;
+const refusedIn = (chunks: UIMessageChunk[]) => (chunks.find((c) => c.type === "data-refused") as { data: unknown } | undefined)?.data;
 const outputs = (chunks: UIMessageChunk[]) => chunks.flatMap((c) => (c.type === "tool-output-available" ? [c.output] : []));
 
 describe("the Assistant", () => {
@@ -89,6 +90,7 @@ describe("the Assistant", () => {
     expect(first.errors.map((e) => e.message).join("\n")).toMatch(/Mount/);
     expect(second).toEqual({ ok: true });
     expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
+    expect(refusedIn(chunks)).toBeUndefined();
   });
 
   it("answers in words a request that asks nothing of the program, and changes nothing", async () => {
@@ -96,9 +98,21 @@ describe("the Assistant", () => {
     expect(chunks.some((c) => c.type === "data-change" || c.type === "tool-input-available")).toBe(false);
   });
 
-  it("hands over nothing when no program it wrote checked clean", async () => {
-    const { chunks } = await ask([{ type: "text", text: "Map the mounts" }], { tool: "write", input: { program: BROKEN } }, { text: "I could not." });
+  it("hands over nothing when no program it wrote checked clean, and says so whatever the model says", async () => {
+    const { chunks } = await ask([{ type: "text", text: "Map the mounts" }], { tool: "write", input: { program: BROKEN } }, { text: "I mapped the mounts." });
     expect(changeIn(chunks)).toBeUndefined();
+    expect(refusedIn(chunks)).toEqual({ errors: expect.any(Number), kept: false });
+  });
+
+  it("says the last try did not reach the editor when it failed after a clean one, which is the change", async () => {
+    const { chunks } = await ask(
+      [{ type: "text", text: "Map the mounts" }],
+      { tool: "write", input: { program: WRITTEN } },
+      { tool: "write", input: { program: BROKEN } },
+      { text: "I renamed the mounts." },
+    );
+    expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
+    expect(refusedIn(chunks)).toMatchObject({ kept: true });
   });
 
   it("tells the model the program, the shapes, the columns, and the files picked, which it reads too", async () => {

@@ -42,6 +42,17 @@ export interface Files {
 }
 
 /** A program the agent wrote, as the transcript keeps it: what the reader keeps or restores. */
+/**
+ * The turn's last program had errors, so the agent's words may describe a change the editor does not
+ * hold: «changed to person_id» with nothing changed (2026-12-29). Said under the answer, from fossil's
+ * answer rather than the model's, as a message's `data-refused` part. `kept` says whether an earlier
+ * program of the turn, checked clean, is what reached the editor.
+ */
+export interface Refused {
+  errors: number;
+  kept: boolean;
+}
+
 export interface Change {
   /** The program before the request: the checkpoint's. */
   original: string;
@@ -205,12 +216,22 @@ export function assistantTransport({
         // The stream runs in the page, so its failure is the person's to read, not a server's to hide.
         onError,
       });
+      // The `write` calls of the turn, by id, and how fossil answered the last one.
+      const writes = new Set<string>();
+      let refused = 0;
       return (stream as ReadableStream<UIMessageChunk>).pipeThrough(
         new TransformStream<UIMessageChunk, UIMessageChunk>({
           transform: (chunk, out) => {
+            if (chunk.type === "tool-input-available" && chunk.toolName === "write") writes.add(chunk.toolCallId);
+            if (chunk.type === "tool-output-available" && writes.has(chunk.toolCallId)) {
+              const output = chunk.output as Written;
+              refused = "errors" in output ? output.errors.length : 0;
+            }
             // The change goes before the message ends, so the message that made it carries it.
             if (chunk.type === "finish") {
-              if (written !== undefined && written !== original) out.enqueue({ type: "data-change", data: { original, text: written } satisfies Change });
+              const changed = written !== undefined && written !== original;
+              if (changed) out.enqueue({ type: "data-change", data: { original, text: written! } satisfies Change });
+              if (refused > 0) out.enqueue({ type: "data-refused", data: { errors: refused, kept: changed } satisfies Refused });
             }
             out.enqueue(chunk);
           },

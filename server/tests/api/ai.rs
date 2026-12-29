@@ -128,7 +128,7 @@ async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models()
             Method::POST,
             "/v1/ai/connections",
             &app.token(ADMIN),
-            json!({ "name": "Claude", "base_url": url, "api_key": "sk-ant-test", "models": ["claude-sonnet-4-5"] }),
+            json!({ "name": "Claude", "base_url": url, "api_key": "sk-ant-test", "models": ["claude-sonnet-5-6"] }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
@@ -137,7 +137,7 @@ async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models()
             Method::POST,
             "/v1/ai/chat/completions",
             &app.token(READER),
-            json!({ "model": format!("{}:claude-sonnet-4-5", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
+            json!({ "model": format!("{}:claude-sonnet-5-6", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{answer}");

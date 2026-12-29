@@ -318,7 +318,7 @@ function ConnectionForm({ connection, onDone }: { connection?: AiConnection; onD
                     ))
                   }
                 </TagsInputContext>
-                <TagsInputInput className="font-mono" placeholder={models.length ? "" : "claude-sonnet-4-5"} />
+                <TagsInputInput className="font-mono" placeholder={models.length ? "" : "claude-sonnet-5-6"} />
               </TagsInputControl>
             </TagsInput>
             <FieldDescription>Each name as the provider writes it, then Enter. Members pick among them.</FieldDescription>

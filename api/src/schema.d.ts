@@ -473,7 +473,7 @@ export interface components {
              */
             base_url: string;
             /**
-             * @description The models offered, typed as the provider names them (`claude-sonnet-4-5`,
+             * @description The models offered, typed as the provider names them (`claude-sonnet-5-6`,
              *     `qwen3:32b`). Typed, not listed from the endpoint: a provider's
              *     `GET /models` is not one shape — Anthropic's takes `x-api-key` and
              *     `anthropic-version`, not the Bearer key its chat completions take — and

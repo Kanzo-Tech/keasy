@@ -2063,7 +2063,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The models offered, typed as the provider names them (`claude-sonnet-4-5`,\n`qwen3:32b`). Typed, not listed from the endpoint: a provider's\n`GET /models` is not one shape — Anthropic's takes `x-api-key` and\n`anthropic-version`, not the Bearer key its chat completions take — and\nÁngel, connecting Claude, would rather write the name (2026-12-29)."
+            "description": "The models offered, typed as the provider names them (`claude-sonnet-5-6`,\n`qwen3:32b`). Typed, not listed from the endpoint: a provider's\n`GET /models` is not one shape — Anthropic's takes `x-api-key` and\n`anthropic-version`, not the Bearer key its chat completions take — and\nÁngel, connecting Claude, would rather write the name (2026-12-29)."
           },
           "name": {
             "type": "string",

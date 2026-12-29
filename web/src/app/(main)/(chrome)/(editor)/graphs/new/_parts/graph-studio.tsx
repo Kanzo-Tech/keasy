@@ -423,6 +423,7 @@ function Studio({
           onValueChange: store.setName,
           placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
           error: nameError ?? (folderError ? `Its folder ${folderError}` : null),
+          unsaved: dirty,
           edit: naming,
           onEditChange: setNaming,
         }}

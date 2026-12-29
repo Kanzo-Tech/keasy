@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Editable, EditableArea, EditableInput, EditablePreview, Field, FieldError, Input, ShellHeader } from "@kanzo-tech/ui";
+import { Button, Editable, EditableArea, EditableInput, EditablePreview, Field, FieldError, Input, ShellHeader, Status } from "@kanzo-tech/ui";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@kanzo-tech/navigation/next";
 import type { ReactNode } from "react";
@@ -13,6 +13,11 @@ export interface EditorName {
   placeholder: string;
   /** What is wrong with it, said beside the field: a tooltip on a disabled button was the only place it was read. */
   error?: string | null;
+  /**
+   * Changes not saved yet: a dot after the name, as Zed marks an unsaved tab. The status bar's words
+   * say it too; the dot is where the eye already is.
+   */
+  unsaved?: boolean;
   /** Controlled editing, for a screen that opens the field itself (New graph, on a refused name). */
   edit?: boolean;
   onEditChange?: (edit: boolean) => void;
@@ -51,6 +56,11 @@ export function EditorHeader({ back, name, children }: { back: { href: string; l
           <EditablePreview />
         </EditableArea>
       </Editable>
+      {name.unsaved && (
+        <Status size="sm" title="Unsaved changes">
+          <span className="sr-only">Unsaved changes</span>
+        </Status>
+      )}
       {name.error && <FieldError className="min-w-0 shrink truncate text-xs" title={name.error}>{name.error}</FieldError>}
       </Field>
       <div className="ms-auto flex items-center gap-1.5">{children}</div>

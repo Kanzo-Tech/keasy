@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 // eslint-disable-next-line no-restricted-imports -- a failed read is the hook's `problem`, which New graph says in place of the screen
 import { useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
@@ -80,8 +80,6 @@ export interface AssistantConversation {
   pending: boolean;
   /** The kept chat's store, for `useTransportChat`. */
   kept: KeptChatOptions<UIMessage>;
-  /** Starts a new conversation under a new id, as Zed's New Thread does; the one before stays kept. */
-  restart: () => void;
   /** The screen opened on a conversation kept before, to go on with: not a new graph's opening. */
   resumed: boolean;
 }
@@ -115,8 +113,7 @@ function keptAt(id: string): KeptChatOptions<UIMessage> {
  */
 export function useAssistantConversation(opened?: string | null): AssistantConversation {
   const source = useQuery({ ...conversationQuery(opened ?? ""), enabled: !!opened, staleTime: Infinity, retry: false });
-  const [kept, setKept] = useState(() => keptAt(opened || crypto.randomUUID()));
-  const restart = useCallback(() => setKept(keptAt(crypto.randomUUID())), []);
-  const reading = !!opened && kept.id === opened;
-  return { id: kept.id, problem: reading ? (source.error ?? undefined) : undefined, pending: reading && source.isPending, kept, restart, resumed: !!opened };
+  const [kept] = useState(() => keptAt(opened || crypto.randomUUID()));
+  const reading = !!opened;
+  return { id: kept.id, problem: reading ? (source.error ?? undefined) : undefined, pending: reading && source.isPending, kept, resumed: reading };
 }

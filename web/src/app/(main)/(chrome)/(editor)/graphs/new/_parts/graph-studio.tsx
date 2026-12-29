@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { MessageSquareOff, Play, Plus, Sparkles, XIcon } from "lucide-react";
+import { MessageSquareOff, Play, Sparkles, XIcon } from "lucide-react";
 import {
   Button,
   EmptyContent,
@@ -388,7 +388,7 @@ function Studio({
   // A change arrives as the editor's text, with the program before it under review as a diff.
   const [review, setReview] = useState<Review | null>(null);
   const [toReview, setToReview] = useState(0);
-  // A conversation with nothing in it has nothing to start again from: New conversation waits for a message.
+  // Once a message is sent, the screen is no longer New graph's opening.
   const [started, setStarted] = useState(false);
   // New graph opens on the Assistant alone, large, as it did before the editor (Claude's own opening):
   // the files, the examples, and the way to write the program by hand. The first message, or that way,
@@ -492,10 +492,6 @@ function Studio({
               <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
-                  {/* Zed's New Thread: the program stays, the conversation starts again; the one before stays kept. */}
-                  <Button aria-label="New conversation" disabled={!started} onClick={conversation.restart} size="icon-sm" variant="ghost">
-                    <Plus />
-                  </Button>
                   <Button aria-label="Close panel" onClick={() => setDock(null)} size="icon-sm" variant="ghost">
                     <XIcon />
                   </Button>

@@ -110,7 +110,7 @@ test("New graph opens on the Assistant alone, and writing the program yourself o
   await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
 });
 
-test("the Assistant's program reaches the editor, and its + starts a new conversation over it", async ({ page }) => {
+test("the Assistant's program reaches the editor", async ({ page }) => {
   const program = readFileSync(new URL("../../infra/dev/examples/bikeshare/mapping.fossil", import.meta.url), "utf8");
   await scriptModel(page, {
     turns: [
@@ -127,11 +127,6 @@ test("the Assistant's program reaches the editor, and its + starts a new convers
   await page.getByRole("button", { name: "Keep all" }).click();
   const editor = page.getByRole("main").locator(".cm-content").first();
   const first = program.split("\n").find((line) => line.trim() !== "")!;
-  await expect(editor).toContainText(first.trim());
-  // The + is pressable in the screen itself, and starts over with the program kept.
-  await page.getByRole("button", { name: "New conversation" }).click();
-  await expect(assistant.getByRole("button", { name: "New York by bike" })).toBeVisible();
-  await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeHidden();
   await expect(editor).toContainText(first.trim());
 });
 

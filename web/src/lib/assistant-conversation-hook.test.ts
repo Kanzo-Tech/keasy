@@ -75,19 +75,4 @@ describe("the Assistant's conversation, as the chat keeps it", () => {
     await vi.waitFor(() => expect(gone.last().problem).toMatchObject({ code: "conversation/not-found" }));
     act(() => gone.root.unmount());
   });
-
-  it("starts again under a new id, and the conversation before it stays kept", async () => {
-    rows.set("before", { id: "before", messages: [question("1")], built: false });
-    const { last, render, root } = mount("before");
-    await act(async () => render());
-    await vi.waitFor(() => expect(last().pending).toBe(false));
-    await act(async () => last().restart());
-    const { id, kept, problem, pending } = last();
-    expect(id).not.toBe("before");
-    expect(kept.id).toBe(id);
-    expect({ problem, pending }).toEqual({ problem: undefined, pending: false });
-    expect(await kept.load(id, { signal })).toEqual([]);
-    expect(rows.get("before")!.messages).toEqual([question("1")]);
-    act(() => root.unmount());
-  });
 });

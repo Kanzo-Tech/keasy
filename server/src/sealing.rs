@@ -1,5 +1,5 @@
 //! The key that seals what the server stores encrypted, and the sealing. Today
-//! that is the workspace's AI model key alone (`ai_model`): the credentials
+//! that is the keys of the workspace's AI connections alone (`ai_connections`): the credentials
 //! that once shared it are the storage service's now.
 //!
 //! Provisional, on `feature/ai-natural-language`: `main` removed it with the

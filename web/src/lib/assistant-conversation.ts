@@ -25,6 +25,25 @@ const isObject = (value: unknown): value is Json => typeof value === "object" &&
 const str = (value: unknown): value is string => typeof value === "string";
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(str);
 
+/** A position, as LSP writes one. */
+const position = (value: unknown): value is { line: number; character: number } => isObject(value) && typeof value.line === "number" && typeof value.character === "number";
+/** fossil's diagnostics, as a `write` step answers them. */
+const diagnostics = (value: unknown): value is Json[] =>
+  Array.isArray(value) && value.every((d) => isObject(d) && str(d.message) && str(d.code) && str(d.uri) && isObject(d.range) && position(d.range.start) && position(d.range.end));
+/** A diagnostic as it is kept: where, what, under which code, and fossil's help. */
+const keptDiagnostic = (d: Json) => {
+  const range = d.range as { start: { line: number; character: number }; end: { line: number; character: number } };
+  return {
+    uri: d.uri,
+    range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } },
+    severity: 1,
+    code: d.code,
+    message: d.message,
+    ...(str(d.title) ? { title: d.title } : {}),
+    ...(str(d.help) ? { help: d.help } : {}),
+  };
+};
+
 /** A part as it is kept, or `undefined` when it is not: a part this does not name is dropped. */
 export function keptPart(part: UIMessage["parts"][number]): UIMessage["parts"][number] | undefined {
   const p = part as Json;
@@ -34,7 +53,7 @@ export function keptPart(part: UIMessage["parts"][number]): UIMessage["parts"][n
     return isObject(p.data) && str(p.data.original) && str(p.data.text) ? { type: "data-change", data: { original: p.data.original, text: p.data.text } } : undefined;
   if (p.type === "tool-write" && str(p.toolCallId) && str(p.state)) {
     const input = isObject(p.input) && str(p.input.program) ? { program: p.input.program } : undefined;
-    const output = isObject(p.output) ? (p.output.ok === true ? { ok: true } : strings(p.output.errors) ? { errors: p.output.errors } : undefined) : undefined;
+    const output = isObject(p.output) ? (p.output.ok === true ? { ok: true } : diagnostics(p.output.errors) ? { errors: p.output.errors.map(keptDiagnostic) } : undefined) : undefined;
     if (p.state === "output-available" && input && output) return { type: "tool-write", toolCallId: p.toolCallId, state: "output-available", input, output } as UIMessage["parts"][number];
     if (p.state === "output-error" && input && str(p.errorText)) return { type: "tool-write", toolCallId: p.toolCallId, state: "output-error", input, errorText: p.errorText } as UIMessage["parts"][number];
   }

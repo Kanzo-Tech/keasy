@@ -13,8 +13,10 @@ describe("what of the Assistant's conversation is kept", () => {
       data: { lines: ['people := io.csv("@data/people.csv")'] },
     });
     expect(kept({ type: "data-change", data: { original: "", text: "a program", textEdits: [] } })).toEqual({ type: "data-change", data: { original: "", text: "a program" } });
-    const write = { type: "tool-write", toolCallId: "c1", state: "output-available", input: { program: "p" }, output: { errors: ["Line 1: x"] }, providerExecuted: false };
-    expect(kept(write)).toEqual({ type: "tool-write", toolCallId: "c1", state: "output-available", input: { program: "p" }, output: { errors: ["Line 1: x"] } });
+    const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+    const error = { uri: "assistant.fossil", range: at, severity: 1, code: "name/unknown-field", title: "Unknown field", message: "x", help: "y" };
+    const write = { type: "tool-write", toolCallId: "c1", state: "output-available", input: { program: "p" }, output: { errors: [{ ...error, labels: [], data: {} }] }, providerExecuted: false };
+    expect(kept(write)).toEqual({ type: "tool-write", toolCallId: "c1", state: "output-available", input: { program: "p" }, output: { errors: [error] } });
   });
 
   it("drops every part it does not name, and a named one that holds anything else", () => {

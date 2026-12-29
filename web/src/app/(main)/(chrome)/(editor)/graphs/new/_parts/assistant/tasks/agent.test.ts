@@ -85,8 +85,8 @@ describe("the Assistant", () => {
       { tool: "write", input: { program: WRITTEN } },
       { text: "I mapped each mount, with its name in Spanish and its species." },
     );
-    const [first, second] = outputs(chunks) as [{ errors: string[] }, { ok: true }];
-    expect(first.errors.join("\n")).toMatch(/Line \d+: .*Mount/);
+    const [first, second] = outputs(chunks) as [{ errors: { message: string }[] }, { ok: true }];
+    expect(first.errors.map((e) => e.message).join("\n")).toMatch(/Mount/);
     expect(second).toEqual({ ok: true });
     expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
   });

@@ -389,6 +389,7 @@ function Studio({
   const [started, setStarted] = useState(false);
   const onChange = useCallback((change: Change) => {
     setAsked(true);
+    setToReview(1);
     setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
     useGraphEditorStore.getState().setScript(change.text);
   }, []);

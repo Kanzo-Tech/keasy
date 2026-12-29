@@ -4,7 +4,10 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { UIMessage } from "ai";
 import type { Format } from "@fossil-lang/types";
 import type { FossilProgram } from "@fossil-lang/wasm";
-import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, Source, ToolInput, ToolOutput, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
+import type { Diagnostic } from "@fossil-lang/types";
+import { fossil } from "@fossil-lang/codemirror-fossil";
+import { lintGutter } from "@codemirror/lint";
+import { Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, Source, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
 import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from "@kanzo-tech/ui";
 import { BookMarked, FileText } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
@@ -61,26 +64,54 @@ const beforeOf = (id: string, messages: readonly UIMessage[]): string | undefine
 /** The diff only, as Zed's agent panel draws an edit: what changed, with a little of what did not around it. */
 const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } })];
 
-/** A `write` step, opened: what it changed in the program, and what fossil said of it. */
-const writeStep = (messages: readonly UIMessage[]) =>
-  function WriteStep(part: ToolPart) {
-    const written = part.state === "output-available" ? (part.output as Written) : undefined;
-    const program = (part.input as { program?: string } | undefined)?.program ?? "";
-    const before = beforeOf(part.toolCallId, messages);
-    return (
-      <>
-        <ToolInput label={before === undefined ? "Program" : "Change"}>
-          {before === undefined ? (
-            <pre className="overflow-x-auto font-mono text-xs">{program}</pre>
-          ) : (
-            <CodeEditor chrome={false} extensions={diffOf(before)} readOnly value={program} wrap={false} />
-          )}
-        </ToolInput>
-        <ToolOutput label="fossil">
-          {written && ("ok" in written ? "Checked: no errors" : <p className="whitespace-pre-line">{written.errors.join("\n")}</p>)}
-        </ToolOutput>
-      </>
-    );
+/** No errors, one value, so a step without them keeps its extensions. */
+const NONE: readonly Diagnostic[] = [];
+
+/**
+ * A step's program as fossil checked it, for `fossil()` in a read-only editor: highlighted by the
+ * compiler's lexer, which needs no workspace, and with the errors the `write` tool answered, drawn
+ * where the editor draws its own. It checks nothing itself: the step is what was checked then.
+ */
+const checkedAs = (program: FossilProgram, errors: readonly Diagnostic[]): FossilProgram => ({
+  uri: errors[0]?.uri ?? program.uri,
+  tokenize: (text) => program.tokenize(text),
+  update: () => undefined,
+  diagnostics: async () => [...errors],
+  semanticTokens: () => [],
+  hover: () => null,
+  completion: () => [],
+  definition: () => [],
+  editSchema: () => ({}),
+  edit: () => program.edit([]),
+  inputs: async () => [],
+  compile: () => program.compile(),
+  describe: (io) => program.describe(io),
+  close: () => undefined,
+  [Symbol.dispose]: () => undefined,
+});
+
+/**
+ * A `write` step, opened, as Zed's agent panel draws an edit: the program it wrote, in fossil's
+ * colours and with no frame — the diff of what it changed when there was a program before — and
+ * fossil's errors on it, as the editor shows its own.
+ */
+function WriteStep({ part, before, program }: { part: ToolPart; before: string | undefined; program: FossilProgram }) {
+  const written = part.state === "output-available" ? (part.output as Written) : undefined;
+  const text = (part.input as { program?: string } | undefined)?.program ?? "";
+  const errors = written && "errors" in written ? written.errors : NONE;
+  const extensions = useMemo(() => [lintGutter(), fossil(checkedAs(program, errors), { delay: 0 }), ...(before === undefined ? [] : diffOf(before))], [program, before, errors]);
+  return (
+    <>
+      <CodeEditor chrome={false} extensions={extensions} readOnly value={text} wrap={false} />
+      {written && "ok" in written && <p className="px-2 pt-1 text-muted-foreground text-xs">Checked by fossil: no errors</p>}
+    </>
+  );
+}
+
+/** `Chat` draws a tool's part by calling its renderer; the step is a component of its own. */
+const writeStep = (messages: readonly UIMessage[], program: FossilProgram) =>
+  function writeStepOf(part: ToolPart) {
+    return <WriteStep before={beforeOf(part.toolCallId, messages)} part={part} program={program} />;
   };
 
 /** A picked file's line, read for the pill: what it is, its name, and where it is. */
@@ -257,7 +288,7 @@ export function AssistantChat({
       }
       label={() => "Writing the program"}
       pending={pending}
-      tools={{ write: writeStep(chat.messages) }}
+      tools={{ write: writeStep(chat.messages, program) }}
       translations={{
         placeholder: "Describe the graph, or a change to the program…",
         worked: (calls) => {

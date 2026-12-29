@@ -121,10 +121,12 @@ describe("keasy's check of a program", () => {
     });
     const chunks: UIMessageChunk[] = [];
     for await (const chunk of stream as unknown as AsyncIterable<UIMessageChunk>) chunks.push(chunk);
-    const [guessed, own] = chunks.flatMap((c) => (c.type === "tool-output-available" ? [c.output] : [])) as [{ errors: string[] }, { ok: true }];
-    expect(guessed.errors.join("\n")).toContain("`buyer` is not a field of `orders`");
+    const [guessed, own] = chunks.flatMap((c) => (c.type === "tool-output-available" ? [c.output] : [])) as [{ errors: { message: string }[] }, { ok: true }];
+    expect(guessed.errors.map((e) => e.message).join("\n")).toContain("`buyer` is not a field of `orders`");
     expect(own).toEqual({ ok: true });
     expect(JSON.stringify(model.doStreamCalls[0])).toContain("The columns of orders: order_id, person_id, product, quantity, total_eur, ordered_on");
+    // The model reads the errors as lines, where and what.
+    expect(JSON.stringify(model.doStreamCalls[1])).toContain("Line 21: `buyer` is not a field of `orders`");
     expect(chunks.find((c) => c.type === "data-change")).toMatchObject({ data: { original: "", text: program(true) } });
   });
 });

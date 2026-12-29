@@ -29,8 +29,12 @@ export interface Context {
   columns: Readonly<Record<string, readonly string[]>>;
 }
 
-/** What the `write` tool answers: the program checked clean, or the errors fossil found in it. */
-export type Written = { ok: true } | { errors: string[] };
+/**
+ * What the `write` tool answers: the program checked clean, or fossil's errors in it, as fossil
+ * gives them — the step draws them on its program, where the editor draws its own. The model reads
+ * them as lines (`toModelOutput`).
+ */
+export type Written = { ok: true } | { errors: Diagnostic[] };
 
 /** The files a person picked for a request, as a message's `data-files` part: the line that reads each. */
 export interface Files {
@@ -142,11 +146,12 @@ export function assistantAgent({
           additionalProperties: false,
         }),
         execute: async ({ program: text }): Promise<Written> => {
-          const errors = errorsOf((await check(text, signal)).diagnostics);
+          const errors = (await check(text, signal)).diagnostics.filter((d) => d.severity === 1);
           if (errors.length > 0) return { errors };
           wrote(text);
           return { ok: true };
         },
+        toModelOutput: ({ output }) => ({ type: "json", value: "ok" in output ? { ok: true } : { errors: errorsOf(output.errors) } }),
       }),
     },
   });

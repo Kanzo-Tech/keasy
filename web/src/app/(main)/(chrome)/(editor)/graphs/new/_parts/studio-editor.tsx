@@ -127,9 +127,11 @@ export function StudioEditor({
   );
 
   // The diff is the review's for its life: a new review is a new original, and the extensions with it.
+  // A program written into an empty editor is all new: there is no chunk to weigh against another,
+  // and Keep or Undo over one empty line said nothing. It is kept or undone whole, above the composer.
   const reviewing = useMemo(
     () =>
-      review
+      review && review.original.trim() !== ""
         ? [
             unifiedMergeView({ original: review.original, mergeControls: mergeControls({ accept: "Keep", reject: "Undo" }) }),
             EditorView.updateListener.of((update) => review.onChunks(getChunks(update.state)?.chunks.length ?? 0)),

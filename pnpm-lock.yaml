@@ -4,11 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@browser-ai/web-llm@3.0.4':
-    hash: bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4
-    path: patches/@browser-ai__web-llm@3.0.4.patch
-
 importers:
 
   .: {}
@@ -76,7 +71,7 @@ importers:
         version: 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@browser-ai/web-llm':
         specifier: ^3.0.4
-        version: 3.0.4(patch_hash=bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4)(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
+        version: 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@codemirror/autocomplete':
         specifier: ^6.20.0
         version: 6.20.1
@@ -121,7 +116,7 @@ importers:
         version: 0.3.0-alpha.45
       '@kanzo-tech/ai':
         specifier: ^0.61.1
-        version: 0.61.1(79ff9b275911261933320ee21da2ca4c)
+        version: 0.61.1(0a39d9a92c9623aba30a33c068ad96aa)
       '@kanzo-tech/analytics':
         specifier: ^0.61.1
         version: 0.61.1(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.61.1(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.1(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
@@ -4644,7 +4639,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@browser-ai/web-llm@3.0.4(patch_hash=bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4)(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
+  '@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
     dependencies:
       '@mlc-ai/web-llm': 0.2.89
       ai: 7.1.5(zod@4.6.7)
@@ -5043,12 +5038,12 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@kanzo-tech/ai@0.61.1(79ff9b275911261933320ee21da2ca4c)':
+  '@kanzo-tech/ai@0.61.1(0a39d9a92c9623aba30a33c068ad96aa)':
     dependencies:
       '@ai-sdk/react': 4.0.201(react@19.2.3)(zod@4.6.7)
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/llm': 0.61.1(@browser-ai/web-llm@3.0.4(patch_hash=bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4)(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
+      '@kanzo-tech/llm': 0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/ui': 0.61.1(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       ai: 7.1.5(zod@4.6.7)
       lucide-react: 1.47.0(react@19.2.3)
@@ -5116,12 +5111,12 @@ snapshots:
       js-yaml: 5.4.2
       n3: 2.13.12
 
-  '@kanzo-tech/llm@0.61.1(@browser-ai/web-llm@3.0.4(patch_hash=bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4)(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
+  '@kanzo-tech/llm@0.61.1(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.1(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
     dependencies:
       '@kanzo-tech/shared': 0.61.1
       ai: 7.1.5(zod@4.6.7)
     optionalDependencies:
-      '@browser-ai/web-llm': 3.0.4(patch_hash=bab9049bb5eb8afde921b4fda12f5c73a1f23781ada8b80ccc1ea9614ef1b4f4)(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
+      '@browser-ai/web-llm': 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/testing': 0.61.1(playwright-core@1.63.0)(vitest@4.1.11)
       '@mlc-ai/web-llm': 0.2.89
 

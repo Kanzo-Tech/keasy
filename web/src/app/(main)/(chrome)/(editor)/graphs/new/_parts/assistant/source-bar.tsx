@@ -134,6 +134,7 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
   useEffect(() => {
     if (opened) openPalette(PAGE);
   }, [opened]);
+  const [text, setText] = useState(opened ? `@${opening}/` : "");
   return (
     <>
       {/* A + alone at the composer's bottom left, named by its tooltip, as Claude's: the field says the rest. */}
@@ -146,28 +147,36 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
         <TooltipContent>Add from a connection</TooltipContent>
       </Tooltip>
       <PalettePage id={PAGE} title="Add from a connection">
-        <Suspense
-          fallback={
-            <div className="grid h-40 place-items-center">
-              <Spinner className="text-muted-foreground" />
-            </div>
-          }
-        >
-          <Files
-            connections={connections}
-            initial={opened ? `@${opening}/` : ""}
-            list={list}
-            onPick={onPick}
-            selected={selected}
-          />
+        {/* What is typed is the page's, not the list's: typed while the connections are listed, it
+            searches them when they arrive. */}
+        <Suspense fallback={<Listing onText={setText} text={text} />}>
+          <Files connections={connections} list={list} onPick={onPick} onText={setText} selected={selected} text={text} />
         </Suspense>
       </PalettePage>
     </>
   );
 }
 
+/** What is typed in the page's field, kept by the page across the listing and the list. */
+type Search = { text: string; onText: (text: string) => void };
+
+const NONE = createListCollection<SourceFile>({ items: [] });
+const SEARCH = "Search the files in every connection…";
+
+/** The page while the connections are listed: the field, taking what is typed, over a spinner. */
+function Listing({ text, onText }: Search) {
+  return (
+    <Command collection={NONE} inputValue={text} onInputValueChange={(d) => onText(d.inputValue)}>
+      <PaletteInput placeholder={SEARCH} />
+      <div className="grid h-40 place-items-center">
+        <Spinner className="text-muted-foreground" />
+      </div>
+    </Command>
+  );
+}
+
 /** The page's list: every readable file of every connection, found by its connection, folder or name. */
-function Files({ connections, list, selected, onPick, initial }: AddFilesProps & { initial: string }) {
+function Files({ connections, list, selected, onPick, text, onText }: AddFilesProps & Search) {
   const listings = useSuspenseQueries({
     queries: connections.map((c) => ({
       queryKey: ["assistant", "files", c.name],
@@ -176,7 +185,6 @@ function Files({ connections, list, selected, onPick, initial }: AddFilesProps &
     })),
   });
   const files = useMemo(() => listings.flatMap((l) => l.data), [listings]);
-  const [text, setText] = useState(initial);
   const found = useMemo(() => {
     const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
     return files.filter((f) => terms.every((t) => f.reference.toLowerCase().includes(t)));
@@ -204,13 +212,13 @@ function Files({ connections, list, selected, onPick, initial }: AddFilesProps &
     <Command
       collection={collection}
       inputValue={text}
-      onInputValueChange={(d) => setText(d.inputValue)}
+      onInputValueChange={(d) => onText(d.inputValue)}
       onValueChange={(d) => {
         const file = files.find((f) => f.id === d.value[0]);
         if (file) toggle(file);
       }}
     >
-      <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : "Search the files in every connection…"} />
+      <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : SEARCH} />
       {!bare && (
         <>
           <CommandContent>

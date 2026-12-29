@@ -29,12 +29,17 @@ overrides any of them. Anything past `make dev` is plain
 
 ### AI in development
 
-The model is the one an admin connects (Settings → AI model): any OpenAI-compatible endpoint, a
-local one (Ollama and the like) or a provider's. The question and the graph's context go to it
-through the server, which holds the key; a workspace with none has no Ask and no Assistant, and says
-so. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated,
-`host` or `host:port`); in development that is the public APIs and a model on your machine
+The models are the ones an admin connects in Settings → Models: any number of OpenAI-compatible
+endpoints, each with its key and the names of the models it offers, typed as the provider writes
+them. A local one (Ollama and the like) or a provider's; the question and the graph's context go to
+it through the server, which holds the key, and a workspace with none has no Ask and no Assistant,
+and says so. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated, `host` or
+`host:port`); in development that is the public APIs and a model on your machine
 (`host.docker.internal`, `ollama`), and a deployment that sets none allows no external model.
+
+keasy's server runs in a container, where `localhost` is the container itself. An Ollama on your
+computer is `http://host.docker.internal:11434/v1`; Claude is `https://api.anthropic.com/v1` with
+your Anthropic key and a model such as `claude-sonnet-4-5`.
 
 ## Dev accounts
 

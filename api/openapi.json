@@ -187,84 +187,6 @@
         ]
       }
     },
-    "/v1/ai/connections/discover": {
-      "post": {
-        "tags": [
-          "AI"
-        ],
-        "summary": "An admin asks an endpoint what it serves (`GET /models`, which OpenAI,\nOllama, LM Studio and vLLM all answer) before storing it. Nothing is stored.",
-        "operationId": "discover_ai_models",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DiscoverRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The models the endpoint lists, and where a question to it would go",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Discovered"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not an http(s) root, or a host the deployment does not allow",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No connection has the `id` given",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The endpoint could not be reached, or refused: a wrong key",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The endpoint did not answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "admin"
-            ]
-          }
-        ]
-      }
-    },
     "/v1/ai/connections/{id}": {
       "put": {
         "tags": [
@@ -2141,7 +2063,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The models offered, as the provider names them: what `discover` found,\nor names typed."
+            "description": "The models offered, typed as the provider names them (`claude-sonnet-4-5`,\n`qwen3:32b`). Typed, not listed from the endpoint: a provider's\n`GET /models` is not one shape — Anthropic's takes `x-api-key` and\n`anthropic-version`, not the Bearer key its chat completions take — and\nÁngel, connecting Claude, would rather write the name (2026-12-29)."
           },
           "name": {
             "type": "string",
@@ -2542,65 +2464,6 @@
           "source",
           "sink"
         ]
-      },
-      "DiscoverRequest": {
-        "type": "object",
-        "description": "An endpoint an admin is about to store, asked what it serves.",
-        "required": [
-          "base_url"
-        ],
-        "properties": {
-          "api_key": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "password",
-            "description": "Left out with an `id`, that connection's stored key is tried.",
-            "writeOnly": true
-          },
-          "base_url": {
-            "type": "string",
-            "format": "uri"
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The connection being edited, whose key is tried when none is given."
-          }
-        }
-      },
-      "Discovered": {
-        "type": "object",
-        "description": "What an endpoint serves, and where a question to it would go.",
-        "required": [
-          "models",
-          "local",
-          "to",
-          "latency_ms"
-        ],
-        "properties": {
-          "latency_ms": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How long the endpoint took to list them, in milliseconds.",
-            "minimum": 0
-          },
-          "local": {
-            "type": "boolean"
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "to": {
-            "type": "string"
-          }
-        }
       },
       "DraftEdits": {
         "type": "object",

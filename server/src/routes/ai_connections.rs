@@ -3,7 +3,7 @@
 //! each goes.
 
 use std::net::IpAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -11,7 +11,6 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -21,7 +20,6 @@ use crate::authentication::role::{Admin, Reader};
 use crate::configuration::AiHosts;
 use crate::domain::Actor;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::routes::ai::{IDLE, Upstream, models_of};
 use crate::startup::AppState;
 
 /// One connection as anyone may see it: never its key, only whether there is
@@ -64,33 +62,12 @@ pub struct AiConnectionRequest {
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Password, write_only)]
     pub api_key: Option<SecretString>,
-    /// The models offered, as the provider names them: what `discover` found,
-    /// or names typed.
+    /// The models offered, typed as the provider names them (`claude-sonnet-4-5`,
+    /// `qwen3:32b`). Typed, not listed from the endpoint: a provider's
+    /// `GET /models` is not one shape — Anthropic's takes `x-api-key` and
+    /// `anthropic-version`, not the Bearer key its chat completions take — and
+    /// Ángel, connecting Claude, would rather write the name (2026-12-29).
     pub models: Vec<String>,
-}
-
-/// An endpoint an admin is about to store, asked what it serves.
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct DiscoverRequest {
-    #[schema(format = "uri")]
-    pub base_url: String,
-    /// Left out with an `id`, that connection's stored key is tried.
-    #[serde(default)]
-    #[schema(value_type = Option<String>, format = Password, write_only)]
-    pub api_key: Option<SecretString>,
-    /// The connection being edited, whose key is tried when none is given.
-    #[serde(default)]
-    pub id: Option<String>,
-}
-
-/// What an endpoint serves, and where a question to it would go.
-#[derive(Debug, Serialize, ToSchema)]
-pub struct Discovered {
-    pub models: Vec<String>,
-    pub local: bool,
-    pub to: String,
-    /// How long the endpoint took to list them, in milliseconds.
-    pub latency_ms: u64,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -130,7 +107,10 @@ pub(crate) fn base_url(raw: &str, hosts: &AiHosts) -> Result<String, Refusal> {
     if !hosts.allows(&url) {
         return Err(Refusal::invalid_field(
             "base_url",
-            "this deployment does not allow that host: KEASY_AI_HOSTS names the ones it may call",
+            format!(
+                "keasy's server may not call {}: whoever runs the server adds it to KEASY_AI_HOSTS",
+                url.host_str().unwrap_or_default()
+            ),
         ));
     }
     Ok(trimmed.trim_end_matches('/').to_string())
@@ -357,50 +337,6 @@ pub async fn delete_ai_connection(
     }
 }
 
-#[utoipa::path(post, path = "/v1/ai/connections/discover", tag = "AI", security(("bearer" = ["admin"])),
-    request_body = DiscoverRequest,
-    responses(
-        (status = 200, description = "The models the endpoint lists, and where a question to it would go", body = Discovered),
-        (status = 400, description = "Not an http(s) root, or a host the deployment does not allow", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No connection has the `id` given", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "The endpoint could not be reached, or refused: a wrong key", body = Problem, content_type = "application/problem+json"),
-        (status = 504, description = "The endpoint did not answer in time", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-/// An admin asks an endpoint what it serves (`GET /models`, which OpenAI,
-/// Ollama, LM Studio and vLLM all answer) before storing it. Nothing is stored.
-pub async fn discover_ai_models(
-    _: Admin,
-    State(state): State<AppState>,
-    Json(request): Json<DiscoverRequest>,
-) -> Result<Json<Discovered>, Refusal> {
-    let base_url = base_url(&request.base_url, &state.ai_hosts)?;
-    let key = match (given(request.api_key), request.id) {
-        (Some(key), _) => key,
-        (None, Some(id)) => {
-            let db = &state.db;
-            ai_connections::get(&*db.read().await, db.secret_key(), &id)?
-                .ok_or_else(not_found)?
-                .api_key
-        }
-        (None, None) => None,
-    };
-    let upstream = Upstream {
-        base_url: base_url.clone(),
-        model: String::new(),
-        key,
-    };
-    let started = Instant::now();
-    let models = models_of(&upstream, IDLE).await?;
-    let (local, to) = place(&base_url).await;
-    Ok(Json(Discovered {
-        models,
-        local,
-        to,
-        latency_ms: started.elapsed().as_millis() as u64,
-    }))
-}
-
 #[utoipa::path(put, path = "/v1/ai/rows", tag = "AI", security(("bearer" = ["admin"])),
     request_body = SetRowsRequest,
     responses(
@@ -424,24 +360,10 @@ pub async fn set_ai_rows(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// What a provider's `GET /models` lists, by id: OpenAI's `{ "data": [{ "id" }] }`.
-pub(crate) fn ids(listing: &Value) -> Option<Vec<String>> {
-    let mut ids: Vec<String> = listing
-        .get("data")?
-        .as_array()?
-        .iter()
-        .filter_map(|m| m.get("id")?.as_str().map(str::to_owned))
-        .collect();
-    ids.sort();
-    ids.dedup();
-    Some(ids)
-}
-
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_ai_settings, create_ai_connection))
         .routes(routes!(update_ai_connection, delete_ai_connection))
-        .routes(routes!(discover_ai_models))
         .routes(routes!(set_ai_rows))
 }
 
@@ -468,13 +390,6 @@ mod tests {
         let (local, to) = place("https://no-such-host.invalid/v1").await;
         assert!(!local);
         assert_eq!(to, "no-such-host.invalid");
-    }
-
-    #[test]
-    fn a_listing_is_read_by_id_sorted_once_each() {
-        let listing = serde_json::json!({ "object": "list", "data": [{ "id": "b" }, { "id": "a" }, { "id": "b" }] });
-        assert_eq!(ids(&listing).unwrap(), ["a", "b"]);
-        assert!(ids(&serde_json::json!({ "models": [] })).is_none());
     }
 
     #[test]

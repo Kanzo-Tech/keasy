@@ -8,8 +8,6 @@ import {
   AlertTitle,
   Badge,
   Button,
-  Checkbox,
-  CheckboxGroup,
   Dialog,
   DialogBody,
   DialogContent,
@@ -19,8 +17,6 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
   Input,
   Item,
   ItemActions,
@@ -46,6 +42,15 @@ import {
   SectionRoot,
   SectionTitle,
   SectionTitleGroup,
+  TagsInput,
+  TagsInputContext,
+  TagsInputControl,
+  TagsInputInput,
+  TagsInputItem,
+  TagsInputItemDeleteTrigger,
+  TagsInputItemInput,
+  TagsInputItemPreview,
+  TagsInputItemText,
 } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
 import { FormSkeleton, HeaderSkeleton } from "@/components/skeletons";
@@ -56,9 +61,11 @@ import { type AiConnection, useAiSettings } from "@/lib/ai";
 
 /**
  * **Settings › Models** — the workspace's connections: each an OpenAI-compatible endpoint keasy's
- * server calls with its key, and the models of it members may pick. An admin gives the endpoint and
- * its key, asks it what it serves, and ticks the models to offer; the server says where a question
- * to it goes — *Local* when it resolves the host to its own network, else that host. Zed's picker
+ * server calls with its key, and the models of it members may pick. An admin gives the endpoint, its
+ * key and the models' names as the provider writes them — typed, not listed from the endpoint: a
+ * provider's `GET /models` is not one shape (Anthropic's takes headers its chat completions do not),
+ * and Ángel, connecting Claude, would rather write the name. The server says where a question to
+ * it goes — *Local* when it resolves the host to its own network, else that host. Zed's picker
  * groups models by provider the same way; Open WebUI has its admin declare each connection local or
  * external, which can be wrong, so here the server finds it.
  */
@@ -217,19 +224,13 @@ function Rows({ rows: stored }: { rows: number }) {
   );
 }
 
-/**
- * One connection, new or stored: its endpoint and key, asked what it serves, and the models of it to
- * offer. Asking stores nothing; with a stored connection and no key typed, the server tries the
- * stored one.
- */
+/** One connection, new or stored: its endpoint, its key, and the models of it to offer, by name. */
 function ConnectionForm({ connection, onDone }: { connection?: AiConnection; onDone: () => void }) {
   const [name, setName] = useState(connection?.name ?? "");
-  const [baseUrl, setBaseUrl] = useState(connection?.base_url ?? "http://localhost:11434/v1");
+  const [baseUrl, setBaseUrl] = useState(connection?.base_url ?? "");
   const [apiKey, setApiKey] = useState("");
   const [removeKey, setRemoveKey] = useState(false);
-  const [offered, setOffered] = useState<string[]>(connection?.models ?? []);
   const [models, setModels] = useState<string[]>(connection?.models ?? []);
-  const [where, setWhere] = useState<Pick<AiConnection, "local" | "to"> | undefined>(connection);
   const keyStored = connection?.has_key === true && !removeKey;
 
   const done = { onSuccess: onDone };
@@ -242,40 +243,33 @@ function ConnectionForm({ connection, onDone }: { connection?: AiConnection; onD
   const remove = $api.useMutation("delete", "/v1/ai/connections/{id}", {
     meta: { ...META, success: "Connection removed", failure: "The connection was not removed" },
   });
-  // A failure says the endpoint's own words (a wrong key, a refused host), which are its detail.
-  const discover = $api.useMutation("post", "/v1/ai/connections/discover");
 
-  // Left out, the stored key is kept (and tried); empty, it is removed (and none is tried).
+  // Left out, the stored key is kept; empty, it is removed.
   const key = apiKey.trim() ? { api_key: apiKey } : removeKey ? { api_key: "" } : {};
-  const ask = () =>
-    discover.mutate(
-      { body: { base_url: baseUrl, id: connection?.id, ...key } },
-      {
-        onSuccess: (found) => {
-          setOffered(found.models);
-          setModels((picked) => picked.filter((m) => found.models.includes(m)));
-          setWhere(found);
-          if (!name.trim()) setName(found.to);
-        },
-      },
-    );
   const body = { name, base_url: baseUrl, models, ...key };
   const save = () =>
     connection ? update.mutate({ params: { path: { id: connection.id } }, body }, done) : create.mutate({ body }, done);
-  const failed = discover.error ? coded(discover.error) : undefined;
+  // The toast names the failure; what to change — a host the deployment does not allow, and who can
+  // allow it — is the server's detail, said here beside the fields.
+  const error = create.error ?? update.error;
+  const failed = error ? coded(error) : undefined;
+  const said = failed?.message ?? failed?.detail;
 
   return (
     <>
       <DialogHeader
-        description="Asking it what it serves stores nothing."
         title={connection ? `Edit ${connection.name}` : "Add connection"}
       />
       <DialogBody>
         <FieldGroup>
           <Field required>
             <FieldLabel>Base URL</FieldLabel>
-            <Input className="font-mono" onChange={(event) => setBaseUrl(event.target.value)} placeholder="http://localhost:11434/v1" value={baseUrl} />
-            <FieldDescription>The root of the API: Ollama&apos;s is http://localhost:11434/v1, OpenAI&apos;s https://api.openai.com/v1.</FieldDescription>
+            <Input className="font-mono" onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://api.anthropic.com/v1" value={baseUrl} />
+            <FieldDescription>
+              The root of an OpenAI-compatible API: Anthropic&apos;s is https://api.anthropic.com/v1, OpenAI&apos;s
+              https://api.openai.com/v1. An Ollama on the computer keasy runs on is http://host.docker.internal:11434/v1:
+              keasy&apos;s server runs in a container, where localhost is the container itself.
+            </FieldDescription>
           </Field>
 
           <Field>
@@ -307,33 +301,28 @@ function ConnectionForm({ connection, onDone }: { connection?: AiConnection; onD
             )}
           </Field>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={!baseUrl.trim()} isLoading={discover.isPending} onClick={ask} size="sm" variant="outline">
-              Find models
-            </Button>
-            {where && <Where connection={where} />}
-            {discover.data && <span className="text-muted-foreground text-xs">Answered in {discover.data.latency_ms} ms</span>}
-          </div>
-          {failed && (
-            <Alert variant="destructive">
-              <TriangleAlert />
-              <AlertTitle>{failed.message}</AlertTitle>
-              {failed.detail && <AlertDescription>{failed.detail}</AlertDescription>}
-            </Alert>
-          )}
-
-          {offered.length > 0 && (
-            <FieldSet>
-              <FieldLegend variant="label">Models members may pick</FieldLegend>
-              <CheckboxGroup className="max-h-56 gap-1 overflow-auto" onValueChange={setModels} value={models}>
-                {offered.map((model) => (
-                  <Checkbox className="font-mono" key={model} value={model}>
-                    {model}
-                  </Checkbox>
-                ))}
-              </CheckboxGroup>
-            </FieldSet>
-          )}
+          <Field required>
+            <FieldLabel>Models</FieldLabel>
+            <TagsInput addOnPaste blurBehavior="add" delimiter="," onValueChange={(details) => setModels(details.value)} value={models}>
+              <TagsInputControl>
+                <TagsInputContext>
+                  {(api) =>
+                    api.value.map((value, index) => (
+                      <TagsInputItem index={index} key={value} value={value}>
+                        <TagsInputItemPreview>
+                          <TagsInputItemText className="font-mono">{value}</TagsInputItemText>
+                          <TagsInputItemDeleteTrigger />
+                        </TagsInputItemPreview>
+                        <TagsInputItemInput />
+                      </TagsInputItem>
+                    ))
+                  }
+                </TagsInputContext>
+                <TagsInputInput className="font-mono" placeholder={models.length ? "" : "claude-sonnet-4-5"} />
+              </TagsInputControl>
+            </TagsInput>
+            <FieldDescription>Each name as the provider writes it, then Enter. Members pick among them.</FieldDescription>
+          </Field>
 
           <Field required>
             <FieldLabel>Name</FieldLabel>
@@ -341,6 +330,12 @@ function ConnectionForm({ connection, onDone }: { connection?: AiConnection; onD
             <FieldDescription>What members see above its models.</FieldDescription>
           </Field>
         </FieldGroup>
+        {said && (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>{said}</AlertTitle>
+          </Alert>
+        )}
       </DialogBody>
       <DialogFooter>
         {connection && (

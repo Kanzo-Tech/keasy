@@ -94,26 +94,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ai/connections/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * An admin asks an endpoint what it serves (`GET /models`, which OpenAI,
-         *     Ollama, LM Studio and vLLM all answer) before storing it. Nothing is stored.
-         */
-        post: operations["discover_ai_models"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ai/connections/{id}": {
         parameters: {
             query?: never;
@@ -493,8 +473,11 @@ export interface components {
              */
             base_url: string;
             /**
-             * @description The models offered, as the provider names them: what `discover` found,
-             *     or names typed.
+             * @description The models offered, typed as the provider names them (`claude-sonnet-4-5`,
+             *     `qwen3:32b`). Typed, not listed from the endpoint: a provider's
+             *     `GET /models` is not one shape — Anthropic's takes `x-api-key` and
+             *     `anthropic-version`, not the Bearer key its chat completions take — and
+             *     Ángel, connecting Claude, would rather write the name (2026-12-29).
              */
             models: string[];
             /** @description What it is called in the model picker: *Ollama*, *Anthropic*. */
@@ -664,29 +647,6 @@ export interface components {
          * @enum {string}
          */
         Direction: "source" | "sink";
-        /** @description An endpoint an admin is about to store, asked what it serves. */
-        DiscoverRequest: {
-            /**
-             * Format: password
-             * @description Left out with an `id`, that connection's stored key is tried.
-             */
-            api_key?: $Write<string | null>;
-            /** Format: uri */
-            base_url: string;
-            /** @description The connection being edited, whose key is tried when none is given. */
-            id?: string | null;
-        };
-        /** @description What an endpoint serves, and where a question to it would go. */
-        Discovered: {
-            /**
-             * Format: int64
-             * @description How long the endpoint took to list them, in milliseconds.
-             */
-            latency_ms: number;
-            local: boolean;
-            models: string[];
-            to: string;
-        };
         /** @description Edits to a draft: as it is written (PATCH), and as it is submitted. */
         DraftEdits: {
             /**
@@ -1235,66 +1195,6 @@ export interface operations {
             };
             /** @description No name, not an http(s) root, a host the deployment does not allow, or no model */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    discover_ai_models: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DiscoverRequest"];
-            };
-        };
-        responses: {
-            /** @description The models the endpoint lists, and where a question to it would go */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Discovered"];
-                };
-            };
-            /** @description Not an http(s) root, or a host the deployment does not allow */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No connection has the `id` given */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The endpoint could not be reached, or refused: a wrong key */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The endpoint did not answer in time */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -33,7 +33,7 @@ async fn no_response_carries_the_key() {
     }
 
     let spec = serde_json::to_value(keasy_server::startup::openapi()).unwrap();
-    for view in ["AiConnectionView", "AiSettings", "Discovered"] {
+    for view in ["AiConnectionView", "AiSettings"] {
         let schema = spec["components"]["schemas"][view].to_string();
         for marker in ["writeOnly", "password", "api_key"] {
             assert!(
@@ -194,26 +194,26 @@ async fn only_a_name_an_http_root_and_a_model_are_taken_and_only_from_an_admin()
 }
 
 /// The deployment names the hosts a model may live on (`KEASY_AI_HOSTS`): an
-/// admin cannot point the server, or its discovery, anywhere else.
+/// admin cannot point the server anywhere else, and the refusal names the
+/// host and who can allow it.
 #[tokio::test]
-async fn a_host_the_deployment_does_not_list_is_refused() {
+async fn a_host_the_deployment_does_not_list_is_refused_by_name() {
     let app = spawn_app().await;
-    let admin = app.token(ADMIN);
-    for path in ["/v1/ai/connections", "/v1/ai/connections/discover"] {
-        let (status, body) = app
-            .send(
-                Method::POST,
-                path,
-                &admin,
-                json!({ "name": "metadata", "base_url": "http://169.254.169.254/latest", "models": ["m"] }),
-            )
-            .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {body}");
-        assert!(
-            body.to_string().contains("KEASY_AI_HOSTS"),
-            "{path}: {body}"
-        );
-    }
+    let (status, body) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "metadata", "base_url": "http://169.254.169.254/latest", "models": ["m"] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let said = body.to_string();
+    assert!(
+        said.contains("169.254.169.254")
+            && said.contains("whoever runs the server adds it to KEASY_AI_HOSTS"),
+        "{body}"
+    );
 }
 
 /// The rows each query sends are the workspace's, from 1 to 1000.

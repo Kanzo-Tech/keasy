@@ -387,6 +387,11 @@ function Studio({
   const [toReview, setToReview] = useState(0);
   // A conversation with nothing in it has nothing to start again from: New conversation waits for a message.
   const [started, setStarted] = useState(false);
+  // New graph opens on the Assistant alone, large, as it did before the editor (Claude's own opening):
+  // the files, the examples, and the way to write the program by hand. The first message, or that way,
+  // opens the editor beside it; it is the same chat in the same place, so a reply under way goes on.
+  const [writing, setWriting] = useState(false);
+  const opening = !draft && !conversation.resumed && !started && !writing && store.script.trim() === "";
   const onChange = useCallback((change: Change) => {
     setAsked(true);
     setToReview(1);
@@ -407,6 +412,7 @@ function Studio({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {!opening && (
       <EditorHeader
         back={back}
         name={{
@@ -446,6 +452,7 @@ function Studio({
           <TooltipContent>{blocker?.reason}</TooltipContent>
         </Tooltip>
       </EditorHeader>
+      )}
 
       <Resizable
         className="min-h-0 flex-1"
@@ -453,10 +460,10 @@ function Studio({
         // A collapse is not a width to come back to.
         onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
         panels={[
-          { id: "editor", minSize: 40 },
+          { id: "editor", minSize: 40, collapsible: true, collapsedSize: 0 },
           { id: "dock", minSize: 24, collapsible: true, collapsedSize: 0 },
         ]}
-        size={open ? sizes : [100, 0]}
+        size={opening ? [0, 100] : open ? sizes : [100, 0]}
       >
         <ResizablePanel className="flex min-w-0 flex-col overflow-hidden" id="editor">
           <StudioEditor
@@ -471,10 +478,13 @@ function Studio({
             review={review}
           />
         </ResizablePanel>
-        <ResizableResizeTrigger hidden={!open} id="editor:dock" withHandle />
+        <ResizableResizeTrigger hidden={!open || opening} id="editor:dock" withHandle />
         <ResizablePanel className="flex min-h-0 min-w-0 flex-col" id="dock">
-          {open && (
-            <ShellAside aria-label="Assistant" className="size-full min-h-0 border-s-0 bg-card" side="end">
+          {(open || opening) && (
+            <ShellAside aria-label="Assistant" className={opening ? "size-full min-h-0 justify-center gap-6 overflow-auto border-s-0 px-4 py-8" : "size-full min-h-0 border-s-0 bg-card"} side="end">
+              {opening ? (
+                <h2 className="text-center font-semibold text-2xl tracking-tight">What would you like to explore?</h2>
+              ) : (
               <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
@@ -488,6 +498,7 @@ function Studio({
                   </Button>
                 </div>
               </ShellHeader>
+              )}
               {fossilProgram ? (
                 <AssistantChat
                   key={conversation.id}
@@ -497,6 +508,7 @@ function Studio({
                   onChange={onChange}
                   onRestore={onRestore}
                   onStarted={setStarted}
+                  opening={opening}
                   pending={
                     review && (
                       <div className="flex items-center gap-2 border-t px-3 py-1.5 text-sm">
@@ -517,11 +529,25 @@ function Studio({
               ) : (
                 <Spinner className="m-auto" />
               )}
+              {opening && (
+                <p className="text-center text-muted-foreground text-sm">
+                  Or{" "}
+                  <Button className="h-auto p-0" onClick={() => setWriting(true)} variant="link">
+                    write the program yourself
+                  </Button>
+                  , or{" "}
+                  <Button asChild className="h-auto p-0" variant="link">
+                    <Link href="/graphs/new/import">import RDF files as they are</Link>
+                  </Button>
+                  .
+                </p>
+              )}
             </ShellAside>
           )}
         </ResizablePanel>
       </Resizable>
 
+      {!opening && (
       <ShellFooter className="h-8 flex-row items-center gap-3 px-2 text-muted-foreground text-xs">
         <FindingsBadge
           findings={diagnostics}
@@ -544,6 +570,7 @@ function Studio({
           <ShellDockItem icon={Sparkles} label="Assistant (⌘I)" value="assistant" />
         </ShellDockSwitcher>
       </ShellFooter>
+      )}
 
       {/* The editor and its dock want the width, as Discover does: the sidebar collapses while they
           are shown, and the person's own preference returns when they leave. */}

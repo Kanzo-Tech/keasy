@@ -80,6 +80,8 @@ export interface AssistantConversation {
   kept: KeptChatOptions<UIMessage>;
   /** Starts a new conversation under a new id, as Zed's New Thread does; the one before stays kept. */
   restart: () => void;
+  /** The screen opened on a conversation kept before, to go on with: not a new graph's opening. */
+  resumed: boolean;
 }
 
 /** The kept chat's store for the conversation `id`. */
@@ -114,5 +116,5 @@ export function useAssistantConversation(opened?: string | null): AssistantConve
   const [kept, setKept] = useState(() => keptAt(opened || crypto.randomUUID()));
   const restart = useCallback(() => setKept(keptAt(crypto.randomUUID())), []);
   const reading = !!opened && kept.id === opened;
-  return { id: kept.id, problem: reading ? (source.error ?? undefined) : undefined, pending: reading && source.isPending, kept, restart };
+  return { id: kept.id, problem: reading ? (source.error ?? undefined) : undefined, pending: reading && source.isPending, kept, restart, resumed: !!opened };
 }

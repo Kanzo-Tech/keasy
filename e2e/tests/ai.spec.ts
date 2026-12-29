@@ -114,9 +114,9 @@ test("16 a chart the graph does not admit is refused to the model, which reads w
 
 test("the assistant on a browser without WebGPU says so as llm/unavailable, not as no suggestions", async ({ page }) => {
   await withoutWebGPU(page);
-  // New graph is the editor with the Assistant docked beside it.
+  // New graph opens on the Assistant alone.
   await page.goto("/graphs/new");
-  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What would you like to explore?" })).toBeVisible();
   await expectModelProblem(page, "llm/unavailable", { within: 20_000 });
 });
 

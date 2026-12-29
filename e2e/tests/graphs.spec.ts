@@ -95,5 +95,14 @@ test("a conversation that is gone opens as not found, and New graph opens a clea
   await expect(page.getByRole("heading", { name: "Conversation not found" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "New graph" }).click();
   await expect(page).toHaveURL(/\/graphs\/new$/);
+  await expect(page.getByRole("heading", { name: "What would you like to explore?" })).toBeVisible();
+});
+
+test("New graph opens on the Assistant alone, and writing the program yourself opens the editor beside it", async ({ page }) => {
+  await page.goto("/graphs/new");
+  await expect(page.getByRole("heading", { name: "What would you like to explore?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "write the program yourself" }).click();
   await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
 });

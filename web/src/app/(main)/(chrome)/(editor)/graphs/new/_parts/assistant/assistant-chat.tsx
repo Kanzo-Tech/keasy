@@ -165,6 +165,7 @@ export function AssistantChat({
   onChange,
   onRestore,
   onStarted,
+  opening = false,
   pending,
 }: {
   program: FossilProgram;
@@ -179,6 +180,8 @@ export function AssistantChat({
   onStarted?: (started: boolean) => void;
   /** What waits on the reader above the composer: the change to keep or undo, whole. */
   pending?: ReactNode;
+  /** New graph's opening: the chat alone in the page, its composer and examples in the middle. */
+  opening?: boolean;
 }) {
   // Ask's two models, Ask's way: the browser's by default, the workspace's only when picked.
   const [picked, setPicked] = useState<PickedModel>("browser");
@@ -261,7 +264,7 @@ export function AssistantChat({
         );
       }}
       chat={chat}
-      className="min-h-0 flex-1"
+      className={opening ? "mx-auto h-auto w-full max-w-2xl flex-none" : "min-h-0 flex-1"}
       context={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />

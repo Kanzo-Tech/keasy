@@ -39,7 +39,7 @@ import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
-import { type FieldProblem, fieldProblem } from "@/lib/errors";
+import { type FieldProblem, fieldProblem, toastError } from "@/lib/errors";
 import * as checker from "@/lib/fossil/checker";
 import type { Program } from "@/lib/fossil/program";
 import { sourcesOf } from "@/lib/examples";
@@ -356,12 +356,17 @@ function Studio({
   };
 
   // A refusal of the name or the folder is said beside the name; the draft takes the edits again.
+  // Anything else is said too, never swallowed: a Build that did nothing visible was a press that
+  // seemed lost (2026-12-29). A program fossil refuses opens Findings, where its errors are.
   useEffect(() => {
     if (progress?.state !== "failed") return;
     const problem = fieldProblem(progress.problem);
     if (problem?.field === "folder") setRefused({ ...problem, value: folder });
     else if (problem?.field === "name") setRefused({ ...problem, value: name });
-    if (problem) setNaming(true);
+    if (problem) return setNaming(true);
+    if (isAbort(progress.problem)) return;
+    toastError(progress.problem, "The graph was not built");
+    if (isProgramProblem(progress.problem)) setFindingsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the failure, once
   }, [progress]);
 
@@ -587,3 +592,12 @@ function statusOf(s: { building: boolean; built: boolean; saving: boolean; unsav
   if (s.saving) return "Saving…";
   return s.unsaved ? "Unsaved changes" : "";
 }
+
+/** A build the person stopped: nothing to say. */
+const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === "AbortError";
+
+/** A failure that is the program's, whose rows Findings lists: fossil refused to compile it, or a source of it. */
+const isProgramProblem = (cause: unknown) => {
+  const code = (cause as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^(run\/does-not-compile|source\/|name\/|type\/|shape\/|document\/|provider\/|identity\/|storage\/)/.test(code);
+};

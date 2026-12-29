@@ -14,7 +14,8 @@ import {
 import { CodeEditor, mergeControls } from "@kanzo-tech/ui/editor";
 import { getChunks, unifiedMergeView } from "@codemirror/merge";
 import { fossil, uncheckedDiagnostic } from "@fossil-lang/codemirror-fossil";
-import { forceLinting, lintGutter } from "@codemirror/lint";
+import { lintGutter, linter } from "@codemirror/lint";
+import { StateEffect } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { X } from "lucide-react";
 import type { Diagnostic } from "@fossil-lang/types";
@@ -46,6 +47,17 @@ export interface Review {
   original: string;
   onChunks: (left: number) => void;
 }
+
+/**
+ * The sources were described: fossil's answer about the same text has changed, so the linter asks
+ * again. `forceLinting` does not: it only hurries a run a change already scheduled, so with no
+ * keystroke after the columns arrive the editor kept the rows from before them, and a field no file
+ * has read "Valid" (Ángel's `People.id`, 2026-12-29). `needsRefresh` is `@codemirror/lint`'s door
+ * for a reason to lint that is not an edit. *What would reverse it:* `codemirror-fossil` linting
+ * again when its program learns a source's columns.
+ */
+const Described = StateEffect.define<null>();
+const relintOnDescribed = linter(null, { needsRefresh: (update) => update.transactions.some((t) => t.effects.some((e) => e.is(Described))) });
 
 /** The program, with one panel beside it; the language layer is `fossil()` over the graph's program. */
 export function StudioEditor({
@@ -108,6 +120,7 @@ export function StudioEditor({
         ? [
             // The gutter is a caller's to install (`CodeEditor` themes the lint UI, ships none of it).
             lintGutter(),
+            relintOnDescribed,
             fileCompletions(files),
             fossil(opened, {
               // The program's own diagnostics, coded — a check that threw included, as the one
@@ -147,7 +160,7 @@ export function StudioEditor({
   // connection; fossil types the program with it and warns at each source it could not describe.
   const { described, reading } = useSourceDescriptors(program, opened);
   useEffect(() => {
-    if (described && view) forceLinting(view);
+    if (described && view) view.dispatch({ effects: Described.of(null) });
   }, [described, view]);
   useEffect(() => {
     if (opened) onDiagnostics(unreadAsErrors(checked, described ?? { undescribed: [] }), { reading });

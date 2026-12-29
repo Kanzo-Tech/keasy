@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "../support/fixtures";
 import { scriptModel } from "../support/model";
 
-import { api, createGraph, expectRefusal, MISSING } from "../support/stack/api";
+import { api, createGraph, expectRefusal, MISSING, SHOP } from "../support/stack/api";
 import { expectProblem } from "../support/stack/problem";
 
 test("06 a 500 on the graph is shown as its code, and the poll stops", async ({ page }) => {
@@ -133,4 +133,20 @@ test("the Assistant's program reaches the editor, and its + starts a new convers
   await expect(assistant.getByRole("button", { name: "New York by bike" })).toBeVisible();
   await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeHidden();
   await expect(editor).toContainText(first.trim());
+});
+
+test("a field no file has is an error in the editor once the files' columns are read, typed by hand, and Build waits for it", async ({ page }) => {
+  // Ángel's case (2026-12-29): the columns arrived after the last keystroke, the linter was not asked
+  // again, and the bar said Valid over `People.id`.
+  const wrong = SHOP.replace("Person(People.person_id)", "Person(People.id)");
+  await page.goto("/graphs/new");
+  await page.getByRole("button", { name: "write the program yourself" }).click();
+  await page.getByRole("main").locator(".cm-content").first().click();
+  await page.keyboard.insertText(wrong);
+  const footer = page.locator('[data-slot="shell-footer"]');
+  await expect(footer.getByText("1 error")).toBeVisible({ timeout: 30_000 });
+  await expect(footer.getByText("Valid", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeDisabled();
+  await footer.getByText("1 error").click();
+  await expect(page.getByText("`id` is not a field of `People`")).toBeVisible();
 });

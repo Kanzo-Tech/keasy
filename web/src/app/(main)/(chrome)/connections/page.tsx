@@ -4,10 +4,10 @@ import { useMemo } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Database } from "lucide-react";
 import { Badge, MenuItem, SectionBody, SectionRoot, Tooltip, TooltipContent, TooltipTrigger, toast } from "@kanzo-tech/ui";
-import { actionsColumn, type ColumnDef, sortableHeader } from "@kanzo-tech/ui/table";
+import { actionsColumn, type ColumnDef } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { BlockedMenuItem } from "@/components/blocked";
-import { CreatedBy } from "@/components/provenance";
+import { createdByColumn, nameColumn } from "@/components/resource-columns";
 import { ResourceList } from "@/components/resource-list";
 import { ValidationBadge } from "@/components/validation-badge";
 import { $api, connectionsQuery } from "@/lib/api/client";
@@ -41,11 +41,7 @@ export default function ConnectionsPage() {
 
   const columns = useMemo<ColumnDef<Connection>[]>(
     () => [
-      {
-        accessorKey: "name",
-        header: sortableHeader("Name"),
-        cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
-      },
+      nameColumn((c) => c.name),
       {
         id: "use",
         header: "Used as",
@@ -77,11 +73,7 @@ export default function ConnectionsPage() {
         header: "Status",
         cell: ({ row }) => <ValidationBadge report={row.original.validation} />,
       },
-      {
-        id: "created_by",
-        header: "Created by",
-        cell: ({ row }) => <CreatedBy of={row.original} />,
-      },
+      createdByColumn(),
       actionsColumn<Connection>({
         label: (row) => `Actions for ${row.original.name}`,
         // A reader is offered nothing here. An editor tests any connection — testing operates it,

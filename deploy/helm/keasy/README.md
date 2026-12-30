@@ -2,7 +2,7 @@
 
 keasy on Kubernetes: the one web that serves every organization, the edge in front of it (oauth2-proxy), and one server per organization. Keycloak, the realm declarations and the session store are the platform's and are not deployed here.
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.3.1](https://img.shields.io/badge/Version-0.3.1-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 Built on [orleap-common](https://gitlab.orleap.com/orleap/helm-charts): every Kubernetes object is
 rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds one server per entry of

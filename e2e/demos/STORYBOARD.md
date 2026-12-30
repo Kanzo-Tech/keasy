@@ -43,7 +43,7 @@ once its rework lands, and **Rules**, once their refactor does.
 **Arrange (off camera)**
 
 1. `env`; seed; `DiscoverPage.open(page, env, id)`; `graph.ready()`; `graph.pause()`.
-2. `settings.pointSize("Tiny")`, `edges("None")`, `labels("None")`, `timeline("yearOpened")`; `panel("Info")`.
+2. `settings.pointSize("Tiny")`, `edges("None")`, `labels("None")`, `timeline("yearOpened")`; `closeDock()`: the frame is the graph alone, the subtitles at the top.
 3. `timeline = env.getHarness(TimelineHarness.with({ title: /^Timeline: / }))`.
 
 **Steps**
@@ -51,7 +51,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | 2,393 stations and the rides between them | `graph.run()` — the cloud moving | `timeline.range()` → `null`; `graph.counts()` → 2,393 nodes |
-| 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `panel("Info")` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
+| 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `closeDock()` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
 | 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2017])` (a bar is its year, `[2016, 2017)`) | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
 | 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, PLAY.edge])`; `timeline.play()`; poll the end to `PLAY.last`; `pause()` | `timeline.range()` → `"2013 – PLAY.last"`; `discover.kept()` → `PLAY.lit` |
 
@@ -120,7 +120,7 @@ once its rework lands, and **Rules**, once their refactor does.
 
 1. `env`; seed; `saveDashboard(page, id, picked("Station"), …)` — *Count by station.yearOpened* (bar),
    *Count by station.electric* and *Count by station.members* (histograms).
-2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `panel("Info")`.
+2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `closeDock()`.
 3. `discover.view("Dashboard")`; `dashboard.settled()`.
 
 **Steps**

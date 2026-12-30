@@ -24,6 +24,9 @@ const end = async (timeline: TimelineHarness) => Number((await timeline.range())
  * (`xsd:gYear`). STORYBOARD.md has every figure's query.
  */
 demo("bikes-map-time", "New York by bike, on a map and a timeline: the force layout's cloud becomes the city, then the network grows", {
+  // At the top: with the dock closed the map stands in the middle of the frame and reaches its foot,
+  // where the timeline is; above the city there is nothing.
+  subtitles: "top",
   async arrange({ page, env }) {
     const id = await seedGraph(page, "bikeshare", { name: "Demo · New York by bike" });
     const discover = await DiscoverPage.open(page, env, id);
@@ -35,7 +38,8 @@ demo("bikes-map-time", "New York by bike, on a map and a timeline: the force lay
     await settings.edges("None");
     await settings.labels("None");
     await settings.timeline("yearOpened");
-    await discover.panel("Info");
+    // The dock closed: an empty Info panel took a third of the frame (rehearsal, 2026-12-30).
+    await discover.closeDock();
     const timeline = await env.getHarness(TimelineHarness.with({ title: /^Timeline: / }));
     return { discover, graph, settings, timeline, bar: await discover.filters() };
   },
@@ -55,7 +59,7 @@ demo("bikes-map-time", "New York by bike, on a map and a timeline: the force lay
       async action() {
         await discover.panel("Settings");
         await settings.placement("Map", { x: "long", y: "lat" });
-        await discover.panel("Info");
+        await discover.closeDock();
       },
       // On the map the positions are the data's and nothing lays out.
       async check() {

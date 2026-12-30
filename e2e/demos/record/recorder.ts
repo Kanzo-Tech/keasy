@@ -197,10 +197,12 @@ async function removeGraphs(page: Page, before: ReadonlySet<string>) {
       continue;
     }
     await api(page).DELETE("/v1/graphs/{id}", { params: { path: { id: g.id } } });
-    const output = g.output;
-    if (!output) continue;
-    if (!output.startsWith(DEV_SINK) || !/^[^/]+\/$/.test(output.slice(DEV_SINK.length))) {
-      console.warn(`demo: left ${output}, not a folder of ${DEV_SINK}`);
+    // Exactly `{DEV_SINK}{its folder}/`, the folder one segment and not empty, or nothing is removed:
+    // never the sink itself, never a path the take did not make.
+    const folder = g.folder ?? "";
+    const output = g.output ?? "";
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(folder) || output !== `${DEV_SINK}${folder}/`) {
+      if (output) console.warn(`demo: left ${output}, not ${DEV_SINK}<folder>/ of a graph the take built`);
       continue;
     }
     try {

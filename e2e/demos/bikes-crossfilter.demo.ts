@@ -36,7 +36,8 @@ demo("bikes-crossfilter", "Crossfiltering over New York's bike share: a brush, a
     // The Graph view set for step 4, then the dashboard the story starts on.
     const graph = await discover.onMap();
     await (await discover.settings()).pointSize("Tiny");
-    await discover.panel("Info");
+    // The dock closed, as in bikes-map-time: an empty Info panel took a third of the frame.
+    await discover.closeDock();
     await discover.view("Dashboard");
     const dashboard = await discover.dashboard();
     await dashboard.settled();

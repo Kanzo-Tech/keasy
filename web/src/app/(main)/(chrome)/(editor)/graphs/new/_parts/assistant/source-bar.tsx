@@ -208,14 +208,21 @@ function Files({ connections, list, selected, onPick, text, onText }: AddFilesPr
   // No file anywhere: the field alone says so, with no list and no foot under it.
   const bare = files.length === 0;
   return (
+    // Ark's own multiple selection, held to what is picked: every picked row is checked alike, and the
+    // highlight is the one row the keyboard or the pointer is on. What is typed stays as files are
+    // picked (`preserve`), so the list and the highlight do not move under the person.
     <Command
       collection={collection}
       inputValue={text}
+      multiple
       onInputValueChange={(d) => onText(d.inputValue)}
       onValueChange={(d) => {
-        const file = files.find((f) => f.id === d.value[0]);
+        const picked = new Set(d.value);
+        const file = files.find((f) => picked.has(f.id) !== selected.has(f.id));
         if (file) toggle(file);
       }}
+      selectionBehavior="preserve"
+      value={[...selected]}
     >
       <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : SEARCH} />
       {!bare && (

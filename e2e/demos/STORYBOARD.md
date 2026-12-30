@@ -76,13 +76,14 @@ once its rework lands, and **Rules**, once their refactor does.
 - **Hero tab:** `assistant` · label **Assistant**
 - **Stat line:** *From two CSV files to a graph, with the Assistant beside you*
 - **Example / seed:** none seeded, and no example button: the files are picked **by hand**, as a person
-  picks them, from **Add from a connection** in the composer — `stations.csv`, `rides.csv` and the
-  vocabulary, `shapes.shex`, under `@Demos/bikeshare/`. Nothing is picked for the person (Ángel,
-  2026-12-30: the vocabulary too).
+  picks them, from **Add from a connection** in the composer, under `@Demos/bikeshare/`: `stations.csv`
+  and the vocabulary, `shapes.shex`, first; `rides.csv` with the second request. Nothing is picked for
+  the person (Ángel, 2026-12-30: the vocabulary too). Attached at once, the rides were mapped at once —
+  the shape has `rideTo` — and the change had nothing to change (two takes with Claude, 2026-12-30).
 - **The model:** `DEMO_MODEL=connected` records the workspace's own model, the one connected in
   Settings, answering as it would anyone. Unset, the e2e double (`support/model.ts`) answers, and the
   model menu names it as it is, *Scripted*: it writes the stations (the example's `mapping.fossil` up to
-  its rides), then the whole program. Never a double under a real model's name.
+  its rides, without reading rides.csv), then the whole program. Never a double under a real model's name.
 
 **Arrange (off camera)**
 
@@ -93,11 +94,11 @@ once its rework lands, and **Rules**, once their refactor does.
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Pick the files by hand: two tables and their vocabulary | **Add from a connection**; type `@Demos/bikeshare/`; press the three files; **Done** | the three files stand in the composer |
-| 2 | Ask for the stations: the Assistant writes, fossil checks | type *Map New York's bike share stations: where each is, the year it opened and its month's figures*, Enter | *Checked by fossil* visible · **poster** |
+| 1 | Pick the files by hand: the stations and their vocabulary | **Add from a connection**; type `@Demos/bikeshare/`; press `stations.csv` and `shapes.shex`; **Done** | both stand in the composer |
+| 2 | Ask for the stations: the Assistant writes, fossil checks | type *Map only the stations for now: where each is, the year it opened and its month's figures*, Enter | *Checked by fossil* visible · **poster** |
 | 3 | Name it: New York by bike | **Rename**; *New York by bike* (with the time if a graph holds its folder) | the header reads it |
-| 4 | Ask for a change: it arrives as a chunk to keep or undo | type *Add the rides between stations*, Enter | a **Keep** in the editor |
-| 5 | Keep it | **Keep** | no **Keep** left |
+| 4 | Add the rides and ask for them: a chunk to keep or undo | **Add from a connection**; press `rides.csv`; **Done**; type *Add the rides between stations, from rides.csv*, Enter | a **Keep** in the editor |
+| 5 | Keep it | every **Keep** | no **Keep** left |
 | 6 | Build it: 2,393 stations and their rides | **Build graph** | the page goes on to the graph |
 
 **Risks**
@@ -106,7 +107,8 @@ once its rework lands, and **Rules**, once their refactor does.
   connection it reads first, and every demo reads Demos. Step 3 names it as soon as the header stands,
   which is after the first request: before it there is no header.
 - With `DEMO_MODEL=connected` a take differs from the last; one whose first program already writes the
-  rides has no chunk to keep, fails step 3, and is taken again.
+  rides has no chunk to keep, fails step 4, and is taken again. rides.csv held back to step 4 is what
+  keeps that from happening.
 
 ---
 

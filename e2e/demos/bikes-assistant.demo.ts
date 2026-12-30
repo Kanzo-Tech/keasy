@@ -7,16 +7,30 @@ import { demo } from "./record";
 
 /** The example's whole program, as the dev stack seeds it: what the second request ends at. */
 const PROGRAM = readFileSync(new URL("../../infra/dev/demos/bikeshare/mapping.fossil", import.meta.url), "utf8");
-/** The stations alone, the program before its rides: `rideTo` is the one field shapes.shex leaves optional. */
-const STATIONS = `${PROGRAM.slice(0, PROGRAM.indexOf("// A ride is one more mapping")).trimEnd()}\n`;
+/**
+ * The stations alone, the program before its rides and without reading rides.csv, which is not
+ * attached yet: `rideTo` is the one field shapes.shex leaves optional.
+ */
+const STATIONS = `${PROGRAM.slice(0, PROGRAM.indexOf("// A ride is one more mapping"))
+  .split("\n")
+  .filter((line) => !line.startsWith("RideRow"))
+  .join("\n")
+  .trimEnd()}\n`;
 
-/** The files picked by hand, under the Demos connection's bike share folder: its data and its vocabulary. */
+/**
+ * The files picked by hand, under the Demos connection's bike share folder: the stations and the
+ * vocabulary first, the rides with the second request. Attached at once, the rides were mapped at
+ * once — shapes.shex has `rideTo` — and the second request had nothing to change (two takes with
+ * Claude, 2026-12-30); attached later, the second request always adds them, and shows a file added
+ * to a conversation under way.
+ */
 const FOLDER = "@Demos/bikeshare/";
-const FILES = ["stations.csv", "rides.csv", "shapes.shex"] as const;
+const FIRST = ["stations.csv", "shapes.shex"] as const;
+const LATER = "rides.csv";
 
-/** The two requests, typed on camera. */
-const ASK = "Map New York's bike share stations: where each is, the year it opened and its month's figures";
-const CHANGE = "Add the rides between stations";
+/** The two requests, typed on camera. The first asks for the stations alone: the shape allows rides. */
+const ASK = "Map only the stations for now: where each is, the year it opened and its month's figures";
+const CHANGE = "Add the rides between stations, from rides.csv";
 
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
@@ -46,6 +60,14 @@ async function name(page: Page): Promise<string> {
 
 const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" });
 
+/** Picks `files` under `FOLDER` from Add from a connection, by hand. */
+async function pick(page: Page, files: readonly string[]) {
+  await assistant(page).getByRole("button", { name: "Add from a connection" }).click();
+  await page.getByRole("combobox").pressSequentially(FOLDER, { delay: 30 });
+  for (const file of files) await page.getByRole("option", { name: new RegExp(file.replace(".", "\\.")) }).click();
+  await page.getByRole("button", { name: /^Done/ }).click();
+}
+
 /** Types `words` into the composer and sends them. */
 async function ask(page: Page, words: string) {
   const composer = assistant(page).getByRole("textbox");
@@ -55,10 +77,10 @@ async function ask(page: Page, words: string) {
 }
 
 /**
- * New graph with the Assistant, by hand: New York's bike share files picked from the Demos
- * connection — its two CSV files and its vocabulary, nothing picked for the person — the stations
- * asked for, the program written and checked by fossil, then a change asked for, arriving in the
- * editor as a chunk to keep, kept, and the graph built from the header.
+ * New graph with the Assistant, by hand: New York's bike share stations and its vocabulary picked
+ * from the Demos connection, nothing picked for the person; the stations asked for, the program
+ * written and checked by fossil; the graph named; then the rides' file added and the rides asked
+ * for, arriving in the editor as a chunk to keep, kept; and the graph built from the header.
  *
  * Everything but the model is the stack's: the files are listed from the store, the program is
  * checked by fossil, and the build is a run on the page's engine. The model is `DEMO_MODEL`'s.
@@ -86,15 +108,10 @@ demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a p
 
   steps: ({ page }) => [
     {
-      subtitle: "Pick the files by hand: two tables and their vocabulary",
-      async action() {
-        await assistant(page).getByRole("button", { name: "Add from a connection" }).click();
-        await page.getByRole("combobox").pressSequentially(FOLDER, { delay: 30 });
-        for (const file of FILES) await page.getByRole("option", { name: new RegExp(file.replace(".", "\\.")) }).click();
-        await page.getByRole("button", { name: /^Done/ }).click();
-      },
+      subtitle: "Pick the files by hand: the stations and their vocabulary",
+      action: () => pick(page, FIRST),
       async check() {
-        for (const file of FILES) await expect(assistant(page).getByText(file, { exact: true })).toBeVisible();
+        for (const file of FIRST) await expect(assistant(page).getByText(file, { exact: true })).toBeVisible();
       },
     },
     {
@@ -115,13 +132,21 @@ demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a p
       check: () => expect(page.locator('[data-scope="editable"][data-part="preview"]').first()).toContainText(TITLE),
     },
     {
-      subtitle: "Ask for a change: it arrives as a chunk to keep or undo",
-      action: () => ask(page, CHANGE),
+      subtitle: "Add the rides and ask for them: a chunk to keep or undo",
+      async action() {
+        await pick(page, [LATER]);
+        await expect(assistant(page).getByText(LATER, { exact: true }).last()).toBeVisible();
+        await ask(page, CHANGE);
+      },
       check: () => expect(page.getByRole("button", { name: "Keep" }).first()).toBeVisible({ timeout: 120_000 }),
     },
     {
       subtitle: "Keep it",
-      action: () => page.getByRole("button", { name: "Keep" }).first().click(),
+      // The rides are two chunks over the stations: the line that reads rides.csv and their mapping.
+      async action() {
+        const keep = page.getByRole("button", { name: "Keep" });
+        while ((await keep.count()) > 0) await keep.first().click();
+      },
       check: () => expect(page.getByRole("button", { name: "Keep" })).toHaveCount(0),
     },
     {

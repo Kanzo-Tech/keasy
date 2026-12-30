@@ -42,17 +42,6 @@ export interface Files {
 }
 
 /** A program the agent wrote, as the transcript keeps it: what the reader keeps or restores. */
-/**
- * The turn's last program had errors, so the agent's words may describe a change the editor does not
- * hold: «changed to person_id» with nothing changed (2026-12-29). Said under the answer, from fossil's
- * answer rather than the model's, as a message's `data-refused` part. `kept` says whether an earlier
- * program of the turn, checked clean, is what reached the editor.
- */
-export interface Refused {
-  errors: number;
-  kept: boolean;
-}
-
 export interface Change {
   /** The program before the request: the checkpoint's. */
   original: string;
@@ -99,7 +88,7 @@ Mounts : Mount(Beast.id) from Beast
 - \`Mapping : A(Source.column) from Source\` makes one node of A per row, identified by that column, and each indented line fills one field of A's shape from a column. A field that points to another type is that type's constructor over a column: \`rides = Mount(Person.mount)\`. \`@ "es"\` tags a text with its language.
 - \`from Source.where(Source.column > 1)\` keeps only the rows where the comparison holds; \`from A.join(B, on = A.x == B.y)\` reads two files together.
 
-Write the whole program with the write tool, every line of it, keeping what the person did not ask to change as it is. fossil checks it and answers its errors: fix each one and write it again, until it answers ok. Then say in one or two sentences what you changed. If the request asks nothing of the program (a question, a translation of the data), answer in words and do not write. The types come only from a shape document the person gave you, picked or imported in the program: if there is none, do not write and do not make one up; say you need the vocabulary (a ShEx, SHACL or OWL file) and ask them to add it with +.`;
+Write the whole program with the write tool, every line of it, keeping what the person did not ask to change as it is. fossil checks it and answers its errors: fix each one and write it again, until it answers ok. Then say in one or two sentences what you changed. If the request asks nothing of the program (a question, a translation of the data), answer in words and do not write.`;
 
 /** Each document as the agent reads it, then each source's columns. */
 export function contextOf({ documents, columns }: Context): string {
@@ -176,6 +165,16 @@ export function assistantAgent({
   });
 }
 
+/**
+ * The answer to a turn whose last program fossil refused, said by the app and not the model, whose
+ * words then may describe a change the editor does not hold («changed to person_id», 2026-12-29):
+ * one fixed clause, then fossil's first error as fossil words it, and its help as a second sentence (Ángel,
+ * 2026-12-30). An error that reads badly is fixed in fossil, not reworded here. What would reverse
+ * it: an answer people need more than one error to act on; the rest are in the turn's steps.
+ */
+export const failed = ({ message, help }: Diagnostic) =>
+  `I couldn't write a valid program: ${message}.${help ? ` ${help.charAt(0).toUpperCase()}${help.slice(1)}.` : ""}`;
+
 /** What the agent reads beside a program's text, and the files picked for the request: `read.ts`. */
 export type Read = (text: string, signal?: AbortSignal) => Promise<Context>;
 
@@ -235,24 +234,38 @@ export function assistantTransport({
         // The stream runs in the page, so its failure is the person's to read, not a server's to hide.
         onError,
       });
-      // The `write` calls of the turn, by id, and how fossil answered the last one.
+      // The `write` calls of the turn, and the model's words after one fossil refused: held until it
+      // writes again, which makes them words on the way, or the turn ends, which drops them for `failed`.
       const writes = new Set<string>();
-      let refused = 0;
+      let held: UIMessageChunk[] | undefined;
+      let refused: Diagnostic | undefined;
       return (stream as ReadableStream<UIMessageChunk>).pipeThrough(
         new TransformStream<UIMessageChunk, UIMessageChunk>({
           transform: (chunk, out) => {
-            if (chunk.type === "tool-input-available" && chunk.toolName === "write") writes.add(chunk.toolCallId);
-            if (chunk.type === "tool-output-available" && writes.has(chunk.toolCallId)) {
-              const output = chunk.output as Written;
-              refused = "errors" in output ? output.errors.length : 0;
+            if (chunk.type === "tool-input-start" && held) {
+              for (const c of held) out.enqueue(c);
+              held = undefined;
             }
-            // The change goes before the message ends, so the message that made it carries it.
+            if (chunk.type === "tool-input-available" && chunk.toolName === "write") writes.add(chunk.toolCallId);
+            if (held && (chunk.type === "text-start" || chunk.type === "text-delta" || chunk.type === "text-end")) {
+              held.push(chunk);
+              return;
+            }
             if (chunk.type === "finish") {
-              const changed = written !== undefined && written !== original;
-              if (changed) out.enqueue({ type: "data-change", data: { original, text: written! } satisfies Change });
-              if (refused > 0) out.enqueue({ type: "data-refused", data: { errors: refused, kept: changed } satisfies Refused });
+              if (held && refused) {
+                out.enqueue({ type: "text-start", id: "failed" });
+                out.enqueue({ type: "text-delta", id: "failed", delta: failed(refused) });
+                out.enqueue({ type: "text-end", id: "failed" });
+              }
+              // The change goes before the message ends, so the message that made it carries it.
+              if (written !== undefined && written !== original) out.enqueue({ type: "data-change", data: { original, text: written } satisfies Change });
             }
             out.enqueue(chunk);
+            if (chunk.type === "tool-output-available" && writes.has(chunk.toolCallId)) {
+              const output = chunk.output as Written;
+              refused = "errors" in output ? output.errors[0] : undefined;
+              held = refused ? [] : undefined;
+            }
           },
         }),
       );

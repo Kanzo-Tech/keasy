@@ -55,7 +55,10 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
           Fragment,
           null,
           createElement(AddFiles, { connections: [connection], list, selected: new Set(selected), onPick }),
-          createElement(SourceBar, { selected: new Set(selected), vocabularies: new Set(vocabularies), onDrop }),
+          createElement(SourceBar, {
+            picked: selected.map((id) => ({ ...file(id.slice("nobel:".length), 1), vocabulary: vocabularies.includes(id) })),
+            onDrop,
+          }),
         ),
       ),
     ),
@@ -93,9 +96,11 @@ describe("Add from a connection first above the field, then each picked file as 
       expect.stringContaining("shapes.shex"),
     ]);
     expect(document.querySelectorAll('[aria-label="Added"]')).toHaveLength(1);
-    // Data picked brings the connection's vocabulary with it.
+    // A press picks the row pressed and only it: nothing joins it unasked.
     await act(async () => option("laureates.csv").click());
-    expect(onPick).toHaveBeenCalledWith([laureates, shapes], true);
+    expect(onPick).toHaveBeenCalledWith([laureates], true);
+    // The row pressed is the active one, so the next Enter is about it.
+    expect(option("laureates.csv").hasAttribute("data-highlighted")).toBe(true);
     await act(async () => option("awards.csv").click());
     expect(onPick).toHaveBeenLastCalledWith([awards], false);
     expect(document.body.textContent).toContain("Done · 1");

@@ -36,8 +36,6 @@ export interface SourceBarProps {
   list: (node: SourceBranch) => Promise<SourceNode[]>;
   /** The picked files, by id. */
   selected: ReadonlySet<string>;
-  /** The ids of the picked files that are vocabularies: drawn apart from the data. */
-  vocabularies: ReadonlySet<string>;
   /** Pick `files`, or drop them. */
   onPick: (files: readonly SourceFile[], on: boolean) => void;
   /** Drop files by id: a card's cross. */
@@ -56,39 +54,41 @@ const split = (id: string) => {
 /**
  * In the composer's row above the field, after the **+**: what is picked, each an `Attachment` —
  * *awards.csv*, then *+4 more files · Nobel laureates* — with a cross (docs/design/assistant.md, *The +
- * and the file cards*). A connection's vocabulary comes with its data, as one of its own
- * by its file's name and the vocabulary's book (*shop.shex*), which the person may remove.
+ * and the file cards*). A vocabulary picked is a card of its own, by its file's name and the
+ * vocabulary's book (*shop.shex*).
  */
-export function SourceBar({ selected, vocabularies, onDrop }: Pick<SourceBarProps, "selected" | "vocabularies" | "onDrop">) {
-  if (selected.size === 0) return null;
-  const byConnection = new Map<string, { data: string[]; vocabulary: string[] }>();
-  for (const id of selected) {
-    const { connection } = split(id);
+export function SourceBar({ picked, onDrop }: Pick<SourceBarProps, "onDrop"> & { picked: readonly SourceFile[] }) {
+  if (picked.length === 0) return null;
+  const byConnection = new Map<string, { data: SourceFile[]; vocabulary: SourceFile[] }>();
+  for (const file of picked) {
+    const { connection } = split(file.id);
     const entry = byConnection.get(connection) ?? { data: [], vocabulary: [] };
-    (vocabularies.has(id) ? entry.vocabulary : entry.data).push(id);
+    (file.vocabulary ? entry.vocabulary : entry.data).push(file);
     byConnection.set(connection, entry);
   }
+  const ids = (files: readonly SourceFile[]) => files.map((f) => f.id);
+  const lines = (files: readonly SourceFile[]) => <span className="whitespace-pre-line">{files.map((f) => f.reference).join("\n")}</span>;
   return (
     <span aria-label="Sources" className="contents" role="group">
-      {[...byConnection].map(([connection, { data: ids, vocabulary }]) => (
+      {[...byConnection].map(([connection, { data, vocabulary }]) => (
         <span className="contents" data-connection={connection} key={connection}>
           {vocabulary.length > 0 && (
             <Attachment
               data-vocabulary=""
-              detail={<span className="whitespace-pre-line">{vocabulary.map((id) => split(id).path).join("\n")}</span>}
+              detail={lines(vocabulary)}
               icon={<BookMarked aria-hidden />}
-              name={vocabulary.length === 1 ? split(vocabulary[0]).path.split("/").pop()! : `${vocabulary.length} vocabularies · ${connection}`}
-              onRemove={() => onDrop(vocabulary)}
+              name={vocabulary.length === 1 ? vocabulary[0]!.name : `${vocabulary.length} vocabularies · ${connection}`}
+              onRemove={() => onDrop(ids(vocabulary))}
             />
           )}
-          {ids.slice(0, SHOWN).map((id) => (
-            <Attachment detail={split(id).path} key={id} name={split(id).path.split("/").pop()!} onRemove={() => onDrop([id])} />
+          {data.slice(0, SHOWN).map((file) => (
+            <Attachment detail={file.reference} key={file.id} name={file.name} onRemove={() => onDrop([file.id])} />
           ))}
-          {ids.length > SHOWN && (
+          {data.length > SHOWN && (
             <Attachment
-              detail={<span className="whitespace-pre-line">{ids.slice(SHOWN).map((id) => split(id).path).join("\n")}</span>}
-              name={`+${ids.length - SHOWN} more ${ids.length - SHOWN === 1 ? "file" : "files"} · ${connection}`}
-              onRemove={() => onDrop(ids.slice(SHOWN))}
+              detail={lines(data.slice(SHOWN))}
+              name={`+${data.length - SHOWN} more ${data.length - SHOWN === 1 ? "file" : "files"} · ${connection}`}
+              onRemove={() => onDrop(ids(data.slice(SHOWN)))}
             />
           )}
         </span>
@@ -128,8 +128,8 @@ const PAGE = "add-from-a-connection";
 /**
  * **Add from a connection**: a page of ⌘K with every file the workspace's sources hold that fossil
  * reads — data and vocabularies — in one search, grouped by connection, each checked when picked. The
- * page stays open as files are picked; **Done** closes it. Data picked brings its connection's
- * vocabulary with it: the two are one dataset.
+ * page stays open as files are picked; **Done** closes it. What is picked is what the person
+ * pressed: no file joins another unasked, a vocabulary included.
  */
 export function AddFiles({ connections, list, selected, onPick }: AddFilesProps) {
   // Arrived from a connection just made (`?connection=`): the page opens on its files. Outside the
@@ -198,24 +198,34 @@ function Files({ connections, list, selected, onPick, text, onText }: AddFilesPr
       }),
     [found],
   );
-  const toggle = (file: SourceFile) => {
-    const on = !selected.has(file.id);
-    const connection = split(file.id).connection;
-    const brought =
-      on && !file.vocabulary ? files.filter((f) => f.vocabulary && split(f.id).connection === connection && !selected.has(f.id)) : [];
-    onPick([file, ...brought], on);
-  };
+  // A press picks the row pressed and nothing else: what is picked is what the person picked
+  // (Ángel, 2026-12-30: "a mano totalmente, sin adivinar nada").
+  const toggle = (file: SourceFile) => onPick([file], !selected.has(file.id));
+  // The highlight is the row last pressed as well as the one the keys or the pointer moved to: a click
+  // that picks without moving the pointer left it on another row, and the next Enter dropped that one.
+  const [active, setActive] = useState<string | null>(null);
   // No file anywhere: the field alone says so, with no list and no foot under it.
   const bare = files.length === 0;
   return (
+    // Ark's own multiple selection, held to what is picked: every picked row is checked alike, and the
+    // highlight is the one row the keyboard or the pointer is on. What is typed stays as files are
+    // picked (`preserve`), so the list and the highlight do not move under the person.
     <Command
       collection={collection}
+      highlightedValue={active}
       inputValue={text}
+      multiple
+      onHighlightChange={(d) => setActive(d.highlightedValue)}
       onInputValueChange={(d) => onText(d.inputValue)}
       onValueChange={(d) => {
-        const file = files.find((f) => f.id === d.value[0]);
-        if (file) toggle(file);
+        const picked = new Set(d.value);
+        const file = files.find((f) => picked.has(f.id) !== selected.has(f.id));
+        if (!file) return;
+        setActive(file.id);
+        toggle(file);
       }}
+      selectionBehavior="preserve"
+      value={[...selected]}
     >
       <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : SEARCH} />
       {!bare && (
@@ -230,7 +240,7 @@ function Files({ connections, list, selected, onPick, text, onText }: AddFilesPr
                     return (
                       <CommandItem item={file} key={file.id}>
                         <Icon aria-label={selected.has(file.id) ? "Added" : undefined} aria-hidden={!selected.has(file.id)} className={selected.has(file.id) ? "text-primary" : undefined} />
-                        <span className="min-w-0 flex-1 truncate font-mono text-xs">{split(file.id).path}</span>
+                        <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.reference.slice(group.length + 1)}</span>
                         <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                           <FormatByte value={file.size} />
                         </span>

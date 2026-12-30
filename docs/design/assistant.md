@@ -55,9 +55,11 @@ request sent.
 ### A dataset's vocabulary is a file beside it
 
 A vocabulary — the kinds of thing a graph should have, a ShEx, SHACL or OWL file — is **a dataset's**,
-not the workspace's, and **a file like any other, recognised by its format**: picking data from a
-connection brings the vocabulary files that connection holds, as a card of its own the person may
-remove; a vocabulary picked on its own serves the files beside it. A connection is a storage location
+not the workspace's, and **a file like any other, recognised by its format**: the person picks it as
+they pick data, and nothing is picked for them. Picking data once brought its connection's
+vocabulary too, and Ángel (2026-12-30) read it as a click that checked two rows: the picker is by
+hand, guessing nothing. A request with data and no vocabulary gets an answer that asks for one
+(the agent's instructions), not a program written over shapes nobody gave. A connection is a storage location
 and nothing more (there is no *Vocabulary* kind of connection). `@` in the editor writes a
 vocabulary's line as a type import, `type { Shape } := io.shex("…")`, its shapes to name.
 *What would reverse it:* vocabularies that serve many datasets — then a hub of them (LOV's kind) is a

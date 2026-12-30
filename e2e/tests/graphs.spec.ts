@@ -123,8 +123,7 @@ test("the Assistant's program reaches the editor", async ({ page }) => {
   await assistant.getByRole("button", { name: "New York by bike" }).click();
   await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeVisible({ timeout: 60_000 });
   await expect(assistant.getByText("Checked", { exact: true })).toBeVisible();
-  // What the Assistant said it wrote is what the editor holds, once kept.
-  await page.getByRole("button", { name: "Keep all" }).click();
+  // What the Assistant said it wrote is what the editor holds: over an empty editor there is no diff to keep.
   const editor = page.getByRole("main").locator(".cm-content").first();
   const first = program.split("\n").find((line) => line.trim() !== "")!;
   await expect(editor).toContainText(first.trim());

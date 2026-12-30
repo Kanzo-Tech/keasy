@@ -3,12 +3,12 @@
 import dynamic from "next/dynamic";
 import { createContext, use, useEffect, useState } from "react";
 import {
-  BarChart3Icon,
-  DatabaseIcon,
+  ChartColumnIcon,
   InfoIcon,
   MessageCircleIcon,
   NetworkIcon,
-  Settings2Icon,
+  SettingsIcon,
+  SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -63,6 +63,7 @@ import { Boundary } from "@/components/boundary";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
 import { visit } from "@/lib/recents";
+import { DOCK_MIN } from "@/lib/dock";
 
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
@@ -87,8 +88,8 @@ const DashboardView = dynamic(() => import("./_parts/dashboard-view"), {
 const PANELS = [
   { id: "info", label: "Info", icon: InfoIcon },
   { id: "ask", label: "Ask", icon: MessageCircleIcon },
-  { id: "query", label: "Query", icon: DatabaseIcon },
-  { id: "settings", label: "Settings", icon: Settings2Icon },
+  { id: "query", label: "Query", icon: SquareTerminalIcon },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ] as const satisfies readonly { id: PanelId; label: string; icon: React.ComponentType }[];
 
 const PANEL_BODY: Record<PanelId, React.ComponentType> = {
@@ -100,7 +101,7 @@ const PANEL_BODY: Record<PanelId, React.ComponentType> = {
 
 const VIEWS = [
   { id: "graph", label: "Graph", icon: NetworkIcon },
-  { id: "dashboard", label: "Dashboard", icon: BarChart3Icon },
+  { id: "dashboard", label: "Dashboard", icon: ChartColumnIcon },
 ] as const satisfies readonly { id: ViewId; label: string; icon: React.ComponentType }[];
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {
@@ -225,15 +226,17 @@ function Workspace({ id }: { id: string }) {
     >
     <GraphRoot look={look} sim={sim} title={title} {...placement}>
       <HeaderEnd>
-        {/* Switching to the dashboard closes the dock: a dashboard is judged at full width. Reopen it
-            from the footer strip. */}
+        {/* Switching views keeps the dock as it is — its panel, its width, an Ask conversation — since
+            the reader opened it to work beside either view. It was closed for the dashboard, which a
+            reader with Ask open lost on every switch. A link to `?view=dashboard` alone still opens it
+            collapsed (`defaultPanel`). */}
         <ToggleGroup
           aria-label="View"
           multiple={false}
           onValueChange={(d) => {
             const next = d.value[0] as ViewId | undefined;
             if (!next) return;
-            setDiscover(next === "graph" ? { view: next } : { view: next, panel: "none" });
+            setDiscover({ view: next });
           }}
           size="sm"
           spacing={2}
@@ -272,7 +275,8 @@ function Workspace({ id }: { id: string }) {
           onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
           panels={[
             { id: "canvas", minSize: 40 },
-            { id: "dock", minSize: 18, collapsible: true, collapsedSize: 0 },
+            // A dock is never narrower than its composer needs (DOCK_MIN), whatever the window.
+            { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
           ]}
           size={panelOpen ? sizes : [100, 0]}
         >

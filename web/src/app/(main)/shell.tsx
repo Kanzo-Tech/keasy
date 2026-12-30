@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSession } from "@kanzo-tech/auth";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, GalleryVerticalEnd, Loader2, LogOut, Search, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, GalleryVerticalEnd, LogOut, Search, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   AlertDialog,
@@ -47,6 +47,7 @@ import {
   SidebarTrigger,
   useSidebar,
   SidebarProvider,
+  Spinner,
 } from "@kanzo-tech/ui";
 
 import { Link } from "@kanzo-tech/navigation/next";
@@ -292,7 +293,7 @@ function WorkspaceButton({
       <SidebarIdentity collapsed={collapsed} responsive>
         <SidebarIdentityIcon>
           {switching ? (
-            <Loader2 className="animate-spin" />
+            <Spinner />
           ) : logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- an operator-declared URL, not a bundled asset
             <img alt="" className="size-full object-contain" src={logo} />

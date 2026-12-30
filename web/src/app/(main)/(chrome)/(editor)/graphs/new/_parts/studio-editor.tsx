@@ -12,7 +12,7 @@ import {
   Show,
 } from "@kanzo-tech/ui";
 import { CodeEditor, mergeControls } from "@kanzo-tech/ui/editor";
-import { getChunks, unifiedMergeView } from "@codemirror/merge";
+import { getChunks, getOriginalDoc, unifiedMergeView } from "@codemirror/merge";
 import { fossil, uncheckedDiagnostic } from "@fossil-lang/codemirror-fossil";
 import { lintGutter, linter } from "@codemirror/lint";
 import { StateEffect } from "@codemirror/state";
@@ -36,6 +36,11 @@ export interface EditorApi {
   insert: (text: string) => void;
   /** Puts the caret at a zero-based line and character and scrolls it into view. */
   reveal: (line: number, character: number) => void;
+  /**
+   * The program the review is against, with the chunks kept so far in it (`@codemirror/merge`'s
+   * `getOriginalDoc`); none, no review.
+   */
+  reviewed: () => string | null;
 }
 
 /**
@@ -168,6 +173,7 @@ export function StudioEditor({
 
   const editor = useMemo<EditorApi>(
     () => ({
+      reviewed: () => (view && getChunks(view.state) ? getOriginalDoc(view.state).toString() : null),
       insert: (text) => {
         const v = view;
         if (!v) return;

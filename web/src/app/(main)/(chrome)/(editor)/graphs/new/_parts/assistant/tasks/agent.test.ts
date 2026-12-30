@@ -133,6 +133,41 @@ describe("the Assistant", () => {
 
   it("says when there is no program, so the example is not taken for it", () => {
     expect(programNow("  \n")).toMatch(/There is no program yet/);
-    expect(programNow("x := io.csv(\"a.csv\")\n")).toMatch(/^The person's program as it is now:\n```fossil\nx := io.csv/);
+    expect(programNow("x := io.csv(\"a.csv\")\n")).toMatch(/^The program in the editor now, as the person left it\./);
+  });
+
+  it("asks from the editor's text and its errors, not the program it wrote last, when the person changed it since", async () => {
+    // Ángel's case (2026-12-30): fixed by the Assistant, broken again by hand and not saved, then
+    // "fix it again" — answered that its last version already passed, from the transcript.
+    const model = scriptedModel({ turns: [{ once: true, reply: { text: "Fixed." } }] } as never);
+    const transport = assistantTransport({
+      model,
+      check: async (text) => {
+        program.update(text);
+        return { diagnostics: await program.diagnostics(), columns: {} };
+      },
+      script: () => BROKEN,
+      read: async () => CONTEXT,
+    });
+    const before: UIMessage[] = [
+      { id: "1", role: "user", parts: [{ type: "text", text: "Map the mounts" }] },
+      {
+        id: "2",
+        role: "assistant",
+        parts: [
+          { type: "tool-write", toolCallId: "w", state: "output-available", input: { program: WRITTEN }, output: { ok: true } },
+          { type: "text", text: "Done." },
+        ],
+      } as UIMessage,
+      { id: "3", role: "user", parts: [{ type: "text", text: "Fix it again" }] },
+    ];
+    const stream = await transport.sendMessages({ trigger: "submit-message", chatId: "c", messageId: undefined, abortSignal: undefined, messages: before });
+    await Array.fromAsync(stream as unknown as AsyncIterable<UIMessageChunk>);
+    const told = promptOf(model.doStreamCalls[0] as never);
+    const asked = told.slice(told.lastIndexOf("Fix it again"));
+    expect(asked).toContain(BROKEN.trim());
+    expect(asked).toMatch(/fossil's errors in it:\nLine \d+: /);
+    // The transcript the person keeps is not written to.
+    expect(before[2]!.parts).toHaveLength(1);
   });
 });

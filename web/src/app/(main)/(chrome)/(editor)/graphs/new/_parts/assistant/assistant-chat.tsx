@@ -163,7 +163,6 @@ function AssistantOn({
   onRestore,
   onStarted,
   opening = false,
-  pending,
 }: {
   model: LanguageModel;
   program: FossilProgram;
@@ -176,8 +175,6 @@ function AssistantOn({
   onRestore: (program: string) => void;
   /** Whether the conversation has a message yet: a new one has nothing to start again from. */
   onStarted?: (started: boolean) => void;
-  /** What waits on the reader above the composer: the change to keep or undo, whole. */
-  pending?: ReactNode;
   /** New graph's opening: the chat alone in the page, its composer and examples in the middle. */
   opening?: boolean;
 }) {
@@ -239,20 +236,15 @@ function AssistantOn({
   const started = chat.messages.length > 0;
   useEffect(() => onStarted?.(started), [started, onStarted]);
 
-  const vocabularies = useMemo(() => new Set([...files.values()].filter((f) => f.vocabulary).map((f) => f.id)), [files]);
-  // `@` names any file the + lists, by where it is, and picks it as the + does: with its connection's
-  // vocabulary when it is data, the two being one dataset.
+  // `@` names any file the + lists, by where it is, and picks that file alone, as the + does.
   const every = useSourceFiles(sources, list);
   const mentions = useMemo(() => every.map((f) => ({ value: f.id, label: f.reference })), [every]);
   const mention = useCallback(
     (id: string) => {
       const file = every.find((f) => f.id === id);
-      if (!file) return;
-      const connection = id.slice(0, id.indexOf(":"));
-      const brought = file.vocabulary ? [] : every.filter((f) => f.vocabulary && f.id.startsWith(`${connection}:`) && !files.has(f.id));
-      pick([file, ...brought], true);
+      if (file) pick([file], true);
     },
-    [every, files, pick],
+    [every, pick],
   );
   const starts = (
     <Starts
@@ -293,14 +285,13 @@ function AssistantOn({
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
-          <SourceBar onDrop={drop} selected={new Set(files.keys())} vocabularies={vocabularies} />
+          <SourceBar onDrop={drop} picked={[...files.values()]} />
         </>
       }
       label={() => "Writing the program"}
       mentions={mentions}
       onMention={mention}
       outcome={outcomeOf}
-      pending={pending}
       tools={{ write: writeStep(chat.messages, program) }}
       translations={{
         placeholder: "Describe the graph, or a change to the program…",
@@ -364,7 +355,7 @@ function Starts({
               size="sm"
               variant="outline"
             >
-              {starting === example.folder ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
+              {starting === example.folder ? <Spinner /> : <example.icon aria-hidden />}
               {example.title}
             </Button>
           ))}

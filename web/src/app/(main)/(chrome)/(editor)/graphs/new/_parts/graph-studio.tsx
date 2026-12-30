@@ -55,6 +55,7 @@ import { everyFile } from "./sources";
 import { type EditorApi, type Review, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
 import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { DOCK_MIN } from "@/lib/dock";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
  *  a pause, short enough that leaving the tab does not lose a paragraph. */
@@ -387,7 +388,6 @@ function Studio({
   }, [store.documents]);
   // A change arrives as the editor's text, with the program before it under review as a diff.
   const [review, setReview] = useState<Review | null>(null);
-  const [toReview, setToReview] = useState(0);
   // Once a message is sent, the screen is no longer New graph's opening.
   const [started, setStarted] = useState(false);
   // New graph opens on the Assistant alone, large, as it did before the editor (Claude's own opening):
@@ -395,20 +395,20 @@ function Studio({
   // opens the editor beside it; it is the same chat in the same place, so a reply under way goes on.
   const [writing, setWriting] = useState(false);
   const opening = !draft && !conversation.resumed && !started && !writing && store.script.trim() === "";
-  const onChange = useCallback((change: Change) => {
-    setAsked(true);
-    setToReview(1);
-    setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
-    useGraphEditorStore.getState().setScript(change.text);
-  }, []);
+  // A change over one still under review adds to it, as Zed's do until kept or rejected: the diff stays
+  // against the program before both, less the chunks already kept.
+  const onChange = useCallback(
+    (change: Change) => {
+      setAsked(true);
+      setReview({ original: editor?.reviewed() ?? change.original, onChunks: (n) => n === 0 && setReview(null) });
+      useGraphEditorStore.getState().setScript(change.text);
+    },
+    [editor],
+  );
   const onRestore = useCallback((program: string) => {
     setReview(null);
     useGraphEditorStore.getState().setScript(program);
   }, []);
-  // The whole change at once, as Zed's agent panel offers above its message editor beside each chunk's
-  // own in the editor: kept, the diff goes and the text stays; undone, the program is what it was.
-  const keepAll = useCallback(() => setReview(null), []);
-  const undoAll = useCallback(() => review && onRestore(review.original), [review, onRestore]);
   const script = useCallback(() => useGraphEditorStore.getState().script, []);
   const back = draft ? { href: `/graphs/${draft.id}`, label: `Back to the ${lower(WORDS.graph)}` } : { href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` };
   const open = dock !== null;
@@ -423,11 +423,11 @@ function Studio({
           onValueChange: store.setName,
           placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
           error: nameError ?? (folderError ? `Its folder ${folderError}` : null),
-          unsaved: dirty,
           edit: naming,
           onEditChange: setNaming,
         }}
       >
+        {/* Save says whether there is anything to save (Ángel, 2026-12-30: no dot by the name). */}
         {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
             where the blocker is fixed. */}
         <Button disabled={!savable} onClick={save} size="sm" variant="outline">
@@ -465,7 +465,7 @@ function Studio({
         onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
         panels={[
           { id: "editor", minSize: 40, collapsible: true, collapsedSize: 0 },
-          { id: "dock", minSize: 24, collapsible: true, collapsedSize: 0 },
+          { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
         ]}
         size={opening ? [0, 100] : open ? sizes : [100, 0]}
       >
@@ -508,22 +508,6 @@ function Studio({
                   onRestore={onRestore}
                   onStarted={setStarted}
                   opening={opening}
-                  pending={
-                    review && (
-                      // Wraps rather than truncates: in a narrow dock the buttons go to a line of their own.
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-3 py-1.5 text-sm">
-                        <span>{toReview === 1 ? "1 change to review" : `${toReview} changes to review`}</span>
-                        <div className="ms-auto flex items-center gap-2">
-                          <Button onClick={undoAll} size="sm" variant="ghost">
-                            Undo all
-                          </Button>
-                          <Button onClick={keepAll} size="sm" variant="outline">
-                            Keep all
-                          </Button>
-                        </div>
-                      </div>
-                    )
-                  }
                   program={fossilProgram}
                   script={script}
                 />

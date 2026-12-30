@@ -18,8 +18,8 @@ dev: ## Start or rebuild the dev stack, and wait until the web answers behind th
 	docker compose up -d --build --wait --wait-timeout 1800
 	@echo "keasy: http://acme.localhost:3000"
 
-seed: ## Fetch every dev seed's data (infra/dev/{demos,examples}/*/fetch.sh, checksummed) for the next `make dev` to upload
-	sh infra/dev/seed.sh
+seed: ## Fetch every dev seed's data (infra/dev/{demos,examples}/*/fetch.sh, checksummed) for the next `make dev` to upload; SEEDS="a b" fetches those alone
+	sh infra/dev/seed.sh $(SEEDS)
 
 clean: ## Nuclear reset: remove containers, volumes, images
 	docker compose --profile faults down -v --rmi local --remove-orphans

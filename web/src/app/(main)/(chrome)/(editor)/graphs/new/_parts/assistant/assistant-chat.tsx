@@ -23,7 +23,7 @@ import { ModelPicker, NoModel } from "@/components/model-picker";
 import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
 import { listChildren } from "../use-sources";
 import { contextReader } from "./read";
-import { AddFiles, SourceBar, useSourceFiles } from "./source-bar";
+import { AddFiles, SourceBar, useSourceFiles, withVocabularies, without } from "./source-bar";
 import { assistantTransport, type Change, type Check, type Files, type Refused, type Written } from "./tasks/agent";
 
 /** The change a message carries, when the agent wrote one fossil checked clean. */
@@ -180,19 +180,19 @@ function AssistantOn({
 }) {
   // The files picked for the next request, by id.
   const [files, setFiles] = useState<ReadonlyMap<string, SourceFile>>(new Map());
+  // The vocabularies the person took off the row: not brought back.
+  const declined = useRef(new Set<string>());
   const pick = useCallback(
     (some: readonly SourceFile[], on: boolean) =>
-      setFiles((prev) => {
-        const next = new Map(prev);
-        for (const f of some) {
-          if (on) next.set(f.id, f);
-          else next.delete(f.id);
-        }
-        return next;
-      }),
+      setFiles((prev) => (on ? new Map([...prev, ...some.map((f) => [f.id, f] as const)]) : without(prev, some.map((f) => f.id)))),
     [],
   );
-  const drop = useCallback((ids: readonly string[]) => setFiles((prev) => new Map([...prev].filter(([id]) => !ids.includes(id)))), []);
+  const drop = useCallback((ids: readonly string[]) => {
+    setFiles((prev) => {
+      for (const id of ids) if (prev.get(id)?.vocabulary) declined.current.add(id);
+      return without(prev, ids);
+    });
+  }, []);
   const list = useCallback((node: SourceBranch) => listChildren(node, formats), [formats]);
   const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
 
@@ -243,13 +243,11 @@ function AssistantOn({
   const mention = useCallback(
     (id: string) => {
       const file = every.find((f) => f.id === id);
-      if (!file) return;
-      const connection = id.slice(0, id.indexOf(":"));
-      const brought = file.vocabulary ? [] : every.filter((f) => f.vocabulary && f.id.startsWith(`${connection}:`) && !files.has(f.id));
-      pick([file, ...brought], true);
+      if (file) setFiles((prev) => withVocabularies(new Map([...prev, [file.id, file]]), every, declined.current));
     },
-    [every, files, pick],
+    [every],
   );
+  const complete = useCallback(() => setFiles((prev) => withVocabularies(prev, every, declined.current)), [every]);
   const starts = (
     <Starts
       connections={sources}
@@ -288,7 +286,7 @@ function AssistantOn({
       empty={starts}
       header={
         <>
-          <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
+          <AddFiles connections={sources} list={list} onClose={complete} onPick={pick} selected={new Set(files.keys())} />
           <SourceBar onDrop={drop} picked={[...files.values()]} />
         </>
       }

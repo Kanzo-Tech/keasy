@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSuspenseQueries } from "@tanstack/react-query";
 // eslint-disable-next-line no-restricted-imports -- `@`'s list is optional: the composer works before it, and a listing that fails is the ⌘K page's to show
@@ -50,6 +50,31 @@ const split = (id: string) => {
   const colon = id.indexOf(":");
   return { connection: id.slice(0, colon), path: id.slice(colon + 1) };
 };
+
+type Picked = ReadonlyMap<string, SourceFile>;
+const connectionOf = (f: SourceFile) => split(f.id).connection;
+
+/**
+ * `picked` with each connection's vocabulary beside its data, as the picker closes or `@` names a
+ * file: the two are one dataset. Not where the person picked a vocabulary of that connection
+ * already, nor one they took off the row (`declined`). Ángel (2026-12-30): brought the moment a CSV
+ * was pressed, it read as a second row the click had checked by mistake.
+ */
+export function withVocabularies(picked: Picked, every: readonly SourceFile[], declined: ReadonlySet<string>): Picked {
+  const files = [...picked.values()];
+  const wanting = new Set(files.filter((f) => !f.vocabulary).map(connectionOf));
+  for (const f of files) if (f.vocabulary) wanting.delete(connectionOf(f));
+  const brought = every.filter((f) => f.vocabulary && wanting.has(connectionOf(f)) && !declined.has(f.id));
+  return brought.length === 0 ? picked : new Map([...picked, ...brought.map((f) => [f.id, f] as const)]);
+}
+
+/** `picked` less `ids`, and less the vocabulary of a connection whose data all went with them: none is left alone. */
+export function without(picked: Picked, ids: readonly string[]): Picked {
+  const kept = [...picked.values()].filter((f) => !ids.includes(f.id));
+  const before = new Set([...picked.values()].filter((f) => !f.vocabulary).map(connectionOf));
+  const after = new Set(kept.filter((f) => !f.vocabulary).map(connectionOf));
+  return new Map(kept.filter((f) => !(f.vocabulary && before.has(connectionOf(f)) && !after.has(connectionOf(f)))).map((f) => [f.id, f] as const));
+}
 
 /**
  * In the composer's row above the field, after the **+**: what is picked, each an `Attachment` —
@@ -120,7 +145,10 @@ async function filesUnder(node: SourceBranch, list: SourceBarProps["list"]): Pro
   return nested.flat();
 }
 
-export type AddFilesProps = Pick<SourceBarProps, "connections" | "list" | "selected" | "onPick">;
+export type AddFilesProps = Pick<SourceBarProps, "connections" | "list" | "selected" | "onPick"> & {
+  /** The page closed, by Done or esc: what is picked is complete. */
+  onClose?: () => void;
+};
 
 /** The ⌘K page *Add from a connection* is: the same page Import RDF opens, over the files fossil reads. */
 const PAGE = "add-from-a-connection";
@@ -131,7 +159,7 @@ const PAGE = "add-from-a-connection";
  * page stays open as files are picked; **Done** closes it. Data picked brings its connection's
  * vocabulary with it: the two are one dataset.
  */
-export function AddFiles({ connections, list, selected, onPick }: AddFilesProps) {
+export function AddFiles({ connections, list, selected, onPick, onClose }: AddFilesProps) {
   // Arrived from a connection just made (`?connection=`): the page opens on its files. Outside the
   // router (a test) there are no params.
   const opening = useSearchParams()?.get("connection") ?? null;
@@ -155,7 +183,7 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
         {/* What is typed is the page's, not the list's: typed while the connections are listed, it
             searches them when they arrive. */}
         <Suspense fallback={<Listing onText={setText} text={text} />}>
-          <Files connections={connections} list={list} onPick={onPick} onText={setText} selected={selected} text={text} />
+          <Files connections={connections} list={list} onClose={onClose} onPick={onPick} onText={setText} selected={selected} text={text} />
         </Suspense>
       </PalettePage>
     </>
@@ -181,7 +209,7 @@ function Listing({ text, onText }: Search) {
 }
 
 /** The page's list: every readable file of every connection, found by its connection, folder or name. */
-function Files({ connections, list, selected, onPick, text, onText }: AddFilesProps & Search) {
+function Files({ connections, list, selected, onPick, onClose, text, onText }: AddFilesProps & Search) {
   const listings = useSuspenseQueries({ queries: connections.map((c) => filesQuery(c, list)) });
   const files = useMemo(() => listings.flatMap((l) => l.data), [listings]);
   const found = useMemo(() => {
@@ -198,13 +226,10 @@ function Files({ connections, list, selected, onPick, text, onText }: AddFilesPr
       }),
     [found],
   );
-  const toggle = (file: SourceFile) => {
-    const on = !selected.has(file.id);
-    const connection = split(file.id).connection;
-    const brought =
-      on && !file.vocabulary ? files.filter((f) => f.vocabulary && split(f.id).connection === connection && !selected.has(f.id)) : [];
-    onPick([file, ...brought], on);
-  };
+  // A press picks the row pressed, and only it; the vocabulary joins as the page closes.
+  const toggle = (file: SourceFile) => onPick([file], !selected.has(file.id));
+  const closed = useEffectEvent(() => onClose?.());
+  useEffect(() => () => closed(), []);
   // The highlight is the row last pressed as well as the one the keys or the pointer moved to: a click
   // that picks without moving the pointer left it on another row, and the next Enter dropped that one.
   const [active, setActive] = useState<string | null>(null);

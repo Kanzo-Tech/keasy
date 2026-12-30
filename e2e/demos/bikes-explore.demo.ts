@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { ChartHarness, FilterBarHarness } from "@kanzo-tech/testing";
+import type { FilterBarHarness } from "@kanzo-tech/testing";
 
 import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { scriptModel } from "../support/model";
@@ -66,25 +66,19 @@ const READING = {
 };
 
 /**
- * Where the electric brush starts so that its chip reads 80, found off camera. A drag lands on whole
- * pixels, about a fifth of a point of share each here, so 80 asked for read 79.9 (rehearsal,
- * 2026-12-30). Brushed, read, cleared and moved by what it missed, up to four times, until the chip's
- * low end is 80.0, or failing that the nearest at or past 80 (80.1, 80.2): never under it.
+ * Where the electric brush starts: a pixel past 80. A drag lands on whole pixels, about a fifth of a
+ * point of share each here, so 80 asked for read 79.9 (rehearsal, 2026-12-30); a pixel on, the chip
+ * reads 80.0 to 80.2. The take checks it reads 80.0 to 80.3: under 80 the brush keeps stations under
+ * four in five, past 80.3 it starts to drop the five Ask names — W 48 St and W 51 St & Rockefeller
+ * Plaza are at 80.4. From 80.0 to 80.3, with the high end 99.5 to 100, it keeps 711 to 739 stations,
+ * 211 to 213 of them from 2020, and the same five.
  */
-async function calibrate(chart: ChartHarness, bar: FilterBarHarness): Promise<number> {
-  let start = 80;
-  let best = Number.NaN;
-  for (let tries = 0; tries < 4; tries++) {
-    await chart.brush({ x: [start, 100] });
-    const chip = (await bar.chips()).find((c) => /\belectric\b/.test(c)) ?? "";
-    const low = Number(/(\d+(?:\.\d+)?)\s*[–-]/.exec(chip)?.[1] ?? Number.NaN);
-    await bar.remove("electric");
-    if (low >= 80 && !(best <= low)) best = start;
-    if (low === 80) return start;
-    start += 80 - low + (low < 80 ? 0.02 : -0.02);
-  }
-  if (Number.isNaN(best)) throw new Error("the electric brush never started at 80 or past it");
-  return best;
+const START = 80.2;
+
+/** The low end of the electric chip, `station.electric 80.1 – 99.7`; NaN with no such chip. */
+async function electricFrom(bar: FilterBarHarness): Promise<number> {
+  const chip = (await bar.chips()).find((c) => /\belectric\b/.test(c)) ?? "";
+  return Number(/(\d+(?:\.\d+)?)\s*[–-]/.exec(chip)?.[1] ?? Number.NaN);
 }
 
 /** What the filters keep, as a number. */
@@ -123,16 +117,10 @@ demo("bikes-explore", "Explore over New York's bike share: a brush, a click, the
     await discover.view("Dashboard");
     const dashboard = await discover.dashboard();
     await dashboard.settled();
-    const bar = await discover.filters();
-    // Off camera: where the brush starts for its chip to read 80; the page is left unfiltered.
-    const start = await calibrate(await (await dashboard.tile("Count by station.electric")).chart(), bar);
-    await page.mouse.move(8, 8);
-    await expect.poll(() => discover.kept()).toBe("2,393");
-    await dashboard.settled();
-    return { discover, graph, dashboard, ask, bar, start };
+    return { discover, graph, dashboard, ask, bar: await discover.filters() };
   },
 
-  steps: ({ discover, graph, dashboard, ask, bar, start }, { page }) => {
+  steps: ({ discover, graph, dashboard, ask, bar }, { page }) => {
     /** What step 3 kept, for step 4 to find again on the map. */
     let both = Number.NaN;
     return [
@@ -142,19 +130,21 @@ demo("bikes-explore", "Explore over New York's bike share: a brush, a click, the
       },
       {
         subtitle: "Brush the stations where 4 in 5 rides are electric",
-        // To 100, which the brush inverts to 99.9: the 6 stations at 100 % stay out (733 of 739). Past
-        // it the brush reaches the axis's end and its chip reads a share over 100 (100.8), which no
-        // take should show; a histogram brush held to its data is kanzo-ui's to decide.
+        // To 100, which the brush inverts to a little under it (99.7 in the rehearsal): the 6 stations
+        // at 100 % stay out. Past it the brush reaches the axis's end and its chip reads a share over 100
+        // (100.8), which no take should show; a histogram brush held to its data is kanzo-ui's to decide.
         async action() {
           const chart = await (await dashboard.tile("Count by station.electric")).chart();
-          await chart.brush({ x: [start, 100] });
+          await chart.brush({ x: [START, 100] });
           // Off the chart, so its tip does not float over the steps after.
           await page.mouse.move(8, 8);
         },
-        // 733 at 80 exactly; the share runs in tenths, so an edge a pixel off reads 675–823 (81 or 79).
+        // From 80.0 to 80.3 (`START`), to 99.5–100: 711 to 739 kept.
         async check() {
-          await expect.poll(() => kept(discover)).toBeGreaterThanOrEqual(675);
-          expect(await kept(discover)).toBeLessThanOrEqual(823);
+          await expect.poll(() => electricFrom(bar)).toBeGreaterThanOrEqual(80);
+          expect(await electricFrom(bar)).toBeLessThanOrEqual(80.3);
+          await expect.poll(() => kept(discover)).toBeGreaterThanOrEqual(711);
+          expect(await kept(discover)).toBeLessThanOrEqual(739);
           await dashboard.settled();
         },
       },

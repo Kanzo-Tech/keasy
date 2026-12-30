@@ -7,12 +7,11 @@ import { createListCollection } from "@ark-ui/react/collection";
 import {
   Database,
   FileInput,
-  Home,
+  House,
   Network,
   Plus,
-  Settings2,
+  Settings,
   Upload,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -219,10 +218,10 @@ function useEntries(): Entry[] {
             { value: "new:connection", label: "New connection", group: "Create", to: { href: "/connections/new" }, icon: Plus },
           ]
         : []),
-      go("Dashboard", "/", Home),
-      go(WORDS.graphs, "/graphs", Workflow),
+      go("Dashboard", "/", House),
+      go(WORDS.graphs, "/graphs", Network),
       go("Connections", "/connections", Database),
-      go("Settings", "/settings", Settings2),
+      go("Settings", "/settings", Settings),
     ];
   }, [graphs, connections, editor]);
 }
@@ -345,7 +344,7 @@ function UploadTargets() {
           <CommandList>
             {found.map((item) => (
               <CommandItem item={item} key={item.value}>
-                {item.value === TURN_ON.value ? <Settings2 aria-hidden /> : <Database aria-hidden />}
+                {item.value === TURN_ON.value ? <Settings aria-hidden /> : <Database aria-hidden />}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.url && <span className="shrink-0 truncate font-mono text-muted-foreground text-xs">{item.url}</span>}
               </CommandItem>

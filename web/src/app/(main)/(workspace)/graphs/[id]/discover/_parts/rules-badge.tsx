@@ -1,7 +1,7 @@
 "use client";
 
 import type * as React from "react";
-import { EllipsisIcon, RotateCwIcon, ShieldCheckIcon, SquareIcon, UploadIcon } from "lucide-react";
+import { EllipsisIcon, RotateCcwIcon, ShieldCheckIcon, SquareIcon, UploadIcon } from "lucide-react";
 import {
   Button,
   cn,
@@ -89,7 +89,7 @@ export function RulesBadge() {
 function Badge({ children, stale }: { children: string; stale?: Stale }) {
   return (
     <FindingsBadge className={cn("gap-1", stale && "border-dashed opacity-70")} data-stale={stale} size="sm" title={stale && STALE[stale]}>
-      <ShieldCheckIcon aria-hidden className="size-3" />
+      <ShieldCheckIcon aria-hidden />
       {children}
       {stale && <span className="sr-only">, out of date</span>}
     </FindingsBadge>
@@ -325,7 +325,7 @@ function RulesHeader({ saved, count, can_manage, refused, check, conforms }: Rul
             </IconButton>
           ) : (
             <IconButton label={checked ? "Check again" : "Check"} onClick={() => void check.check()}>
-              <RotateCwIcon />
+              <RotateCcwIcon />
             </IconButton>
           ))}
         <Menu>

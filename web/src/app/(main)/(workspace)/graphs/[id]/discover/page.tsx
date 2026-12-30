@@ -3,12 +3,12 @@
 import dynamic from "next/dynamic";
 import { createContext, use, useEffect, useState } from "react";
 import {
-  BarChart3Icon,
-  DatabaseIcon,
+  ChartColumnIcon,
   InfoIcon,
   MessageCircleIcon,
   NetworkIcon,
-  Settings2Icon,
+  SettingsIcon,
+  SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -88,8 +88,8 @@ const DashboardView = dynamic(() => import("./_parts/dashboard-view"), {
 const PANELS = [
   { id: "info", label: "Info", icon: InfoIcon },
   { id: "ask", label: "Ask", icon: MessageCircleIcon },
-  { id: "query", label: "Query", icon: DatabaseIcon },
-  { id: "settings", label: "Settings", icon: Settings2Icon },
+  { id: "query", label: "Query", icon: SquareTerminalIcon },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ] as const satisfies readonly { id: PanelId; label: string; icon: React.ComponentType }[];
 
 const PANEL_BODY: Record<PanelId, React.ComponentType> = {
@@ -101,7 +101,7 @@ const PANEL_BODY: Record<PanelId, React.ComponentType> = {
 
 const VIEWS = [
   { id: "graph", label: "Graph", icon: NetworkIcon },
-  { id: "dashboard", label: "Dashboard", icon: BarChart3Icon },
+  { id: "dashboard", label: "Dashboard", icon: ChartColumnIcon },
 ] as const satisfies readonly { id: ViewId; label: string; icon: React.ComponentType }[];
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {

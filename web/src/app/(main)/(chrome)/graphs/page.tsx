@@ -2,17 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Import, Network } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  Badge,
-  SectionBody,
-  SectionRoot,
-} from "@kanzo-tech/ui";
+import { Badge, SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { $api, type Schemas } from "@/lib/api/client";
@@ -21,6 +11,7 @@ import { hasRunningGraphs, pollWhile, runProblem, STATUS } from "@/lib/graphs";
 import { blocked } from "@/lib/permissions";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { BlockedMenuItem } from "@/components/blocked";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { createdByColumn, nameColumn } from "@/components/resource-columns";
 import { ResourceList } from "@/components/resource-list";
 import { formatGraphDuration } from "@/lib/ui/format";
@@ -102,23 +93,13 @@ export default function GraphsPage() {
           noun={lower(WORDS.graphs)}
           query={{ ...$api.queryOptions("get", "/v1/graphs"), refetchInterval: pollWhile(hasRunningGraphs) }}
         />
-        <AlertDialog onOpenChange={(d) => !d.open && setDeleting(null)} open={deleting !== null}>
-          <AlertDialogContent size="sm">
-            <AlertDialogHeader
-              description={`${deleting?.name ?? deleting?.id ?? ""} and its record go. Its ${lower(WORDS.output)} stays in ${lower(WORDS.storage)}.`}
-              title={`Delete this ${lower(WORDS.graph)}?`}
-            />
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => deleting && deleteGraph({ params: { path: { id: deleting.id } } })}
-                variant="destructive"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDelete
+          description={(g) => `${g.name ?? g.id} and its record go. Its ${lower(WORDS.output)} stays in ${lower(WORDS.storage)}.`}
+          onClose={() => setDeleting(null)}
+          onDelete={(g) => deleteGraph({ params: { path: { id: g.id } } })}
+          target={deleting}
+          title={`Delete this ${lower(WORDS.graph)}?`}
+        />
       </SectionBody>
     </SectionRoot>
   );

@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { DiscoverPage } from "../support/app";
 import { mapping } from "../support/seeds";
-import { api, createGraph } from "../support/stack/api";
+import { api, CONNECTIONS, createGraph, EXAMPLES } from "../support/stack/api";
 import { demo } from "./record";
 
 /**
@@ -12,6 +12,14 @@ import { demo } from "./record";
  */
 demo("housing-build", "Three INE tables become a graph of Spain's empty homes", {
   async arrange({ page }) {
+    // Its program reads the suite's examples connection, which the demos' setup does not declare
+    // (support/stack/connections.setup.ts): this one take declares it, and a recording of it leaves
+    // it in the workspace. 409: declared before.
+    const examples = CONNECTIONS.find((c) => c.name === EXAMPLES)!;
+    const status = await api(page)
+      .POST("/v1/connections", { body: examples })
+      .then(() => 201, (refused: { status?: number }) => refused.status);
+    expect([201, 409], EXAMPLES).toContain(status);
     // A draft holding the example's mapping, made off camera: the take starts in the editor, the
     // fossil program on screen, as a user who wrote it would see it.
     const id = await createGraph(page, { draft: true, name: "Demo · Spanish housing", script: mapping("housing") });

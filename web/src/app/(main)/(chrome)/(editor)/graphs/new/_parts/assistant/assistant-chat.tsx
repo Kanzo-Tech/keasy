@@ -236,7 +236,6 @@ function AssistantOn({
   const started = chat.messages.length > 0;
   useEffect(() => onStarted?.(started), [started, onStarted]);
 
-  const vocabularies = useMemo(() => new Set([...files.values()].filter((f) => f.vocabulary).map((f) => f.id)), [files]);
   // `@` names any file the + lists, by where it is, and picks it as the + does: with its connection's
   // vocabulary when it is data, the two being one dataset.
   const every = useSourceFiles(sources, list);
@@ -290,7 +289,7 @@ function AssistantOn({
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
-          <SourceBar onDrop={drop} selected={new Set(files.keys())} vocabularies={vocabularies} />
+          <SourceBar onDrop={drop} picked={[...files.values()]} />
         </>
       }
       label={() => "Writing the program"}

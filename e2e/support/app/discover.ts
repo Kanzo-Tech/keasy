@@ -67,6 +67,11 @@ export class DiscoverPage extends ComponentHarness {
     await this.env.getHarness(DiscoverPage.docked(panel));
   }
 
+  /** Closes the dock, whichever panel is up: the view takes the page's width. */
+  async closeDock(): Promise<void> {
+    await (await this.dock()).close();
+  }
+
   /** The canvas of the Graph view. */
   graph(): Promise<GraphCanvasHarness> {
     return this.env.getHarness(GraphCanvasHarness);

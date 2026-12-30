@@ -63,6 +63,7 @@ import { Boundary } from "@/components/boundary";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
 import { visit } from "@/lib/recents";
+import { DOCK_MIN } from "@/lib/dock";
 
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
@@ -272,7 +273,8 @@ function Workspace({ id }: { id: string }) {
           onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
           panels={[
             { id: "canvas", minSize: 40 },
-            { id: "dock", minSize: 18, collapsible: true, collapsedSize: 0 },
+            // A dock is never narrower than its composer needs (DOCK_MIN), whatever the window.
+            { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
           ]}
           size={panelOpen ? sizes : [100, 0]}
         >

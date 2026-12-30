@@ -55,6 +55,7 @@ import { everyFile } from "./sources";
 import { type EditorApi, type Review, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
 import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { DOCK_MIN } from "@/lib/dock";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
  *  a pause, short enough that leaving the tab does not lose a paragraph. */
@@ -465,7 +466,7 @@ function Studio({
         onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
         panels={[
           { id: "editor", minSize: 40, collapsible: true, collapsedSize: 0 },
-          { id: "dock", minSize: 24, collapsible: true, collapsedSize: 0 },
+          { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
         ]}
         size={opening ? [0, 100] : open ? sizes : [100, 0]}
       >

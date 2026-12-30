@@ -65,7 +65,7 @@ buyers="78e0f1690f2c9db4f0ea96dcfb8babfbb9eca9d4c0b7e8e91173befe1ebd6b03"
 # the Transition; until 1986 its prices are those of the capital's area (Banco Hipotecario), from
 # 1987 Spain's (the OECD's metadata).
 oecd_url="https://sdmx.oecd.org/public/rest/data/OECD.ECO.MPD,DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES,1.0/ESP.Q..?dimensionAtObservation=AllDimensions&format=csvfilewithlabels"
-oecd="f0c5c12751b7c7a020497c5b1da50d8da362ece1a113669eeff309de058c6590"
+oecd="49216383333bbb84263b1ef6cd9b98cf9a430e17f186e1acca5ec0a475315c0c"
 # Notariado (Centro de Información Estadística del Notariado), the annex of its December 2025 report:
 # a year's home sales notarised and a year's mortgage loans notarised to buy a home, Spain and its
 # communities, 2007 to 2025 (2025 provisional). The share of sales that took such a loan is the one
@@ -77,7 +77,7 @@ notaries="26d909cb7d5adac16d36674b4075c3b79a028b1e8b75f4a4272f526dc4655009"
 # share of that household's income the first year's payments take on a standard loan of 80 % of its
 # value. The bank's own measure, of a household and not a worker: the one that reaches before 2000.
 indicators_url="https://www.bde.es/webbe/es/estadisticas/compartido/datos/csv/si_1_5.csv"
-indicators="69e1177419208bf0f12b6105fb3f1dbc632d47194011f8231b1611527abf6c4f"
+indicators="d337c853fd5d5e659a974c6523a912a43ea432653a475c21d0e7fcf19b82b24f"
 # What the derivation below writes from those: 19 regions, their years, Spain's years.
 regions_json="74b3ac3ecd5d03e4cd78bcbdc44018af3e16fedc6c68eab5059052e7263e3651"
 region_years_json="2e7c4d59db5fa5d0360a2196eed695aa02df8abf54bbc7ef60be571d6b670326"

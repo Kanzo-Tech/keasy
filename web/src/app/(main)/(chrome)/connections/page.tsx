@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Database } from "lucide-react";
 import { Badge, MenuItem, SectionBody, SectionRoot, Tooltip, TooltipContent, TooltipTrigger, toast } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { BlockedMenuItem } from "@/components/blocked";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { createdByColumn, nameColumn } from "@/components/resource-columns";
 import { ResourceList } from "@/components/resource-list";
 import { ValidationBadge } from "@/components/validation-badge";
@@ -27,6 +28,7 @@ export default function ConnectionsPage() {
   const editor = can("editor");
   const admin = can("admin");
   const router = useRouter();
+  const [deleting, setDeleting] = useState<Connection | null>(null);
 
   const { mutate: remove } = $api.useMutation("delete", "/v1/connections/{name}", {
     meta: { success: "Connection deleted", failure: "Failed to delete connection", invalidates: CHANGES },
@@ -95,7 +97,7 @@ export default function ConnectionsPage() {
                 Test
               </BlockedMenuItem>
               <BlockedMenuItem
-                onSelect={() => remove({ params: { path: { name: row.original.name } } })}
+                onSelect={() => setDeleting(row.original)}
                 reason={blocked(row.original, "manage", "connection")}
                 value="delete"
                 variant="destructive"
@@ -106,7 +108,7 @@ export default function ConnectionsPage() {
           ) : null,
       }),
     ],
-    [admin, editor, remove, router, validate],
+    [admin, editor, router, validate],
   );
 
   return (
@@ -123,6 +125,16 @@ export default function ConnectionsPage() {
           href={(c) => `/connections/${encodeURIComponent(c.name)}`}
           noun="connections"
           query={connectionsQuery}
+        />
+        {/* Only a source is offered Delete, and no graph's record names the sources its program reads,
+            so the warning cannot say which graphs read this one; the sink, which graphs do name, is
+            edited on Workspace storage, and the server refuses its delete with the graphs it holds. */}
+        <ConfirmDelete
+          description={(c) => `${c.name} and its record go. The files at ${c.target.url} stay there.`}
+          onClose={() => setDeleting(null)}
+          onDelete={(c) => remove({ params: { path: { name: c.name } } })}
+          target={deleting}
+          title="Delete this connection?"
         />
       </SectionBody>
     </SectionRoot>

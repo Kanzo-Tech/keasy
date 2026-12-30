@@ -67,13 +67,13 @@ const READING = {
 
 /**
  * Where the electric brush starts: a pixel past 80. A drag lands on whole pixels, about a fifth of a
- * point of share each here, so 80 asked for read 79.9 (rehearsal, 2026-12-30); a pixel on, the chip
- * reads 80.0 to 80.2. The take checks it reads 80.0 to 80.3: under 80 the brush keeps stations under
+ * point of share each here, so 80 asked for read 79.9 and on the Mac that recorded the take 80.2 did
+ * too; 80.3 reads 80.2 there (take, 2026-12-30). The take checks it reads 80.0 to 80.3: under 80 the brush keeps stations under
  * four in five, past 80.3 it starts to drop the five Ask names — W 48 St and W 51 St & Rockefeller
  * Plaza are at 80.4. From 80.0 to 80.3, with the high end 99.5 to 100, it keeps 711 to 739 stations,
  * 211 to 213 of them from 2020, and the same five.
  */
-const START = 80.2;
+const START = 80.3;
 
 /** The low end of the electric chip, `station.electric 80.1 – 99.7`; NaN with no such chip. */
 async function electricFrom(bar: FilterBarHarness): Promise<number> {

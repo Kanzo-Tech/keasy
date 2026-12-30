@@ -135,7 +135,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80.2, 100] })`: a drag lands on whole pixels, about 0.2 of share each, and 80 asked for read 79.9; a pixel on, the chip reads 80.0–80.2 (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | chip from 80.0 to 80.3 (past it the five Ask names start to drop: two are at 80.4); kept 711–739 |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80.3, 100] })`: a drag lands on whole pixels, about 0.2 of share each, and 80 asked for read 79.9, 80.2 too on the Mac that recorded it; 80.3 reads 80.2 (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | chip from 80.0 to 80.3 (past it the five Ask names start to drop: two are at 80.4); kept 711–739 |
 | 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (212 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
 | 5 | Ask about them: the top 5 by trips | Ask: *Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips? Chart their trips.* | the answer's rows are the five, in the data's order, each with its trips; *W 21 St & 6 Ave* nowhere · **poster** |

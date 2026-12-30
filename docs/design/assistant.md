@@ -39,7 +39,10 @@ grammar: an earlier Assistant answered with edits fossil applied (`edit_schema`,
 could change a program and could not start one, and a deterministic one before it wrote the program
 from fossil's profile and asked its decisions in turns. Both were removed for this. How often a model
 gets a request right is measured (the bench beside the Assistant's thread, Qwen3 4B on llama.cpp), not
-made up for in code. *What would reverse it:* a model the product must support that cannot write a
+made up for in code. When the turn's last program still has errors, the answer is the app's, not the
+model's, whose words could describe a change the editor does not hold: «I couldn't write a valid
+program:» and fossil's first error with its help, as fossil words it (`failed` in `tasks/agent.ts`).
+An error that reads badly is fixed in fossil, not reworded here. *What would reverse it:* a model the product must support that cannot write a
 whole program at all — then a smaller artefact, and fossil's edits, come back for that model alone.
 
 ## The + and the file cards
@@ -58,8 +61,8 @@ A vocabulary — the kinds of thing a graph should have, a ShEx, SHACL or OWL fi
 not the workspace's, and **a file like any other, recognised by its format**: the person picks it as
 they pick data, and nothing is picked for them. Picking data once brought its connection's
 vocabulary too, and Ángel (2026-12-30) read it as a click that checked two rows: the picker is by
-hand, guessing nothing. A request with data and no vocabulary gets an answer that asks for one
-(the agent's instructions), not a program written over shapes nobody gave. A connection is a storage location
+hand, guessing nothing. A request with data and no vocabulary needs no rule of its own: a program
+without one names types nobody declared, fossil refuses it, and the answer is fossil's. A connection is a storage location
 and nothing more (there is no *Vocabulary* kind of connection). `@` in the editor writes a
 vocabulary's line as a type import, `type { Shape } := io.shex("…")`, its shapes to name.
 *What would reverse it:* vocabularies that serve many datasets — then a hub of them (LOV's kind) is a

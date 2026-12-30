@@ -125,8 +125,9 @@ test("the assistant's question reaches Ask once: asked as Discover opens, not ag
   // One turn: `show`, then the reply that places the chart.
   expect((await promptsOf(page)).filter((prompt) => prompt.includes(question(words)))).toHaveLength(2);
 
-  // The question left the URL as it was sent: the page opened again asks nothing.
+  // The question left the URL as it was sent: the page opened again asks nothing. The relay's double
+  // records in the test, across the reload, so nothing asked is the same two prompts.
   await page.reload();
   await (await env.getHarness(AskPanel)).warmUp();
-  expect((await promptsOf(page)).filter((prompt) => prompt.includes(question(words)))).toHaveLength(0);
+  expect((await promptsOf(page)).filter((prompt) => prompt.includes(question(words)))).toHaveLength(2);
 });

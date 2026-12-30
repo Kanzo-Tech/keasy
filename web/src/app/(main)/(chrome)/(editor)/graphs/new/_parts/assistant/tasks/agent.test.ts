@@ -35,6 +35,10 @@ Mounts : Mount(Beast.id) from Beast
     species = Beast.species
 `;
 
+/** fossil's first error in BROKEN, as the Assistant answers it: fossil's words, its help the second sentence. */
+const NO_CONSTRUCTOR =
+  "I couldn't write a valid program: Mount has no constructor, so `Mount(…)` builds no identity. A type's identity is its constructor: `Mount(id: Text) := \"https://example.org/{id}\"`.";
+
 const host = { connections: async () => ({}), credentials: async () => [] };
 const CONTEXT: Context = { documents: { "quijote.shex": SHAPES }, columns: { "mounts.csv": ["id", "name", "species"] } };
 let program: FossilProgram;
@@ -75,7 +79,7 @@ async function ask(parts: UIMessage["parts"], ...turns: unknown[]) {
 }
 
 const changeIn = (chunks: UIMessageChunk[]) => (chunks.find((c) => c.type === "data-change") as { data: { original: string; text: string } } | undefined)?.data;
-const refusedIn = (chunks: UIMessageChunk[]) => (chunks.find((c) => c.type === "data-refused") as { data: unknown } | undefined)?.data;
+const said = (chunks: UIMessageChunk[]) => chunks.flatMap((c) => (c.type === "text-delta" ? [c.delta] : [])).join("");
 const outputs = (chunks: UIMessageChunk[]) => chunks.flatMap((c) => (c.type === "tool-output-available" ? [c.output] : []));
 
 describe("the Assistant", () => {
@@ -90,7 +94,6 @@ describe("the Assistant", () => {
     expect(first.errors.map((e) => e.message).join("\n")).toMatch(/Mount/);
     expect(second).toEqual({ ok: true });
     expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
-    expect(refusedIn(chunks)).toBeUndefined();
   });
 
   it("answers in words a request that asks nothing of the program, and changes nothing", async () => {
@@ -98,13 +101,24 @@ describe("the Assistant", () => {
     expect(chunks.some((c) => c.type === "data-change" || c.type === "tool-input-available")).toBe(false);
   });
 
-  it("hands over nothing when no program it wrote checked clean, and says so whatever the model says", async () => {
+  it("hands over nothing when no program it wrote checked clean, and answers fossil's first error in place of the model's words", async () => {
     const { chunks } = await ask([{ type: "text", text: "Map the mounts" }], { tool: "write", input: { program: BROKEN } }, { text: "I mapped the mounts." });
     expect(changeIn(chunks)).toBeUndefined();
-    expect(refusedIn(chunks)).toEqual({ errors: expect.any(Number), kept: false });
+    expect(said(chunks)).toBe(NO_CONSTRUCTOR);
   });
 
-  it("says the last try did not reach the editor when it failed after a clean one, which is the change", async () => {
+  it("keeps the model's words when it fixed what fossil refused", async () => {
+    const { chunks } = await ask(
+      [{ type: "text", text: "Map the mounts" }],
+      { tool: "write", input: { program: BROKEN } },
+      { tool: "write", input: { program: WRITTEN } },
+      { text: "I mapped the mounts." },
+    );
+    expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
+    expect(said(chunks)).toBe("I mapped the mounts.");
+  });
+
+  it("answers fossil's first error when the last try failed after a clean one, which is the change", async () => {
     const { chunks } = await ask(
       [{ type: "text", text: "Map the mounts" }],
       { tool: "write", input: { program: WRITTEN } },
@@ -112,7 +126,7 @@ describe("the Assistant", () => {
       { text: "I renamed the mounts." },
     );
     expect(changeIn(chunks)).toEqual({ original: EMPTY, text: WRITTEN });
-    expect(refusedIn(chunks)).toMatchObject({ kept: true });
+    expect(said(chunks)).toBe(NO_CONSTRUCTOR);
   });
 
   it("tells the model the program, the shapes, the columns, and the files picked, which it reads too", async () => {

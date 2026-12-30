@@ -8,7 +8,7 @@ import type { Diagnostic } from "@fossil-lang/types";
 import { fossil } from "@fossil-lang/codemirror-fossil";
 import { lintGutter } from "@codemirror/lint";
 import { Attachment, Attachments, Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, type ToolOutcome, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
-import { Alert, AlertDescription, AlertTitle, Button, Spinner } from "@kanzo-tech/ui";
+import { Button, Spinner } from "@kanzo-tech/ui";
 import { BookMarked } from "lucide-react";
 import { unifiedMergeView } from "@codemirror/merge";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
@@ -24,7 +24,7 @@ import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } f
 import { listChildren } from "../use-sources";
 import { contextReader } from "./read";
 import { AddFiles, SourceBar, useSourceFiles } from "./source-bar";
-import { assistantTransport, type Change, type Check, type Files, type Refused, type Written } from "./tasks/agent";
+import { assistantTransport, type Change, type Check, type Files, type Written } from "./tasks/agent";
 
 /** The change a message carries, when the agent wrote one fossil checked clean. */
 const changeOf = (message: UIMessage): Change | undefined =>
@@ -106,20 +106,6 @@ const writeStep = (messages: readonly UIMessage[], program: FossilProgram) =>
 const pillOf = (line: string) => {
   const reference = /"([^"]+)"/.exec(line)?.[1] ?? line;
   return { reference, name: reference.split("/").pop() || reference, vocabulary: /^type\s*\{/.test(line.trim()) };
-};
-
-/** Under an answer whose last program fossil refused: what the editor holds, whatever the answer says. */
-const refusedPart = (part: { data: unknown }) => {
-  const { errors, kept } = part.data as Refused;
-  const n = errors === 1 ? "1 error" : `${errors} errors`;
-  return (
-    <Alert variant="warning">
-      <AlertTitle>{kept ? "The last try did not reach the editor" : "Nothing reached the editor"}</AlertTitle>
-      <AlertDescription>
-        {kept ? `fossil found ${n} in the last program; the editor has the one before it, which it checked clean.` : `fossil found ${n} in the last program, so the editor is as it was.`}
-      </AlertDescription>
-    </Alert>
-  );
 };
 
 /**
@@ -280,8 +266,9 @@ function AssistantOn({
           <ModelPicker />
         </span>
       }
-      data={{ files: filesPart, refused: refusedPart }}
-      empty={starts}
+      data={{ files: filesPart }}
+      // On the opening screen the examples go under the box instead (below).
+      {...(opening ? {} : { empty: starts })}
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />

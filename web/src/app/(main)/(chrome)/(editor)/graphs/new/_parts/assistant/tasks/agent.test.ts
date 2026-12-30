@@ -55,10 +55,11 @@ async function ask(parts: UIMessage["parts"], ...turns: unknown[]) {
   const read: string[] = [];
   const transport = assistantTransport({
     model,
-    // fossil's diagnostics as they are: these files have no store to describe them from (`check.test.ts` has keasy's check).
+    // fossil's diagnostics but for the sources it has not described: these files have no store to
+    // describe them from, and `check.test.ts` has keasy's check, which does.
     check: async (text) => {
       program.update(text);
-      return { diagnostics: await program.diagnostics(), columns: {} };
+      return { diagnostics: (await program.diagnostics()).filter((d) => d.code !== "source/not-described"), columns: {} };
     },
     script: () => EMPTY,
     read: async (text) => {

@@ -8,13 +8,6 @@ import type { Engine } from "@kanzo-tech/mosaic/engine";
  * its sources described on the page's engine (`describe` mounts each connection under the
  * credential the host vends), then fossil's diagnostics, and its plan when there is no error. It is
  * the run's own first half (`run.ts`), which is what decides whether a graph gets written.
- *
- * fossil checks a source's fields only once it has described it: until then `people.id` passes
- * whatever the file holds, and a source it could not describe is a warning at its call. keasy says
- * a program is valid only when it has read every column the program names, so a source left
- * undescribed is an error here, under fossil's code and words for why. What would reverse it is a
- * fossil whose checker refuses the fields of a source it has not described — then this is its
- * diagnostics as they are.
  */
 
 /** What the page lends a check: the engine that reads the files. The credentials are the host's the program was opened with. */
@@ -23,17 +16,11 @@ export interface CheckIO {
   signal?: AbortSignal;
 }
 
-/** A program checked: fossil's diagnostics with every undescribed source an error, each source's columns by its binding, and its plan when there was no error. */
+/** A program checked: fossil's diagnostics, each source's columns by its binding, and its plan when there was no error. */
 export interface Checked {
   diagnostics: Diagnostic[];
   columns: Record<string, string[]>;
   plan?: Plan;
-}
-
-/** fossil's diagnostics, each source `described` left undescribed an error at its call. */
-export function unreadAsErrors(diagnostics: readonly Diagnostic[], described: Pick<Profiled, "undescribed">): Diagnostic[] {
-  const codes = new Set(described.undescribed.map((u) => u.problem.code));
-  return diagnostics.map((d) => (d.severity === 2 && codes.has(d.code) ? { ...d, severity: 1 } : d));
 }
 
 /** Each described source's column names, by the binding the program reads it under. */
@@ -45,7 +32,7 @@ export function columnsOf(described: Pick<Profiled, "profile">): Record<string, 
 export async function check(program: FossilProgram, text: string, io: CheckIO): Promise<Checked> {
   program.update(text);
   const described = await program.describe({ engine: io.engine, options: { depth: "types" }, ...(io.signal ? { signal: io.signal } : {}) });
-  const diagnostics = unreadAsErrors(await program.diagnostics(), described);
+  const diagnostics = await program.diagnostics();
   const columns = columnsOf(described);
   if (diagnostics.some((d) => d.severity === 1)) return { diagnostics, columns };
   try {

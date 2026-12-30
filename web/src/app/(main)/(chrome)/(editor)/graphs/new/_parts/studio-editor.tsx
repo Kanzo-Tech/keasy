@@ -23,7 +23,6 @@ import type { FossilProgram } from "@fossil-lang/wasm";
 import type { Program } from "@/lib/fossil/program";
 import * as checker from "@/lib/fossil/checker";
 import { useSourceDescriptors } from "./use-source-descriptors";
-import { unreadAsErrors } from "@/lib/fossil/check";
 import { fileCompletions } from "./file-completions";
 import type { SourceFile } from "./sources";
 
@@ -162,13 +161,13 @@ export function StudioEditor({
   const all = useMemo(() => [...extensions, ...reviewing, saveKey], [extensions, reviewing, saveKey]);
 
   // Each `@conn/path` binding is described in the browser with a credential vended for its
-  // connection; fossil types the program with it and warns at each source it could not describe.
+  // connection; fossil types the program with it, and a source it could not describe is an error.
   const { described, reading } = useSourceDescriptors(program, opened);
   useEffect(() => {
     if (described && view) view.dispatch({ effects: Described.of(null) });
   }, [described, view]);
   useEffect(() => {
-    if (opened) onDiagnostics(unreadAsErrors(checked, described ?? { undescribed: [] }), { reading });
+    if (opened) onDiagnostics(checked, { reading });
   }, [opened, checked, described, reading, onDiagnostics]);
 
   const editor = useMemo<EditorApi>(

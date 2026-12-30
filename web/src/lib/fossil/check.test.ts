@@ -84,11 +84,15 @@ const opened = () => open("graph.fossil", { host, documents: { "shop.shex": SHAP
 const errors = (d: { severity: number; message: string }[]) => d.filter((x) => x.severity === 1).map((x) => x.message);
 
 describe("keasy's check of a program", () => {
-  it("refuses a column the files do not have, which fossil passes before it has read them", async () => {
+  it("refuses a column the files do not have, once it has read them", async () => {
     const p = await opened();
     const text = program(false);
     p.update(text);
-    expect(errors(await p.diagnostics())).toEqual([]);
+    // Before they are read, fossil checks nothing read from them, and says so as an error.
+    expect(errors(await p.diagnostics())).toEqual([
+      "the columns of `orders` are not known, so nothing read from it is checked",
+      "the columns of `people` are not known, so nothing read from it is checked",
+    ]);
     const { diagnostics, plan } = await check(p, text, { engine });
     expect(errors(diagnostics)).toEqual(["`id` is not a field of `people`", "`id` is not a field of `orders`", "`total` is not a field of `orders`", "`buyer` is not a field of `orders`"]);
     expect(plan).toBeUndefined();

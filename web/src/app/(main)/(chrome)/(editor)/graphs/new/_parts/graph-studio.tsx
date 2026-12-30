@@ -423,11 +423,11 @@ function Studio({
           onValueChange: store.setName,
           placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
           error: nameError ?? (folderError ? `Its folder ${folderError}` : null),
-          unsaved: dirty,
           edit: naming,
           onEditChange: setNaming,
         }}
       >
+        {/* Save says whether there is anything to save (Ángel, 2026-12-30: no dot by the name). */}
         {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
             where the blocker is fixed. */}
         <Button disabled={!savable} onClick={save} size="sm" variant="outline">

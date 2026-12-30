@@ -345,17 +345,29 @@ CREATE TABLE graph_documents (
     spec            TEXT NOT NULL CHECK (json_type(spec) = 'object')
 );
 
--- The external model the workspace's Ask and assistant call, set by an admin:
--- one row or none. The key is sealed (AES-256-GCM, AAD = 'ai-model'); NULL for
--- an endpoint that takes none, such as a local Ollama.
-CREATE TABLE ai_model (
-    id              INTEGER PRIMARY KEY CHECK (id = 1),
+-- The OpenAI-compatible endpoints the workspace's Ask and assistant call, set
+-- by an admin, each with the models it offers (a JSON array of names). The key
+-- is sealed (AES-256-GCM, AAD = 'ai-connection:' || id); NULL for an endpoint
+-- that takes none, such as a local Ollama.
+CREATE TABLE ai_connections (
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
     base_url        TEXT NOT NULL,
-    model           TEXT NOT NULL,
     api_key         BLOB,
+    models          TEXT NOT NULL CHECK (json_type(models) = 'array'),
     updated_by      TEXT NOT NULL,
     updated_by_name TEXT NOT NULL,
     updated_at      TEXT NOT NULL
+);
+
+-- How much of the data a model reads of each query it runs: its first rows, at
+-- most this many, whichever model. One row, or none for the default (100). A
+-- table of its own, not a column of ai_connections: a workspace's database
+-- gains a table on update and keeps what it holds, where a changed table is
+-- refused.
+CREATE TABLE ai_shared (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    query_rows INTEGER NOT NULL CHECK (query_rows BETWEEN 1 AND 1000)
 );
 ";
 
@@ -369,15 +381,26 @@ fn objects_of(schema: &str) -> Result<Vec<(String, String)>, String> {
         .map_err(|e| format!("build expected schema: {e}"))
 }
 
+/// Tables an earlier build created and this one no longer has, dropped from a
+/// database that is otherwise this build's. `ai_model`, the one external model,
+/// became `ai_connections` on 2026-12-29, and its row is not carried over: the
+/// admin connects that model again, as a connection, in Settings. Carrying it
+/// over would be the migration this file says it does not do, for one row an
+/// admin types in a minute. An entry leaves the list when no workspace can still
+/// hold its table; what would reverse dropping is a retired table holding
+/// something an admin cannot type again.
+const RETIRED: &[&str] = &["ai_model"];
+
 /// Create the schema in an empty database, or check that a non-empty one holds
 /// exactly it. There are no migrations: a database of another schema is refused
 /// untouched, and created again empty — with one exception, a build that only
 /// adds. A database whose every table and index is this build's, word for word,
 /// and that lacks only tables and indexes this build adds, gets them, in one
 /// transaction, and keeps everything it holds: an update that adds a table
-/// (`ai_model`) does not cost a workspace its graphs. Anything else that differs
-/// — a table changed or gone, an object this build does not know — is refused as
-/// before.
+/// (`ai_shared`) does not cost a workspace its graphs; and a table this build
+/// retired ([`RETIRED`]) is dropped in the same transaction. Anything else that
+/// differs — a table changed or gone, an object this build does not know — is
+/// refused as before.
 pub fn apply_schema(conn: &rusqlite::Connection) -> Result<(), String> {
     let existing = objects(conn).map_err(|e| format!("read schema: {e}"))?;
     if existing.is_empty() {
@@ -386,7 +409,10 @@ pub fn apply_schema(conn: &rusqlite::Connection) -> Result<(), String> {
             .map_err(|e| format!("create schema: {e}"));
     }
     let expected = objects_of(SCHEMA)?;
-    if existing == expected {
+    let (retired, existing): (Vec<_>, Vec<_>) = existing
+        .into_iter()
+        .partition(|(name, _)| RETIRED.contains(&name.as_str()));
+    if existing == expected && retired.is_empty() {
         return Ok(());
     }
     let added = additions(&existing, &expected).ok_or_else(|| {
@@ -398,13 +424,18 @@ pub fn apply_schema(conn: &rusqlite::Connection) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("add to schema: {e}"))?;
+    for (name, _) in &retired {
+        tx.execute_batch(&format!("DROP TABLE {name};"))
+            .map_err(|e| format!("drop {name}: {e}"))?;
+    }
     for (name, sql) in &added {
         tx.execute_batch(sql)
             .map_err(|e| format!("add {name} to schema: {e}"))?;
     }
     tx.commit().map_err(|e| format!("add to schema: {e}"))?;
     let names: Vec<&str> = added.iter().map(|(name, _)| name.as_str()).collect();
-    tracing::info!(added = ?names, "schema: added this build's new tables and indexes");
+    let dropped: Vec<&str> = retired.iter().map(|(name, _)| name.as_str()).collect();
+    tracing::info!(added = ?names, dropped = ?dropped, "schema: added this build's new tables and indexes, dropped its retired ones");
     Ok(())
 }
 
@@ -484,14 +515,14 @@ mod tests {
         assert!(insert("not json").is_err());
     }
 
-    /// A workspace's database from before `ai_model`: the table is added, and
+    /// A workspace's database from before `ai_shared`: the table is added, and
     /// what the database holds stays.
     #[test]
     fn a_database_of_an_older_build_gains_the_new_table_and_keeps_its_rows() {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         conn.execute_batch(
-            "DROP TABLE ai_model;
+            "DROP TABLE ai_shared;
              INSERT INTO conversations (id, messages, owner, owner_name, created_by, created_by_name, created_at)
                  VALUES ('c-1', '[]', 'u-1', 'Ana', 'u-1', 'Ana', 't');",
         )
@@ -513,7 +544,7 @@ mod tests {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         conn.execute_batch(
-            "DROP TABLE ai_model;
+            "DROP TABLE ai_shared;
              DROP TABLE rules;
              CREATE TABLE rules (graph_id TEXT PRIMARY KEY);",
         )
@@ -523,12 +554,35 @@ mod tests {
         assert!(err.contains("delete the data volume"), "{err}");
         let added: i64 = conn
             .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name = 'ai_model'",
+                "SELECT count(*) FROM sqlite_master WHERE name = 'ai_shared'",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
         assert_eq!(added, 0, "a refused database is left as it was");
+    }
+
+    /// A workspace's database from before `ai_connections`: the retired
+    /// `ai_model` goes, the new table comes, and the graphs stay.
+    #[test]
+    fn a_retired_table_is_dropped_and_its_successor_added() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        apply_schema(&conn).unwrap();
+        conn.execute_batch(
+            "DROP TABLE ai_connections;
+             CREATE TABLE ai_model (id INTEGER PRIMARY KEY CHECK (id = 1), base_url TEXT NOT NULL);
+             INSERT INTO ai_model VALUES (1, 'https://api.openai.com/v1');
+             INSERT INTO conversations (id, messages, owner, owner_name, created_by, created_by_name, created_at)
+                 VALUES ('c-1', '[]', 'u-1', 'Ana', 'u-1', 'Ana', 't');",
+        )
+        .unwrap();
+
+        apply_schema(&conn).unwrap();
+        assert_eq!(objects(&conn).unwrap(), objects_of(SCHEMA).unwrap());
+        let kept: i64 = conn
+            .query_row("SELECT count(*) FROM conversations", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(kept, 1);
     }
 
     #[test]

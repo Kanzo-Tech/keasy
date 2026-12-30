@@ -2,7 +2,7 @@
 //! the id the client made — the AI SDK's chat persistence, `UIMessage[]` per
 //! chat id. keasy
 //! stores the messages opaque: what they may hold, and what they never do, is
-//! the web's `toStored` (docs/design/assistant.md, *the conversation is kept*).
+//! the web's `keptPart` (docs/design/assistant.md, *The conversation is kept*).
 
 use axum::Json;
 use axum::extract::{Path, State};

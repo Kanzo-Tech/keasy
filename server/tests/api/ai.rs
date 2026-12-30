@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use crate::helpers::{ADMIN, EDITOR, READER, spawn_app};
+use crate::helpers::{ADMIN, READER, spawn_app};
 
 /// The last call a fake provider saw: its `Authorization` and body.
 type Seen = Arc<Mutex<Option<(Option<String>, Value)>>>;
@@ -27,111 +27,142 @@ async fn fake_provider() -> (String, Seen) {
     (url, seen)
 }
 
-/// With no external model a call is refused, and says so: the page runs its own.
+/// A model no connection serves is refused, and says so.
 #[tokio::test]
-async fn with_no_model_set_a_call_is_ai_not_configured() {
+async fn a_model_no_connection_serves_is_ai_not_configured() {
     let app = spawn_app().await;
-    let (status, body) = app
-        .send(
-            Method::POST,
-            "/v1/ai/chat/completions",
-            &app.token(READER),
-            json!({ "messages": [{ "role": "user", "content": "hi" }] }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::CONFLICT, "{body}");
-    assert_eq!(body["code"], "ai/not-configured");
+    for model in ["gpt-4o-mini", "no-such-connection:gpt-4o-mini"] {
+        let (status, body) = app
+            .send(
+                Method::POST,
+                "/v1/ai/chat/completions",
+                &app.token(READER),
+                json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{body}");
+        assert_eq!(body["code"], "ai/not-configured");
+    }
 }
 
-/// The admin sets the model and the key; a reader's call goes to it, with the
-/// workspace's key and model whatever the page asked for.
+/// The admin connects an endpoint with its key; a reader's call names one of
+/// its models and goes to it with the connection's key. A model the connection
+/// does not offer is not called.
 #[tokio::test]
-async fn a_readers_call_goes_to_the_admins_model_with_the_workspaces_key() {
+async fn a_readers_call_goes_to_the_connection_it_names_with_its_key() {
     let app = spawn_app().await;
     let (url, seen) = fake_provider().await;
-    let (status, _) = app
+    let (status, made) = app
         .send(
-            Method::PUT,
-            "/v1/ai/model",
+            Method::POST,
+            "/v1/ai/connections",
             &app.token(ADMIN),
-            json!({ "base_url": url, "model": "gpt-4o-mini", "api_key": "sk-test-workspace" }),
+            json!({ "name": "Local", "base_url": url, "models": ["qwen3:32b"], "api_key": "sk-test-workspace" }),
         )
         .await;
-    assert_eq!(status, StatusCode::OK);
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let id = made["id"].as_str().unwrap();
 
+    let reader = app.token(READER);
+    let ask = |model: String| {
+        app.send(
+            Method::POST,
+            "/v1/ai/chat/completions",
+            &reader,
+            json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
+        )
+    };
+    let (status, answer) = ask(format!("{id}:qwen3:32b")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["choices"][0]["message"]["content"], "OK");
+    let (auth, body) = seen.lock().unwrap().take().unwrap();
+    assert_eq!(auth.as_deref(), Some("Bearer sk-test-workspace"));
+    assert_eq!(body["model"], "qwen3:32b");
+
+    let (status, _) = ask(format!("{id}:gpt-4-the-expensive-one")).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(seen.lock().unwrap().is_none(), "nothing was called");
+}
+
+/// A provider shaped as Anthropic's OpenAI-compatible API: chat completions
+/// with the Bearer key, and a `GET /models` that refuses without the
+/// `anthropic-version` header, as Anthropic's does. Counts the listings asked.
+async fn anthropic_like() -> (String, Arc<Mutex<u32>>) {
+    let listed: Arc<Mutex<u32>> = Default::default();
+    let count = listed.clone();
+    let app = Router::new()
+        .route(
+            "/v1/models",
+            axum::routing::get(move || async move {
+                *count.lock().unwrap() += 1;
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "type": "error", "error": { "type": "invalid_request_error", "message": "anthropic-version: header is required" } })),
+                )
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            axum::routing::post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+                assert_eq!(headers.get(header::AUTHORIZATION).unwrap(), "Bearer sk-ant-test");
+                Json(json!({
+                    "id": "x", "object": "chat.completion", "model": body["model"],
+                    "choices": [{ "index": 0, "message": { "role": "assistant", "content": "OK" }, "finish_reason": "stop" }],
+                }))
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, listed)
+}
+
+/// An admin connects Claude by typing its model; a reader's question goes to
+/// it, and nothing ever asks the endpoint for its list of models.
+#[tokio::test]
+async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models() {
+    let app = spawn_app().await;
+    let (url, listed) = anthropic_like().await;
+    let (status, made) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Claude", "base_url": url, "api_key": "sk-ant-test", "models": ["claude-sonnet-5-6"] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
     let (status, answer) = app
         .send(
             Method::POST,
             "/v1/ai/chat/completions",
             &app.token(READER),
-            json!({ "model": "anything", "messages": [{ "role": "user", "content": "hi" }] }),
+            json!({ "model": format!("{}:claude-sonnet-5-6", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["choices"][0]["message"]["content"], "OK");
-    let (auth, body) = seen.lock().unwrap().take().unwrap();
-    assert_eq!(auth.as_deref(), Some("Bearer sk-test-workspace"));
-    assert_eq!(body["model"], "gpt-4o-mini");
-}
-
-/// Only an admin tries a model; left out, the stored key is the one tried, and
-/// nothing a test sends is stored.
-#[tokio::test]
-async fn an_admin_tests_a_model_with_the_stored_key_and_stores_nothing() {
-    let app = spawn_app().await;
-    let (url, seen) = fake_provider().await;
-    let try_it = json!({ "base_url": url, "model": "llama3.2" });
-
-    let (status, _) = app
-        .send(
-            Method::POST,
-            "/v1/ai/model/test",
-            &app.token(EDITOR),
-            try_it.clone(),
-        )
-        .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-
-    let (status, tested) = app
-        .send(
-            Method::POST,
-            "/v1/ai/model/test",
-            &app.token(ADMIN),
-            try_it.clone(),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{tested}");
-    assert!(tested["latency_ms"].is_u64());
-    let (auth, _) = seen.lock().unwrap().take().unwrap();
-    assert_eq!(auth, None, "nothing stored, no key");
-    let (_, read) = app
-        .send(Method::GET, "/v1/ai/model", &app.token(READER), json!(null))
-        .await;
-    assert_eq!(read, json!({ "external": null }), "a test stores nothing");
-
-    app.send(
-        Method::PUT,
-        "/v1/ai/model",
-        &app.token(ADMIN),
-        json!({ "base_url": url, "model": "gpt-4o-mini", "api_key": "sk-test-stored" }),
-    )
-    .await;
-    app.send(Method::POST, "/v1/ai/model/test", &app.token(ADMIN), try_it)
-        .await;
-    let (auth, _) = seen.lock().unwrap().take().unwrap();
-    assert_eq!(auth.as_deref(), Some("Bearer sk-test-stored"));
+    assert_eq!(*listed.lock().unwrap(), 0, "no GET /models");
 }
 
 /// A provider no one answers at is named, not the server.
 #[tokio::test]
 async fn a_provider_no_one_answers_at_is_ai_unreachable() {
     let app = spawn_app().await;
+    let (_, made) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(ADMIN),
+            json!({ "name": "Gone", "base_url": "http://127.0.0.1:1/v1", "models": ["m"] }),
+        )
+        .await;
     let (status, body) = app
         .send(
             Method::POST,
-            "/v1/ai/model/test",
-            &app.token(ADMIN),
-            json!({ "base_url": "http://127.0.0.1:1/v1", "model": "m", "api_key": "" }),
+            "/v1/ai/chat/completions",
+            &app.token(READER),
+            json!({ "model": format!("{}:m", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");

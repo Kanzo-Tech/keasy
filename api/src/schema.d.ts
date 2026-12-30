@@ -65,9 +65,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Relay one chat completion to the workspace's model, for any member. The
-         *     answer streams back as the provider sends it, byte for byte; a reader who
-         *     leaves drops the stream, and with it the call to the provider.
+         * Relay one chat completion to a model of the workspace's, for any member.
+         *     The answer streams back as the provider sends it, byte for byte; a reader
+         *     who leaves drops the stream, and with it the call to the provider.
          */
         post: operations["chat_completions"];
         delete?: never;
@@ -76,26 +76,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ai/model": {
+    "/v1/ai/connections": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Every member reads which model their Ask and assistant run on. */
-        get: operations["get_ai_model"];
-        /** An admin sets the workspace's external model; every member's calls go to it. */
-        put: operations["set_ai_model"];
-        post?: never;
-        /** An admin removes the external model, key and all. */
-        delete: operations["delete_ai_model"];
+        /** Every member reads which models their Ask and assistant may run on. */
+        get: operations["get_ai_settings"];
+        put?: never;
+        /** An admin connects an endpoint; every member may pick its models. */
+        post: operations["create_ai_connection"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/ai/model/test": {
+    "/v1/ai/connections/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -103,13 +102,30 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** An admin changes a connection; left out, its key is kept. */
+        put: operations["update_ai_connection"];
+        post?: never;
         /**
-         * An admin tries a model before saving it: one short question, its answer
-         *     discarded. Nothing is stored. With no `api_key` the stored key is tried,
-         *     as a save would keep it.
+         * An admin removes a connection; a member who had picked one of its models
+         *     is offered the rest.
          */
-        post: operations["test_ai_model"];
+        delete: operations["delete_ai_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** An admin sets how many rows of each query a model reads, whichever model. */
+        put: operations["set_ai_rows"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -443,28 +459,59 @@ export interface components {
             /** @description Their display name when they wrote it: for people to read, never to authorize on. */
             name: string;
         };
-        /** @description The workspace's model, as every member may see it. */
-        AiModelSettings: {
-            external?: null | components["schemas"]["AiModelView"];
-        };
-        /** @description The call that answered, its time to answer. */
-        AiModelTested: {
+        /** @description A connection as an admin stores it. */
+        AiConnectionRequest: {
             /**
-             * Format: int64
-             * @description How long the provider took to answer, in milliseconds.
+             * Format: password
+             * @description The key the provider takes. Left out, the stored one is kept; empty, it
+             *     is called with none, as a local Ollama is.
              */
-            latency_ms: number;
+            api_key?: $Write<string | null>;
+            /**
+             * Format: uri
+             * @description The root of an OpenAI-compatible API, `http` or `https`.
+             */
+            base_url: string;
+            /**
+             * @description The models offered, typed as the provider names them (`claude-sonnet-5-6`,
+             *     `qwen3:32b`). Typed, not listed from the endpoint: a provider's
+             *     `GET /models` is not one shape — Anthropic's takes `x-api-key` and
+             *     `anthropic-version`, not the Bearer key its chat completions take — and
+             *     Ángel, connecting Claude, would rather write the name (2026-12-29).
+             */
+            models: string[];
+            /** @description What it is called in the model picker: *Ollama*, *Anthropic*. */
+            name: string;
         };
         /**
-         * @description What anyone may see of the external model: never its key, only whether
-         *     there is one.
+         * @description One connection as anyone may see it: never its key, only whether there is
+         *     one; and where a question to it goes, found as it is read.
          */
-        AiModelView: {
+        AiConnectionView: {
             base_url: string;
             has_key: boolean;
-            model: string;
+            id: string;
+            /**
+             * @description Whether the endpoint is on the server's own network: its host resolves
+             *     to loopback, private or link-local addresses alone.
+             */
+            local: boolean;
+            /** @description The models offered, as the provider names them. */
+            models: string[];
+            name: string;
+            /** @description Who receives a question that is not local: the endpoint's host. */
+            to: string;
             updated_at: string;
             updated_by: components["schemas"]["Actor"];
+        };
+        /** @description The workspace's connections, and the rows of each query any model reads. */
+        AiSettings: {
+            connections: components["schemas"]["AiConnectionView"][];
+            /**
+             * Format: int32
+             * @description The rows of each query a model reads; the person sees them all.
+             */
+            rows: number;
         };
         /**
          * @description How this instance looks, as its deployment declares it (`KEASY_BRANDING_FILE`).
@@ -506,8 +553,8 @@ export interface components {
             use: boolean;
         };
         /**
-         * @description An OpenAI chat completion request. `model` is the workspace's, whatever the
-         *     page names; everything else the protocol carries (`stream`, `tools`,
+         * @description An OpenAI chat completion request. `model` names a connection and one of
+         *     its models; everything else the protocol carries (`stream`, `tools`,
          *     `response_format`, `temperature`) goes to the provider untouched.
          */
         ChatCompletionRequest: {
@@ -882,22 +929,10 @@ export interface components {
          *     `area/kind-x` as `AreaKindX`.
          * @enum {string}
          */
-        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/unreachable" | "ai/refused" | "ai/silent";
-        /** @description An external model for the whole workspace. */
-        SetAiModelRequest: {
-            /**
-             * Format: password
-             * @description The key the provider takes. Left out, the stored one is kept; empty, the
-             *     model is called with none, as a local Ollama is.
-             */
-            api_key?: $Write<string | null>;
-            /**
-             * Format: uri
-             * @description The root of an OpenAI-compatible API, `http` or `https`.
-             */
-            base_url: string;
-            /** @description The model to call, as the provider names it. */
-            model: string;
+        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
+        SetRowsRequest: {
+            /** Format: int32 */
+            rows: number;
         };
         StorageCredentialsRequest: {
             access: components["schemas"]["Access"];
@@ -1087,7 +1122,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No external model is set */
+            /** @description No connection serves that model */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1116,7 +1151,7 @@ export interface operations {
             };
         };
     };
-    get_ai_model: {
+    get_ai_settings: {
         parameters: {
             query?: never;
             header?: never;
@@ -1125,18 +1160,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workspace's external model, or none; never its key */
+            /** @description The workspace's connections, each with where a question to it goes; never a key */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiModelSettings"];
+                    "application/json": components["schemas"]["AiSettings"];
                 };
             };
         };
     };
-    set_ai_model: {
+    create_ai_connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -1145,7 +1180,43 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetAiModelRequest"];
+                "application/json": components["schemas"]["AiConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, the key sealed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionView"];
+                };
+            };
+            /** @description No name, not an http(s) root, a host the deployment does not allow, or no model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConnectionRequest"];
             };
         };
         responses: {
@@ -1155,11 +1226,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiModelView"];
+                    "application/json": components["schemas"]["AiConnectionView"];
                 };
             };
-            /** @description Not an http(s) root, or no model */
+            /** @description No name, not an http(s) root, a host the deployment does not allow, or no model */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such connection */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1169,25 +1249,37 @@ export interface operations {
             };
         };
     };
-    delete_ai_model: {
+    delete_ai_connection: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description The connection's id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Removed, or there was none: Ask and the assistant run on the model in the page */
+            /** @description Removed, key and all */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
-    test_ai_model: {
+    set_ai_rows: {
         parameters: {
             query?: never;
             header?: never;
@@ -1196,39 +1288,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetAiModelRequest"];
+                "application/json": components["schemas"]["SetRowsRequest"];
             };
         };
         responses: {
-            /** @description The model answered */
-            200: {
+            /** @description Stored */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["AiModelTested"];
-                };
+                content?: never;
             };
-            /** @description Not an http(s) root, or no model */
+            /** @description Not from 1 to 1000 */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The provider could not be reached, or refused: a wrong key, an unknown model */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The provider did not answer in time */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };

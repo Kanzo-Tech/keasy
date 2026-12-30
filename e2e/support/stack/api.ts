@@ -64,17 +64,20 @@ export async function raw(page: Page, method: string, path: string, body?: strin
   };
 }
 
-export const SINK = "Workspace output";
+export const SINK = "Sinks";
 /** The suite's own connections, over its fixtures (e2e/fixtures/, mirrored by `s3-init`). */
 export const SOURCE = "E2E source";
 export const SHAPES = "E2E shapes";
 /** The shop as RDF, for Import RDF. */
 export const RDF = "E2E RDF";
+/** The dev examples the smoke reads (infra/dev/examples/, mirrored by `s3-init`), a folder each: not demos, so not Demos. */
+export const EXAMPLES = "E2E examples";
 
 export const CONNECTIONS = [
   { name: SOURCE, target: { url: "s3://keasy-dev/e2e/data/", direction: "source" } },
   { name: SHAPES, target: { url: "s3://keasy-dev/e2e/vocab/", direction: "source" } },
   { name: RDF, target: { url: "s3://keasy-dev/e2e/rdf/", direction: "source" } },
+  { name: EXAMPLES, target: { url: "s3://keasy-dev/examples/", direction: "source" } },
 ] as const;
 
 /**

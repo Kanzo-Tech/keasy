@@ -37,11 +37,6 @@ interface Copy {
   link?: { label: string; href: string };
 }
 
-/** Why a failure that says so happened: `data.reason`. */
-const reasonOf = (data: unknown) => (data as { reason?: unknown } | undefined)?.reason;
-/** `data.after`, a wait in milliseconds, in whole seconds. */
-const secondsOf = (data: unknown) => Math.round(Number((data as { after?: unknown } | undefined)?.after) / 1000);
-
 /**
  * The edge's sign-out, back to this host's root, which the edge turns into a sign-in: what a session
  * that ended or a token that was refused needs, since signing in over a session the edge still holds
@@ -68,33 +63,7 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
     title: "The server could not be reached.",
     detail: "keasy's server is not answering. Try again in a moment.",
   },
-  // The model runs in the page, and cannot here: this browser has no WebGPU, or this deployment serves
-  // no model (`data.reason`: `webgpu`, `unserved` — lib/ai.ts).
-  "llm/unavailable": {
-    title: (data) => (reasonOf(data) === "unserved" ? "This workspace has no model." : "This browser cannot run the model."),
-    detail: (data) =>
-      reasonOf(data) === "unserved"
-        ? "Ask and the assistant run a model on this device, downloaded from keasy, and this deployment serves none. The rest of keasy works the same."
-        : "Ask and the assistant run their model on this device, through WebGPU, which this browser does not offer. The rest of keasy works the same.",
-  },
   "llm/failed": { title: "The model call failed. Please try again." },
-  // The model in the page was still writing when its deadline passed (`data.after`, ms), and was
-  // stopped: a long answer from a small model is one that is going wrong (@kanzo-tech/llm/local).
-  "llm/silent": {
-    title: "No answer in time.",
-    detail: (data) => `The model was stopped after ${secondsOf(data)} s without an answer. Nothing was lost: send again to try once more.`,
-  },
-  // The model answered and its context cut it off: what it wrote is not an answer, and a shorter ask
-  // can be one (`data.reason` `context`, @kanzo-tech/llm).
-  // What would reverse it: a cut-off answer a retry with less would have fixed without the person;
-  // then the Task retries with a smaller graph in its prompt, and this is what is left when that fails.
-  "llm/truncated": {
-    title: "The answer was cut off.",
-    detail: (data) =>
-      reasonOf(data) === "context"
-        ? "The model ran out of room before it finished answering, so nothing was kept. Ask about less at once, or clear the filters and ask again."
-        : "The model stopped before it finished answering, so nothing was kept. Ask again.",
-  },
   // graphar's `attach` refused the files: the graph was built before keasy wrote Apache GraphAr, or they are damaged.
   "graph/unreadable": {
     title: "This graph's files cannot be read.",
@@ -181,9 +150,8 @@ const isCoded = (err: unknown): err is Coded =>
   typeof err === "object" && err !== null && isCode((err as { code?: unknown }).code);
 
 /**
- * Any thrown value with a code to branch on: one that carries a code is itself — a model call's
- * `LlmError` (`llm/unavailable`) included; anything else is `uncoded`, in its own words, its cause
- * kept — a model that failed to load or to answer.
+ * Any thrown value with a code to branch on: one that carries a code is itself; anything else is
+ * `uncoded`, in its own words, its cause kept — a model that failed to answer.
  */
 export function coded(err: unknown, uncoded: ClientCode | RefusalCode = "web/unknown"): Coded {
   if (isCoded(err)) return err;

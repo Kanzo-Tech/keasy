@@ -1,6 +1,9 @@
-import { expect, test } from "../support/fixtures";
+import { readFileSync } from "node:fs";
 
-import { api, createGraph, expectRefusal, MISSING } from "../support/stack/api";
+import { expect, test } from "../support/fixtures";
+import { scriptModel } from "../support/model";
+
+import { api, createGraph, expectRefusal, MISSING, SHOP } from "../support/stack/api";
 import { expectProblem } from "../support/stack/problem";
 
 test("06 a 500 on the graph is shown as its code, and the poll stops", async ({ page }) => {
@@ -76,7 +79,7 @@ test("20 deleting a running graph is refused as graph/still-running", async ({ p
   await expectRefusal(api(page).DELETE("/v1/graphs/{id}", { params: { path: { id } } }), 409, "graph/still-running");
 });
 
-test("22 a draft that does not exist opens as graph/not-found, and nothing autosaves", async ({ page }) => {
+test("22 a draft that does not exist opens as graph/not-found, and nothing saves into it", async ({ page }) => {
   let saves = 0;
   await page.route(`**/api/v1/graphs/${MISSING}`, (route) => {
     if (route.request().method() === "PATCH") saves++;
@@ -84,7 +87,7 @@ test("22 a draft that does not exist opens as graph/not-found, and nothing autos
   });
   await page.goto(`/graphs/new?draft=${MISSING}`);
   await expectProblem(page, "graph/not-found", { within: 10_000 });
-  // eslint-disable-next-line playwright/no-wait-for-timeout -- 22 measures that nothing happens over a window: no autosave of a missing draft
+  // eslint-disable-next-line playwright/no-wait-for-timeout -- 22 measures that nothing happens over a window: nothing saved into a missing draft
   await page.waitForTimeout(3_000);
   expect(saves).toBe(0);
 });
@@ -95,5 +98,49 @@ test("a conversation that is gone opens as not found, and New graph opens a clea
   await expect(page.getByRole("heading", { name: "Conversation not found" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "New graph" }).click();
   await expect(page).toHaveURL(/\/graphs\/new$/);
-  await expect(page.getByRole("button", { name: "write the program yourself" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What would you like to explore?" })).toBeVisible();
+});
+
+test("New graph opens on the Assistant alone, and writing the program yourself opens the editor beside it", async ({ page }) => {
+  await page.goto("/graphs/new");
+  await expect(page.getByRole("heading", { name: "What would you like to explore?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "write the program yourself" }).click();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
+});
+
+test("the Assistant's program reaches the editor", async ({ page }) => {
+  const program = readFileSync(new URL("../../infra/dev/demos/bikeshare/mapping.fossil", import.meta.url), "utf8");
+  await scriptModel(page, {
+    turns: [
+      { once: true, reply: { tool: "write", input: { program } } },
+      { once: true, reply: { text: "I mapped the stations and the rides between them." } },
+    ],
+  });
+  await page.goto("/graphs/new");
+  const assistant = page.getByRole("complementary", { name: "Assistant" });
+  await assistant.getByRole("button", { name: "New York by bike" }).click();
+  await expect(assistant.getByText("I mapped the stations and the rides between them.")).toBeVisible({ timeout: 60_000 });
+  await expect(assistant.getByText("Checked", { exact: true })).toBeVisible();
+  // What the Assistant said it wrote is what the editor holds: over an empty editor there is no diff to keep.
+  const editor = page.getByRole("main").locator(".cm-content").first();
+  const first = program.split("\n").find((line) => line.trim() !== "")!;
+  await expect(editor).toContainText(first.trim());
+});
+
+test("a field no file has is an error in the editor once the files' columns are read, typed by hand, and Build waits for it", async ({ page }) => {
+  // Ángel's case (2026-12-29): the columns arrived after the last keystroke, the linter was not asked
+  // again, and the bar said Valid over `People.id`.
+  const wrong = SHOP.replace("Person(People.person_id)", "Person(People.id)");
+  await page.goto("/graphs/new");
+  await page.getByRole("button", { name: "write the program yourself" }).click();
+  await page.getByRole("main").locator(".cm-content").first().click();
+  await page.keyboard.insertText(wrong);
+  const footer = page.locator('[data-slot="shell-footer"]');
+  await expect(footer.getByText("1 error")).toBeVisible({ timeout: 30_000 });
+  await expect(footer.getByText("Valid", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Build graph", exact: true })).toBeDisabled();
+  await footer.getByText("1 error").click();
+  await expect(page.getByText("`id` is not a field of `People`")).toBeVisible();
 });

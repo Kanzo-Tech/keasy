@@ -4,7 +4,6 @@ import { useParams } from "next/navigation";
 import { SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
 import { HeaderSkeleton } from "@/components/skeletons";
-import { usePreloadModel } from "@/lib/ai";
 import { GraphHeader } from "./_parts/graph-header";
 import { OverviewLoading } from "./_parts/overview";
 
@@ -15,7 +14,6 @@ import { OverviewLoading } from "./_parts/overview";
  */
 export default function GraphLayout({ children }: { children: React.ReactNode }) {
   const { id } = useParams<{ id: string }>();
-  usePreloadModel();
   return (
     <SectionRoot>
       <Boundary

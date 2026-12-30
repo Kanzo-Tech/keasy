@@ -8,12 +8,12 @@
 // figures are columns to filter and chart by: `members` and `electric` are the share of its trips,
 // in per cent.
 
-type { Station } := io.shex("@NYC bike share/shapes/shapes.shex")
+type { Station } := io.shex("@Demos/bikeshare/shapes/shapes.shex")
 
 Station(id: Text) := "https://bikeshare.example/station/{id}"
 
-StationRow := io.csv("@NYC bike share/data/stations.csv")
-RideRow    := io.csv("@NYC bike share/data/rides.csv")
+StationRow := io.csv("@Demos/bikeshare/data/stations.csv")
+RideRow    := io.csv("@Demos/bikeshare/data/rides.csv")
 
 Stations : Station(StationRow.id) from StationRow
     type          = "https://bikeshare.example/vocab#Station"

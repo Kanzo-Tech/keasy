@@ -1,4 +1,4 @@
-pub mod ai_model;
+pub mod ai_connections;
 pub mod authentication;
 pub mod bootstrap;
 pub mod configuration;

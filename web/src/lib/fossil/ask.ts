@@ -1,23 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
+import { askAgent } from "@kanzo-tech/ai/data";
 import { useMosaic } from "@kanzo-tech/mosaic/react";
-import { useAskChat } from "@kanzo-tech/ai/data";
-import { useModel } from "@/lib/ai";
-import { useAttachedGraph } from "./graph";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type { LanguageModel } from "ai";
+import { useAiSettings } from "@/lib/ai";
+import { graphKey, useAttachedGraph } from "./graph";
 
 /**
- * Ask over the graph in scope (`GraphScope`): Discover's panel over a graph, and the assistant's
- * chat over its preview. `chat` is `useAskChat` on the page's model and engine under the scope's
- * selection, offered the graph alone — its types and properties, and what each holds, are graphar's
- * `Graph`'s. Each `data-answer` part is drawn as an `AnswerCard` over `over.graph`, and `over` is what
- * `AskChips` reads.
+ * Ask's agent over the graph in scope, on `model`, one of the workspace's through the relay: it looks
+ * values up, writes its own queries over the graph's tables and shows charts, and answers in words.
+ * Made once per graph and model; it reads the graph's commonest values first, for its instructions.
+ * The model reads as many rows of each query as the admin allows, whichever it is. The scope's
+ * selection is what the agent's `select` publishes to: the things an answer names, selected in the
+ * graph.
  */
-export function useGraphAsk() {
+export function useGraphAgent(model: LanguageModel) {
+  const { name: catalog, engine, graph } = useAttachedGraph();
   const { selection } = useMosaic();
-  const { engine, graph } = useAttachedGraph();
-  const model = useModel();
-  const chat = useAskChat({ model, engine, graph, selection });
-  const over = useMemo(() => ({ graph, engine }), [graph, engine]);
-  return { chat, over };
+  const { rows } = useAiSettings();
+  return useSuspenseQuery({
+    queryKey: [...graphKey(catalog), "agent", (model as { modelId?: string }).modelId ?? "", rows],
+    queryFn: ({ signal }) => askAgent({ model, graph, engine, rows, selection }, signal),
+    staleTime: Infinity,
+  }).data;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Button,
   DataList,
@@ -31,9 +31,10 @@ import {
   Spinner,
 } from "@kanzo-tech/ui";
 import { CircleCheck, FileInput, FolderOpen, Plus } from "lucide-react";
-import { FaAws } from "react-icons/fa";
-import { SiGooglecloud } from "react-icons/si";
-import { VscAzure } from "react-icons/vsc";
+import { Icon, type IconifyIcon } from "@iconify/react";
+import amazonwebservices from "@iconify-icons/devicon-plain/amazonwebservices";
+import azure from "@iconify-icons/devicon-plain/azure";
+import googlecloud from "@iconify-icons/devicon-plain/googlecloud";
 import { Link } from "@kanzo-tech/navigation/next";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
@@ -46,10 +47,18 @@ import { settled } from "@/lib/api/settled";
 import { type Place, type Provider, parsePlace, placeName, placeUrl } from "./place";
 import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
 
-const PROVIDERS: { id: Provider; name: string; scheme: string; console: string; detail: string; Logo: ComponentType<{ className?: string }>; tint: string }[] = [
-  { id: "s3", name: "Amazon S3", scheme: "s3://", console: "AWS console", detail: "Or any S3-compatible store", Logo: FaAws, tint: "text-[#FF9900]" },
-  { id: "azure", name: "Azure Storage", scheme: "abfss://", console: "Azure portal", detail: "Blob Storage and Data Lake Gen2", Logo: VscAzure, tint: "text-[#0078D4]" },
-  { id: "gcs", name: "Google Cloud Storage", scheme: "gs://", console: "Google Cloud console", detail: "Buckets in any project", Logo: SiGooglecloud, tint: "text-[#4285F4]" },
+/**
+ * The three clouds' logos are Devicon's plain set (MIT, devicon.dev), one family drawn in one colour,
+ * `currentColor`, so each follows the text and the theme as lucide's glyphs do. Simple Icons, the
+ * usual source, no longer ships AWS or Azure (16.42 has Google Cloud alone), and lucide ships no
+ * brands by policy. The marks stay their owners'; here they only name the provider, as a picker does.
+ * *What would reverse it:* a set lucide or kanzo-ui adopts with all three, or a brand owner's rule
+ * against a one-colour mark in this use.
+ */
+const PROVIDERS: { id: Provider; name: string; scheme: string; console: string; detail: string; logo: IconifyIcon }[] = [
+  { id: "s3", name: "Amazon S3", scheme: "s3://", console: "AWS console", detail: "Or any S3-compatible store", logo: amazonwebservices },
+  { id: "azure", name: "Azure Storage", scheme: "abfss://", console: "Azure portal", detail: "Blob Storage and Data Lake Gen2", logo: azure },
+  { id: "gcs", name: "Google Cloud Storage", scheme: "gs://", console: "Google Cloud console", detail: "Buckets in any project", logo: googlecloud },
 ];
 
 const EMPTY = { account: "", bucket: "", prefix: "" };
@@ -127,7 +136,7 @@ function NewConnection() {
             setName(value);
           },
           placeholder: suggested || "New connection",
-          invalid: !!problem,
+          error: problem,
         }}
       >
         <Button
@@ -163,10 +172,10 @@ function NewConnection() {
             onValueChange={({ value }) => value && pick(value as Provider)}
             value={place?.provider ?? null}
           >
-            {PROVIDERS.map(({ id, name: label, detail, Logo, tint }) => (
+            {PROVIDERS.map(({ id, name: label, detail, logo }) => (
               <RadioGroupCard className="flex-col items-start gap-3 p-4" key={id} value={id}>
                 <div className="flex w-full items-start justify-between">
-                  <Logo className={`size-8 ${tint}`} />
+                  <Icon aria-hidden className="size-8" icon={logo} ssr />
                   <RadioGroupIndicator />
                 </div>
                 <div className="flex flex-col gap-0.5">

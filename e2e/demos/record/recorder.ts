@@ -1,9 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, type Page } from "@playwright/test";
 import { playwright, type HarnessEnvironment } from "@kanzo-tech/testing";
 
+import { api } from "../../support/stack/api";
 import { CURSOR, GLIDE, ROLLING, gliding } from "./cursor";
 import { encode, ffmpeg } from "./encode";
 import { TAIL, hold, readingTime } from "./pace";
@@ -40,6 +42,8 @@ import { TAIL, hold, readingTime } from "./pace";
 
 /** Where a recording lands: e2e/demos/out/, beside the demos. */
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "out");
+/** The repository's root, where `docker compose` finds the dev stack. */
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 /** The viewport, and the video's frame: the same, so nothing is scaled. */
 const SIZE = { width: 1600, height: 900 };
 
@@ -64,10 +68,23 @@ export const STATE_TIMEOUT = 120_000;
 /** How long a subtitle is up before its step's action starts: it leads, the cursor follows. */
 const LEAD = 1400;
 
-/** A subtitle: one line, dark, at the foot of the frame, the same on either theme. */
-function subtitle(text: string, at: "top" | "bottom"): string {
+/**
+ * Where a demo's subtitles sit: centred at the foot, centred at the top, or at the foot's left, beside
+ * the app's rail and above its footer — over the last lines of an editor, where a chat holds the
+ * right and the program's head is what is read.
+ */
+export type Subtitles = "top" | "bottom" | "bottom-left";
+
+const PLACES: Record<Subtitles, string> = {
+  top: "left:50%;top:96px;transform:translateX(-50%);max-width:80%",
+  bottom: "left:50%;bottom:96px;transform:translateX(-50%);max-width:80%",
+  "bottom-left": "left:88px;bottom:56px;max-width:52%",
+};
+
+/** A subtitle: one line, dark, at `at`, the same on either theme. */
+function subtitle(text: string, at: Subtitles): string {
   const escaped = text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  return `<div style="position:fixed;left:50%;${at}:96px;transform:translateX(-50%);max-width:80%;padding:12px 22px;border-radius:14px;background:rgba(12,16,13,.86);color:#f2fff6;font:600 22px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none">${escaped}</div>`;
+  return `<div style="position:fixed;${PLACES[at]};padding:12px 22px;border-radius:14px;background:rgba(12,16,13,.86);color:#f2fff6;font:600 22px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25);pointer-events:none">${escaped}</div>`;
 }
 const THEMES = ["light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
@@ -96,7 +113,7 @@ export interface Demo<T> {
   /** The story. A demo has no title card, at the start or the end: only the steps' subtitles. */
   steps(arranged: T, stage: Stage): readonly Step[];
   /** Where the subtitles sit: at the bottom, unless what the demo shows is there (a chat's composer). */
-  subtitles?: "top" | "bottom";
+  subtitles?: Subtitles;
 }
 
 /** `DEMO_THEME=light|dark` records one side; unset, both. The app follows `prefers-color-scheme`
@@ -133,6 +150,7 @@ export function demo<T>(name: string, description: string, { arrange, steps, sub
       const file = join(OUT, `${name}-${theme}`);
       const frames = `${file}.frames`;
       const chapters: { text: string; start: number; end: number }[] = [];
+      const before = await graphIds(page);
       try {
         const arranged = await arrange(stage);
         rmSync(frames, { recursive: true, force: true });
@@ -141,12 +159,61 @@ export function demo<T>(name: string, description: string, { arrange, steps, sub
         encode(frames, shot, `${file}.mp4`);
         writeFileSync(`${file}.chapters.json`, `${JSON.stringify(chapters, null, 2)}\n`);
       } finally {
-        // A failed take leaves nothing behind: its frames are hundreds of JPEGs.
+        // A take leaves nothing behind, failed or not: the graphs it built, so the workspace's table
+        // holds what it held before (Ángel's own graph, 2026-12-30), and its frames, hundreds of JPEGs.
+        await removeGraphs(page, before);
         await context.close();
         rmSync(frames, { recursive: true, force: true });
       }
     }
   });
+}
+
+/** The workspace's graphs, by id. */
+async function graphIds(page: Page): Promise<Set<string>> {
+  const { data } = await api(page).GET("/v1/graphs");
+  return new Set((data ?? []).map((g) => g.id));
+}
+
+/** The dev stack's sink (infra/dev/bootstrap.json's *Sinks*): the one place a take's output is removed from. */
+const DEV_SINK = "s3://keasy-dev/output/";
+
+/**
+ * Deletes every graph that is not among `before`, once its run has ended — a running graph refuses
+ * deletion (`graph/still-running`); one still running after three minutes is left, and named — and
+ * then its output: deleting a graph leaves its files. Only a folder under the dev stack's sink, the
+ * graph's own (no two graphs share one), removed through the compose `s3-init` service's AWS CLI,
+ * which holds the bucket's dev keys; the server has no route that deletes a file. Anything else is
+ * named and left. *What would reverse it:* a route that deletes a graph's output with it.
+ */
+async function removeGraphs(page: Page, before: ReadonlySet<string>) {
+  const made = async () => ((await api(page).GET("/v1/graphs")).data ?? []).filter((g) => !before.has(g.id));
+  for (const until = Date.now() + 3 * 60_000; Date.now() < until && (await made()).some((g) => g.status === "running"); ) {
+    await new Promise((settle) => setTimeout(settle, 5_000));
+  }
+  for (const g of await made()) {
+    if (g.status === "running") {
+      console.warn(`demo: left ${g.name ?? g.id}, still running`);
+      continue;
+    }
+    await api(page).DELETE("/v1/graphs/{id}", { params: { path: { id: g.id } } });
+    // Exactly `{DEV_SINK}{its folder}/`, the folder one segment and not empty, or nothing is removed:
+    // never the sink itself, never a path the take did not make.
+    const folder = g.folder ?? "";
+    const output = g.output ?? "";
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(folder) || output !== `${DEV_SINK}${folder}/`) {
+      if (output) console.warn(`demo: left ${output}, not ${DEV_SINK}<folder>/ of a graph the take built`);
+      continue;
+    }
+    try {
+      execFileSync("docker", ["compose", "run", "--rm", "--no-deps", "--entrypoint", "aws", "s3-init", "s3", "rm", "--recursive", "--only-show-errors", output], {
+        cwd: REPO,
+        stdio: ["ignore", "ignore", "inherit"],
+      });
+    } catch {
+      console.warn(`demo: left ${output}: the compose stack's s3-init could not remove it`);
+    }
+  }
 }
 
 /** Records `steps` on `page`: the frames into `frames`, the poster to `poster`, the subtitles' times into `chapters`. */
@@ -156,7 +223,7 @@ async function take(
   poster: string,
   steps: readonly Step[],
   chapters: { text: string; start: number; end: number }[],
-  at: "top" | "bottom",
+  at: Subtitles,
 ): Promise<{ name: string; at: number }[]> {
   const shot: { name: string; at: number }[] = [];
   const began = Date.now();

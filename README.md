@@ -29,20 +29,17 @@ overrides any of them. Anything past `make dev` is plain
 
 ### AI in development
 
-The model runs in the browser, on WebGPU — Chrome or Edge, Safari 26, Firefox on Windows — through
-WebLLM. The browser downloads it in the background when a graph or the assistant opens, about
-2.3 GB once, and keeps it; nothing about a question leaves the browser, and no server holds a key.
-It comes from where WebLLM's own arrangement has it: the public MLC weights from Hugging Face and
-the compiled library from GitHub, both at pinned revisions and the small files checked against
-their hashes, as `web/public/models/app-config.json` lists them. Nothing to download or run
-for it here, but the browser needs egress to those hosts. In a browser without WebGPU, Ask and
-the assistant say so (`llm/unavailable`); everything else works.
-
-An admin can instead point the workspace at an external OpenAI-compatible model (Settings → AI
-model); then the question and the graph's context leave the browser for that provider, through the
-server, which holds the key. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated,
-`host` or `host:port`); in development that is the public APIs and a model on your machine
+The models are the ones an admin connects in Settings → Models: any number of OpenAI-compatible
+endpoints, each with its key and the names of the models it offers, typed as the provider writes
+them. A local one (Ollama and the like) or a provider's; the question and the graph's context go to
+it through the server, which holds the key, and a workspace with none has no Ask and no Assistant,
+and says so. The server calls only the hosts `KEASY_AI_HOSTS` lists (comma-separated, `host` or
+`host:port`); in development that is the public APIs and a model on your machine
 (`host.docker.internal`, `ollama`), and a deployment that sets none allows no external model.
+
+keasy's server runs in a container, where `localhost` is the container itself. An Ollama on your
+computer is `http://host.docker.internal:11434/v1`; Claude is `https://api.anthropic.com/v1` with
+your Anthropic key and a model such as `claude-sonnet-5-6`.
 
 ## Dev accounts
 
@@ -73,7 +70,7 @@ the storage service assumes to vend a credential scoped to one prefix). It has n
 |------|-------|
 | S3 API (and STS) | `http://s3.localhost:9000` (and `http://localhost:9000`) |
 | Credentials | `keasy-admin` / `keasy-admin-secret` |
-| Bucket | `keasy-dev`, seeded from `infra/dev/examples/` on every `up` |
+| Bucket | `keasy-dev`, seeded from `infra/dev/demos/` and `infra/dev/examples/` on every `up` |
 
 The dev graph is the [LDBC Social Network Benchmark](https://ldbcouncil.org/benchmarks/snb/)
 at scale factor 0.1 — the official Interactive v1 `CsvCompositeMergeForeign` archive
@@ -106,17 +103,18 @@ names the source.
 Without them the bucket holds the shapes alone and `s3-init` says to run `make seed`.
 The failure scenarios do not need it: `s3-init` also mirrors the suite's own
 fixtures (`e2e/fixtures/`, a small shop: people, orders and `shop.shex`) to `e2e/`,
-and the suite declares its connections over them (**E2E source**, **E2E shapes**) as
-it signs in. The smoke (`e2e/smoke/`) does: it runs each example's program over its seed
+and the suite declares its connections over them (**E2E source**, **E2E shapes**), and over the
+examples (**E2E examples**, `examples/`), as it signs in. The smoke (`e2e/smoke/`) does: it runs each example's program over its seed
 and drives Discovery through them, so `make e2e` fetches them first, as CI does.
 
-Each example is one folder under `infra/dev/examples/<name>/`: `fetch.sh` (what `make seed` runs
-for it), `shapes.shex`, `mapping.fossil` and the gitignored `data/` it fetches. In the bucket it is
-`examples/<name>/data/` and `examples/<name>/shapes/`. At boot the instance declares one connection
-per example over its folder — **LDBC SNB**, **OpenFlights** and **Nobel laureates**, each holding its
-data and its vocabulary — and the sink, **Workspace output** (`output/`). A declared connection is tested
+Each seed is one folder, `infra/dev/demos/<name>/` for a demo a person is shown (New York's bike
+share) or `infra/dev/examples/<name>/` for one only the smoke reads: `fetch.sh` (what `make seed`
+runs for it), `shapes.shex`, `mapping.fossil` and the gitignored `data/` it fetches. In the bucket it
+is `<demos|examples>/<name>/data/` and `…/shapes/`. At boot the instance declares three connections,
+one word each: **Demos** (`demos/`), every demo a folder of it holding its data and its vocabulary;
+**Uploads**; and the sink, **Sinks** (`output/`). A declared connection is tested
 the first time someone tests it — a probe is vended to a person — and an existing sink is never overwritten. Each example's
-program reads its own connection; paste one into the studio to map its graph into `output/`:
+program reads its own folder (`@Demos/bikeshare/`, `@E2E examples/<name>/`); paste one into the studio to map its graph into `output/`:
 
 | Program | Graph |
 |---------|-------|
@@ -173,11 +171,6 @@ and never reads a data file. Every graph names a sink as its destination. The wo
 is shared: everyone in the workspace reads every graph, every editor runs it, and its
 owner or an admin changes it (roles `reader ⊂ editor ⊂ admin`, from the Keycloak
 organization the instance serves; the matrix is `docs/design/permissions.md`).
-
-The model runs in the browser too: `localModel` from `@kanzo-tech/llm/local`, WebLLM on
-WebGPU in a worker of its own, the models this origin's `/models/app-config.json` lists
-(`web/public/models/`; the weights themselves come from Hugging Face, once). No call
-leaves the page, so there is nothing to forward, no model key and no budget to keep.
 
 A **connection** is a storage location by name — a source or the one sink, `s3://`,
 `abfss://` or `gs://` — and nothing that opens it: keasy stores no key. Every credential

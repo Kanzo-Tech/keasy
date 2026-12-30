@@ -2,25 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { Import, Network } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  SectionBody,
-  SectionRoot,
-} from "@kanzo-tech/ui";
-import { actionsColumn, type ColumnDef, DataTableFacetFilter } from "@kanzo-tech/ui/table";
+import { Badge, SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useSession } from "@kanzo-tech/auth";
 import { $api, type Schemas } from "@/lib/api/client";
-import { hasRunningGraphs, pollWhile, STATUS } from "@/lib/graphs";
+import { titleOf } from "@/lib/errors";
+import { hasRunningGraphs, pollWhile, runProblem, STATUS } from "@/lib/graphs";
 import { blocked } from "@/lib/permissions";
 import { lower, WORDS } from "@/lib/vocabulary";
 import { BlockedMenuItem } from "@/components/blocked";
-import { GRAPH_COLUMNS } from "@/components/graph-columns";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { createdByColumn, nameColumn } from "@/components/resource-columns";
 import { ResourceList } from "@/components/resource-list";
+import { formatGraphDuration } from "@/lib/ui/format";
 
 type Graph = Schemas["Graph"];
 type GraphStatus = Schemas["GraphStatus"];
@@ -41,7 +35,26 @@ export default function GraphsPage() {
 
   const columns = useMemo<ColumnDef<Graph>[]>(
     () => [
-      ...GRAPH_COLUMNS,
+      nameColumn((g) => g.name ?? g.id.slice(0, 8)),
+      {
+        id: "duration",
+        header: "Duration",
+        cell: ({ row }) => <span className="text-muted-foreground">{formatGraphDuration(row.original)}</span>,
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ getValue, row }) => {
+          const { label, variant } = STATUS[getValue<GraphStatus>()];
+          // A failure keasy has its own words for says them; any other says "Failed".
+          const problem = runProblem(row.original);
+          const worded = row.original.status === "failed" && problem ? titleOf(problem) : undefined;
+          if (worded) return <Badge variant="destructive">{worded}</Badge>;
+          return <Badge variant={variant}>{label}</Badge>;
+        },
+        filterFn: facetFilterFn,
+      },
+      createdByColumn(),
       actionsColumn<Graph>({
         label: (row) => `Actions for ${row.original.name ?? row.original.id}`,
         // A reader is offered nothing; an editor is shown what this graph denies them, and why.
@@ -80,23 +93,13 @@ export default function GraphsPage() {
           noun={lower(WORDS.graphs)}
           query={{ ...$api.queryOptions("get", "/v1/graphs"), refetchInterval: pollWhile(hasRunningGraphs) }}
         />
-        <AlertDialog onOpenChange={(d) => !d.open && setDeleting(null)} open={deleting !== null}>
-          <AlertDialogContent size="sm">
-            <AlertDialogHeader
-              description={`${deleting?.name ?? deleting?.id ?? ""} and its record go. Its ${lower(WORDS.output)} stays in ${lower(WORDS.storage)}.`}
-              title={`Delete this ${lower(WORDS.graph)}?`}
-            />
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => deleting && deleteGraph({ params: { path: { id: deleting.id } } })}
-                variant="destructive"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDelete
+          description={(g) => `${g.name ?? g.id} and its record go. Its ${lower(WORDS.output)} stays in ${lower(WORDS.storage)}.`}
+          onClose={() => setDeleting(null)}
+          onDelete={(g) => deleteGraph({ params: { path: { id: g.id } } })}
+          target={deleting}
+          title={`Delete this ${lower(WORDS.graph)}?`}
+        />
       </SectionBody>
     </SectionRoot>
   );

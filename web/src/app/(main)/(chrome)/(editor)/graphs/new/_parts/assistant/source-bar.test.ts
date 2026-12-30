@@ -55,7 +55,10 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
           Fragment,
           null,
           createElement(AddFiles, { connections: [connection], list, selected: new Set(selected), onPick }),
-          createElement(SourceBar, { selected: new Set(selected), vocabularies: new Set(vocabularies), onDrop }),
+          createElement(SourceBar, {
+            picked: selected.map((id) => ({ ...file(id.slice("nobel:".length), 1), vocabulary: vocabularies.includes(id) })),
+            onDrop,
+          }),
         ),
       ),
     ),
@@ -67,12 +70,12 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
 const settle = () => act(async () => {});
 const option = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((i) => i.textContent?.includes(text))!;
 
-describe("Add from a connection at the composer's bottom left, and the file cards above the field", () => {
-  it("draws each picked file as a card; past three, the rest of a connection is one card", () => {
-    expect(mount([]).host.querySelectorAll("[data-file-card]")).toHaveLength(0);
+describe("Add from a connection first above the field, then each picked file as an attachment", () => {
+  it("draws each picked file as an attachment; past three, the rest of a connection is one", () => {
+    expect(mount([]).host.querySelectorAll('[data-slot="attachment"]')).toHaveLength(0);
     const ids = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"].map((p) => `nobel:${p}`);
     const { host, onDrop } = mount(ids);
-    const cards = [...host.querySelectorAll("[data-file-card]")];
+    const cards = [...host.querySelectorAll('[data-slot="attachment"]')];
     expect(cards.map((c) => c.textContent)).toEqual(["a.csv", "b.csv", "c.csv", "+2 more files · nobel"]);
     act(() => host.querySelector<HTMLElement>('[aria-label="Remove a.csv"]')!.click());
     expect(onDrop).toHaveBeenCalledWith(["nobel:a.csv"]);
@@ -93,9 +96,11 @@ describe("Add from a connection at the composer's bottom left, and the file card
       expect.stringContaining("shapes.shex"),
     ]);
     expect(document.querySelectorAll('[aria-label="Added"]')).toHaveLength(1);
-    // Data picked brings the connection's vocabulary with it.
+    // A press picks the row pressed and only it: nothing joins it unasked.
     await act(async () => option("laureates.csv").click());
-    expect(onPick).toHaveBeenCalledWith([laureates, shapes], true);
+    expect(onPick).toHaveBeenCalledWith([laureates], true);
+    // The row pressed is the active one, so the next Enter is about it.
+    expect(option("laureates.csv").hasAttribute("data-highlighted")).toBe(true);
     await act(async () => option("awards.csv").click());
     expect(onPick).toHaveBeenLastCalledWith([awards], false);
     expect(document.body.textContent).toContain("Done · 1");
@@ -111,14 +116,14 @@ describe("Add from a connection at the composer's bottom left, and the file card
     expect(document.body.textContent).not.toContain("Done");
   });
 
-  it("draws a connection's vocabulary as a card of its own, which drops it alone", () => {
+  it("draws a connection's vocabulary as an attachment of its own, which drops it alone", () => {
     const { host, onDrop } = mount(["nobel:laureates.csv", "nobel:shapes.shex"], vi.fn(), vi.fn(), ["nobel:shapes.shex"]);
-    const cards = [...host.querySelectorAll("[data-file-card]")];
+    const cards = [...host.querySelectorAll('[data-slot="attachment"]')];
     expect(cards.map((c) => [c.textContent, c.hasAttribute("data-vocabulary")])).toEqual([
-      ["Vocabulary · comes with nobel", true],
+      ["shapes.shex", true],
       ["laureates.csv", false],
     ]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Remove Vocabulary · comes with nobel"]')!.click());
+    act(() => host.querySelector<HTMLElement>('[aria-label="Remove shapes.shex"]')!.click());
     expect(onDrop).toHaveBeenCalledWith(["nobel:shapes.shex"]);
   });
 });

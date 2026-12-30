@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DatabaseIcon, DownloadIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { DownloadIcon, PlayIcon, SquareIcon, SquareTerminalIcon } from "lucide-react";
 import { Button, cn, DownloadTrigger, Kbd, KbdGroup, Resizable, ResizablePanel, ResizableResizeTrigger, ScrollArea, ShellFooter, useLocale } from "@kanzo-tech/ui";
 import { CodeEditor } from "@kanzo-tech/ui/editor";
 import { PostgreSQL, sql as sqlLanguage } from "@codemirror/lang-sql";
@@ -275,7 +275,7 @@ export function QueryPanel() {
             </ShellFooter>
           </>
         ) : (
-          <DockEmpty icon={<DatabaseIcon />}>Run a query to see its rows here. Nothing leaves your browser.</DockEmpty>
+          <DockEmpty icon={<SquareTerminalIcon />}>Run a query to see its rows here. Nothing leaves your browser.</DockEmpty>
         )}
       </ResizablePanel>
     </Resizable>

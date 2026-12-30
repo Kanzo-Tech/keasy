@@ -1,5 +1,5 @@
 mod ai;
-mod ai_model;
+mod ai_connections;
 mod authentication;
 mod authorization;
 mod connections;

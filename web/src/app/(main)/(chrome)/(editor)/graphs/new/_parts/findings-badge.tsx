@@ -34,11 +34,15 @@ const GROUPS = [
 ] as const;
 
 
-/** Errors and warnings side by side; notes are named only when they are all there is. */
-function tally(t: FindingTally | undefined): string {
-  if (!t) return "Valid";
+/**
+ * Errors and warnings side by side; notes are named only when they are all there is. Nothing found
+ * is *Valid* only once the files' columns are read: before, fossil has checked none of them.
+ */
+function tally(t: FindingTally | undefined, reading: boolean): string {
+  const clean = reading ? "Reading columns…" : "Valid";
+  if (!t) return clean;
   const parts = [t.violation && counted(t.violation, "error"), t.warning && counted(t.warning, "warning")].filter(Boolean);
-  return parts.length ? parts.join(" · ") : t.info ? counted(t.info, "note") : "Valid";
+  return parts.length ? parts.join(" · ") : t.info ? counted(t.info, "note") : clean;
 }
 
 /** What the popover says it covered: *2 errors · 1 warning*, and the notes when there are any. */
@@ -68,8 +72,11 @@ export function FindingsBadge({
   open,
   onOpenChange,
   onSelect,
+  reading = false,
 }: {
   findings: readonly Diagnostic[];
+  /** The program's files still being read, when nothing found is not yet valid. */
+  reading?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (finding: Diagnostic) => void;
@@ -95,7 +102,7 @@ export function FindingsBadge({
   const counted = tallyFindings(listed);
   return (
     <FindingsRoot onOpenChange={(d) => onOpenChange(d.open)} open={open} tally={counted} translations={TRANSLATIONS}>
-      <Badge size="lg">{tally}</Badge>
+      <Badge size="lg">{(t: FindingTally | undefined) => tally(t, reading)}</Badge>
       <FindingsContent>
         <FindingsHeader>
           <FindingsSource>graph.fossil</FindingsSource>

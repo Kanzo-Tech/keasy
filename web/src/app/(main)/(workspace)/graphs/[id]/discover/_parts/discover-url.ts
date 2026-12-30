@@ -44,13 +44,16 @@ export function readDiscoverState(params: Pick<URLSearchParams, "get">): Discove
   return { view, panel: isDock(panel) ? panel : defaultPanel(view) };
 }
 
-/** `params` with `state` in place of what it named, every other parameter kept. */
+/**
+ * `params` with `state` in place of what it named, every other parameter kept: the view first, then
+ * the panel, whichever was pressed first, so a state has one URL (`?view=dashboard&panel=ask`).
+ */
 export function writeDiscoverState(params: URLSearchParams, state: DiscoverState): URLSearchParams {
   const next = new URLSearchParams(params);
-  if (state.view === "graph") next.delete("view");
-  else next.set("view", state.view);
-  if (state.panel === defaultPanel(state.view)) next.delete("panel");
-  else next.set("panel", state.panel);
+  next.delete("view");
+  next.delete("panel");
+  if (state.view !== "graph") next.set("view", state.view);
+  if (state.panel !== defaultPanel(state.view)) next.set("panel", state.panel);
   return next;
 }
 

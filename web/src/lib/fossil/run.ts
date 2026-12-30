@@ -1,5 +1,5 @@
 import { mount, writer, type Mount } from "@fossil-lang/storage";
-import { FossilError, type Host, type Plan } from "@fossil-lang/types";
+import type { Host, Plan } from "@fossil-lang/types";
 import { open } from "@fossil-lang/wasm";
 import type { Shapes } from "@kanzo-tech/graphar/rdf";
 import { write, type Put } from "@kanzo-tech/graphar/write";
@@ -8,6 +8,7 @@ import type { Engine } from "@kanzo-tech/mosaic/engine";
 import { ClientError } from "@/lib/errors";
 
 import { GRAPH_NAME } from "./attach";
+import { compileChecked } from "./check";
 import type { Program } from "./program";
 
 /**
@@ -63,9 +64,7 @@ export async function runInto(program: Program, { host, engine, into, signal }: 
     const connections = [...new Set(read.flatMap((i) => (i.connection ? [i.connection] : [])))];
     for (const connection of connections) mounts.push(await mount(engine, host, { connection }, "read", { signal }));
     // The query reads each source by the columns the profile typed: one query a source, on this engine.
-    const { undescribed } = await opened.describe({ engine, options: { depth: "types" }, ...(signal ? { signal } : {}) });
-    if (undescribed[0]) throw FossilError.from(undescribed[0].problem);
-    plan = await opened.compile();
+    plan = await compileChecked(opened, { engine, ...(signal ? { signal } : {}) });
   } catch (err) {
     await closeAll(mounts);
     throw err;

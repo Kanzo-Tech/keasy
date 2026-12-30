@@ -21,7 +21,7 @@ const PAGE = "graph-output";
 
 /**
  * Where a graph's output is written — a sink, and a folder under it — said quietly in a status bar,
- * as an editor's footer says a file's path: the connection's icon, then `@Workspace output/nobel/`.
+ * as an editor's footer says a file's path: the connection's icon, then `@Sinks/nobel/`.
  * Pressed, it opens the ⌘K page *Graph output*, the writable connections (`sinks`) to pick one of.
  * The folder follows the graph's name. `invalid` marks it when building is held up by where it lands.
  * New graph's and Import RDF's are this one.

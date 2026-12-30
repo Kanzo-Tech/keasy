@@ -86,9 +86,11 @@ row store/silent                = 504 ; "The store did not answer in time"      
 (* rudof refused a rules document: it is not Turtle, or not a SHACL shapes graph. `line` and `column`
    place it when the Turtle parser does. *)
 row rules/refused               = 422 ; "The rules could not be read"                 ; field: string, line?: number, column?: number .
-(* No external model is set: Ask and the assistant run on the model in the page, and nothing is
-   relayed. *)
-row ai/not-configured           = 409 ; "No external AI model is set"                 ; - .
+(* No connection serves the model asked for: none is connected, or the one picked was removed. Nothing
+   is relayed. *)
+row ai/not-configured           = 409 ; "No AI model is connected"                    ; - .
+(* No AI connection has that id: an admin edits or removes one that was removed. *)
+row ai/connection-not-found     = 404 ; "AI connection not found"                     ; - .
 (* The workspace's AI provider could not be reached: a wrong URL, or it is down. *)
 row ai/unreachable              = 502 ; "The AI provider could not be reached"        ; - .
 (* The AI provider answered with a failure of its own - a wrong key, an unknown model, a spent

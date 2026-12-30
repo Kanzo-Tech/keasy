@@ -21,8 +21,8 @@ import {
   ShellFooter,
   ShellHeader,
   Show,
-  SidebarIntent,
   Spinner,
+  Kbd,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -32,48 +32,45 @@ import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import type { Diagnostic, Format } from "@fossil-lang/types";
 import { $api, http, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
-import { ModelStatus } from "@/components/model-status";
 import { GraphOutput } from "@/components/graph-output";
 import { ProblemView } from "@/components/problem-view";
 import { settled } from "@/lib/api/settled";
 import { type AssistantConversation, notFound, useAssistantConversation } from "@/lib/assistant-conversation";
-import { usePreloadModel } from "@/lib/ai";
 import { type StorageConnection, storageConnections } from "@/lib/connections";
 import { folderHolder } from "@/lib/graphs";
 import { type FieldProblem, fieldProblem, toastError } from "@/lib/errors";
 import * as checker from "@/lib/fossil/checker";
-import { type Program, programKey } from "@/lib/fossil/program";
+import type { Program } from "@/lib/fossil/program";
 import { sourcesOf } from "@/lib/examples";
 import { nameProblem } from "@/lib/resource-name";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 import { lower, WORDS } from "@/lib/vocabulary";
-import { AssistantStart, AssistantThread } from "./assistant/assistant-chat";
-import { graphName, type Restored, restore } from "./assistant/conversation";
-import { useAssistantSession } from "./assistant/session";
+import { AssistantChat } from "./assistant/assistant-chat";
+import type { Change } from "./assistant/tasks/agent";
+import type { FossilProgram } from "@fossil-lang/wasm";
 import { FindingsBadge } from "./findings-badge";
 import { folderProblem, folderSlug } from "./folder";
 import { useGraphEditorStore } from "./graph-editor-store";
 import { everyFile } from "./sources";
-import { type EditorApi, StudioEditor } from "./studio-editor";
+import { type EditorApi, type Review, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
 import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { DOCK_MIN } from "@/lib/dock";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is
  *  a pause, short enough that leaving the tab does not lose a paragraph. */
-const AUTOSAVE_MS = 1500;
 
 /** The panels the editor's dock holds: the Assistant, for now the only one. */
 type Panel = "assistant";
 
 /**
  * **New graph**: one screen, Zed's — the program in the editor in the middle, the Assistant in a dock
- * beside it that opens and closes from the status bar, as Discover's dock does. Two ways in, to the
- * same screen: describe the data to the Assistant, which writes the program into the editor, or
- * write it yourself, with the Assistant waiting beside it. *Build graph* is in the header, and the
- * Assistant asks for it too, once it has written the program, as Claude asks before it acts.
+ * beside it that opens and closes from the status bar, as Discover's dock does. The program is
+ * written in the editor, by hand or by the Assistant, from nothing or from what is there; what the
+ * Assistant writes arrives as a diff to keep or undo. *Build graph* is in the header.
  *
  * `?draft=<id>` opens a graph's draft; `?conversation=<id>` resumes a conversation with the
- * Assistant, or shows the one a graph was built from as it was built; `?new=` opens a clean one.
+ * Assistant; `?new=` opens a clean one.
  */
 export function GraphStudioPage() {
   return (
@@ -118,7 +115,7 @@ interface Workspace {
   formats: readonly Format[];
 }
 
-/** A `?draft=` that does not exist is not found, and nothing autosaves into it. */
+/** A `?draft=` that does not exist is not found, and nothing is saved into it. */
 function StoredDraft({ id, ...workspace }: Workspace & { id: string }) {
   const draft = settled($api.useSuspenseQuery("get", "/v1/graphs/{id}", { params: { path: { id } } }));
   return <Opened {...workspace} draft={draft.status === "draft" ? draft : undefined} />;
@@ -130,17 +127,17 @@ function Opened({ draft, ...workspace }: Workspace & { draft?: Schemas["Graph"] 
   // conversation to open again.
   const params = useSearchParams();
   const [opened] = useState(() => params.get("conversation"));
-  const kept = useAssistantConversation(opened);
-  if (notFound(kept.problem)) return <Gone />;
-  if (kept.problem !== undefined) return <ProblemView className="m-auto" error={kept.problem} />;
-  if (kept.messages === undefined) {
+  const conversation = useAssistantConversation(opened);
+  if (notFound(conversation.problem)) return <Gone />;
+  if (conversation.problem !== undefined) return <ProblemView className="m-auto" error={conversation.problem} />;
+  if (conversation.pending) {
     return (
       <Loading>
         <Spinner className="m-auto" />
       </Loading>
     );
   }
-  return <Studio {...workspace} draft={draft} kept={kept} seed={restore(kept.messages)} />;
+  return <Studio {...workspace} conversation={conversation} draft={draft} />;
 }
 
 /** A `?conversation=` that is not kept — deleted, or its workspace seeded again — and the way on. */
@@ -169,48 +166,39 @@ function Studio({
   connections,
   formats,
   draft,
-  kept,
-  seed,
-}: Workspace & { draft?: Schemas["Graph"]; kept: AssistantConversation; seed: Restored }) {
-  // The model the Assistant answers with starts downloading as the screen opens.
-  usePreloadModel();
+  conversation,
+}: Workspace & { draft?: Schemas["Graph"]; conversation: AssistantConversation }) {
   // Every graph the workspace lists, for the folder one of them writes to already.
   const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
   const store = useGraphEditorStore();
   const program = useMemo<Program>(() => ({ script: store.script, documents: store.documents }), [store.script, store.documents]);
   const { progress, build } = useBuild(program);
-  const session = useAssistantSession({ connections, formats, kept, seed, build: progress });
-  const { assistant, replies } = session;
-  const sent = replies.about !== undefined;
-
-  // Writing it yourself opens the editor without a first message to the Assistant.
-  const [writing, setWriting] = useState(false);
-  const started = !!draft || sent || writing;
   const [dock, setDock] = useState<Panel | null>("assistant");
   const [sizes, setSizes] = useState([64, 36]);
   useHotkey("mod+i", () => setDock((open) => (open ? null : "assistant")));
-  // **Not now** on the plan: it stays there, and Build stays in the header.
-  const [declined, setDeclined] = useState(false);
 
   // The name is edited in place; a blocker in it opens it for editing, which focuses it.
   const [naming, setNaming] = useState(false);
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [editor, setEditor] = useState<EditorApi | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly Diagnostic[]>([]);
-  const [saved, setSaved] = useState(true);
+  // The program's files still being read: until they are, no column is checked and nothing says valid.
+  const [reading, setReading] = useState(false);
+  const onDiagnostics = useCallback((rows: readonly Diagnostic[], state: { reading: boolean }) => {
+    setDiagnostics(rows);
+    setReading(state.reading);
+  }, []);
+  // What was saved last, as one string: the program is unsaved while the store says otherwise.
+  const [savedAs, setSavedAs] = useState(() => snapshot(useGraphEditorStore.getState()));
 
   // The draft's server id: the `?draft=` the editor arrived with, or the one the
-  // first autosave minted, so later saves UPDATE it and Build submits it. A ref
+  // first save minted, so later saves UPDATE it and Build submits it. A ref
   // beside the state, because a save chained behind another reads it after the
   // render that closed over it.
   const [draftId, setDraftId] = useState<string | null>(draft?.id ?? null);
   const draftIdRef = useRef(draftId);
-  // The save in flight, which Build awaits to learn the draft's id; the armed
-  // autosave, which Build disarms; and whether Build has begun, after which
-  // nothing autosaves.
+  // The save in flight, which the next save and Build wait behind, so two never mint two drafts.
   const savingRef = useRef<Promise<string> | null>(null);
-  const autosaveRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const submittingRef = useRef(false);
   // What the server refused on Build, keyed to the value it was about, so
   // editing that value clears it.
   const [refused, setRefused] = useState<(FieldProblem & { value: string }) | null>(null);
@@ -220,30 +208,22 @@ function Studio({
   useEffect(() => {
     if (!draft) return;
     store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.sink_connection, draft.folder ?? null);
-    setSaved(true);
+    setSavedAs(snapshot(useGraphEditorStore.getState()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
   useEffect(() => () => useGraphEditorStore.getState().reset(), []);
 
-  // The Assistant writes the program into the editor: each program it writes — the first, and the
-  // next when a decision changes — replaces the editor's.
-  const mapped = assistant.mapped;
-  useEffect(() => {
-    if (mapped !== null) useGraphEditorStore.getState().setProgram(mapped);
-  }, [mapped]);
-  // Edited by hand since the Assistant wrote it, or never written by it: the editor's own, a draft.
-  const own = mapped === null || programKey(mapped) !== programKey(program);
-
   // The conversation's id on the URL once it has a first message, so a reload resumes it. Whatever
   // else the URL carries stays.
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (!sent) return;
+    if (!asked) return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("conversation") === kept.id) return;
-    url.searchParams.set("conversation", kept.id);
+    if (url.searchParams.get("conversation") === conversation.id) return;
+    url.searchParams.set("conversation", conversation.id);
     window.history.replaceState(null, "", url);
-  }, [sent, kept.id]);
+  }, [asked, conversation.id]);
 
   // Every graph lands in a sink. With one in the workspace there is nothing to
   // choose, so it is chosen.
@@ -257,17 +237,20 @@ function Studio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sinks]);
   const destination = store.sinkConnectionId;
-  // Unnamed, a graph is named for what it reads, as a document is for its first line.
-  const suggested = sent ? graphName(assistant.files) : (sourcesOf({ script: store.script })[0] ?? "");
+  // A folder another graph holds is said before Build, from the graphs already listed
+  // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
+  // Never the graph this screen made: once built, it is the one writing there.
+  const self = progress?.state === "building" || progress?.state === "done" ? (progress.graphId ?? undefined) : (draftIdRef.current ?? undefined);
+  // Unnamed, a graph is named for what it reads, as a document is for its first line — and, as a
+  // file manager names a second copy, numbered past the names whose folder another graph holds:
+  // a suggestion that collides was a Build disabled by a name nobody typed (2026-12-29).
+  const read = sourcesOf({ script: store.script })[0] ?? "";
+  const suggested = read && destination ? freeName(read, (n) => !folderHolder(graphs, destination, folderSlug(n), self)) : read;
   const name = store.name.trim() || suggested;
   const folder = store.folder ?? folderSlug(name);
   const refusedOn = (field: string, value: string) =>
     refused?.field === field && refused.value === value ? refused.message : null;
   const nameError = (name ? nameProblem(name) : null) ?? refusedOn("name", name);
-  // A folder another graph holds is said before Build, from the graphs already listed
-  // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
-  // Never the graph this screen made: once built, it is the one writing there.
-  const self = progress?.state === "building" || progress?.state === "done" ? (progress.graphId ?? undefined) : (draftIdRef.current ?? undefined);
   const holder = destination ? folderHolder(graphs, destination, folder, self) : undefined;
   const folderError =
     folderProblem(folder) ?? (holder ? `is where "${holder.name ?? holder.id}" writes already.` : null) ?? refusedOn("folder", folder);
@@ -282,8 +265,8 @@ function Studio({
     ? { reason: "Built and up to date: change the program to build again." }
     : !store.script.trim()
       ? { reason: "Write the program first." }
-      : assistant.writing
-        ? { reason: "The Assistant is writing the program." }
+      : reading
+        ? { reason: "Reading the files' columns…" }
         : errors > 0
           ? {
               reason: `Fix the program's ${errors === 1 ? "error" : `${errors} errors`} first.`,
@@ -299,23 +282,26 @@ function Studio({
 
   // ── Saving ──────────────────────────────────────────────────────────────
 
-  // Reads the store when it runs, not when it was armed: a save waits its turn
-  // behind the one in flight, and sends what is there by then.
+  // Reads the store when it runs: a save waits its turn behind the one in flight, and sends what is
+  // there by then — and that is what is then saved.
   const writeDraft = async (): Promise<string> => {
     const s = useGraphEditorStore.getState();
+    const written = snapshot(s);
     const id = draftIdRef.current;
     const name = s.name.trim() && !nameProblem(s.name) ? s.name.trim() : undefined;
     const folder = s.folder ?? folderSlug(s.name);
     const body = { script: s.script, documents: { ...s.documents }, name, folder: folderProblem(folder) ? undefined : folder };
     if (id) {
       await http.PATCH("/v1/graphs/{id}", { params: { path: { id } }, body });
-      return id;
+    } else {
+      if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
+      const { data: created } = await http.POST("/v1/graphs", {
+        body: { ...body, sink_connection: s.sinkConnectionId },
+      });
+      draftIdRef.current = created!.id;
     }
-    if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
-    const { data: created } = await http.POST("/v1/graphs", {
-      body: { ...body, sink_connection: s.sinkConnectionId },
-    });
-    return created!.id;
+    setSavedAs(written);
+    return draftIdRef.current!;
   };
 
   const draftMutation = useMutation({
@@ -324,46 +310,32 @@ function Studio({
       const run = (savingRef.current ?? Promise.resolve())
         // eslint-disable-next-line no-restricted-syntax -- the last save toasted its own failure
         .catch(() => undefined)
-        .then(writeDraft)
-        .then((id) => (draftIdRef.current = id));
+        .then(writeDraft);
       savingRef.current = run;
       return run;
     },
     meta: { failure: "Failed to save draft", invalidates: ["/v1/graphs"] },
-    onSuccess: (id) => {
-      setDraftId(id);
-      setSaved(true);
-    },
+    onSuccess: (id) => setDraftId(id),
   });
 
-  const save = draftMutation.mutate;
-  // A program the Assistant wrote is kept in its conversation; one written or changed by hand is a
-  // draft of its own, saved as it is typed.
-  const savable = own && !!store.script.trim() && (!!draftId || !!destination);
-
-  // The dependency is the CONTENT, not the callback: on a stable `[save]` this
-  // would run once at mount and never again, and the strip would say "draft
-  // saved" from the first second through every edit after it.
-  useEffect(() => {
-    if (!savable || submittingRef.current) return;
-    setSaved(false);
-    autosaveRef.current = setTimeout(() => {
-      if (!submittingRef.current) save();
-    }, AUTOSAVE_MS);
-    return () => clearTimeout(autosaveRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.script, store.documents, store.name, store.folder]);
+  // Saved when asked, as Zed saves a buffer: ⌘S or Save. Nothing saves on its own, and leaving with
+  // unsaved changes asks first (`UnsavedChangesGuard`). The Assistant's conversation is not the
+  // draft: it is kept after each reply (`lib/assistant-conversation.ts`), as Zed keeps a thread.
+  const unsaved = snapshot(store) !== savedAs;
+  const savable = unsaved && !!store.script.trim() && (!!draftId || !!destination) && !draftMutation.isPending;
+  const mutate = draftMutation.mutate;
+  const save = useCallback(() => savable && mutate(), [savable, mutate]);
+  // Outside the editor; in it, its own keymap (`StudioEditor`'s `onSave`), since a key typed in an
+  // editable region is the region's.
+  useHotkey("mod+s", () => save());
 
   // ── Building ────────────────────────────────────────────────────────────
 
   /** The draft as it stands now, saved: what Build submits. */
   const submitDraft = async (): Promise<string> => {
-    clearTimeout(autosaveRef.current);
     // eslint-disable-next-line no-restricted-syntax -- a failed save toasted itself; the save below sends the script anyway
     await savingRef.current?.catch(() => undefined);
     const id = await writeDraft();
-    submittingRef.current = true;
-    draftIdRef.current = id;
     setDraftId(id);
     return id;
   };
@@ -383,50 +355,85 @@ function Studio({
   const buildGraph = async () => {
     if (blocker) return blocker.show?.();
     askedRef.current = true;
-    const output = { name, folder, sink: destination ?? undefined };
-    if (own || draftIdRef.current) return build({ ...output, draft: submitDraft });
-    try {
-      build({ ...output, conversation: await session.keep(), onMade: (id) => (draftIdRef.current = id) });
-    } catch (error) {
-      toastError(error, "The conversation could not be saved, so the graph was not built");
-    }
+    build({ name, folder, sink: destination ?? undefined, draft: submitDraft });
   };
 
   // A refusal of the name or the folder is said beside the name; the draft takes the edits again.
+  // Anything else is said too, never swallowed: a Build that did nothing visible was a press that
+  // seemed lost (2026-12-29). A program fossil refuses opens Findings, where its errors are.
   useEffect(() => {
     if (progress?.state !== "failed") return;
-    submittingRef.current = false;
     const problem = fieldProblem(progress.problem);
     if (problem?.field === "folder") setRefused({ ...problem, value: folder });
     else if (problem?.field === "name") setRefused({ ...problem, value: name });
-    if (problem) setNaming(true);
+    if (problem) return setNaming(true);
+    if (isAbort(progress.problem)) return;
+    toastError(progress.problem, "The graph was not built");
+    if (isProgramProblem(progress.problem)) setFindingsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the failure, once
   }, [progress]);
 
-  const dirty = !saved && !building && !built;
+  const dirty = unsaved && !building && !built;
 
-  // ── Before anything is written ──────────────────────────────────────────
+  // ── Changes the Assistant makes ─────────────────────────────────────────
 
-  if (!started) return <AssistantStart onWrite={() => setWriting(true)} session={session} />;
-
+  // The Assistant's own program open in fossil, with the documents the editor's keeps.
+  const [fossilProgram, setFossilProgram] = useState<FossilProgram | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void checker.assistantProgram(store.documents).then((p) => alive && setFossilProgram(p), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [store.documents]);
+  // A change arrives as the editor's text, with the program before it under review as a diff.
+  const [review, setReview] = useState<Review | null>(null);
+  // Once a message is sent, the screen is no longer New graph's opening.
+  const [started, setStarted] = useState(false);
+  // New graph opens on the Assistant alone, large, as it did before the editor (Claude's own opening):
+  // the files, the examples, and the way to write the program by hand. The first message, or that way,
+  // opens the editor beside it; it is the same chat in the same place, so a reply under way goes on.
+  const [writing, setWriting] = useState(false);
+  const opening = !draft && !conversation.resumed && !started && !writing && store.script.trim() === "";
+  // A change over one still under review adds to it, as Zed's do until kept or rejected: the diff stays
+  // against the program before both, less the chunks already kept.
+  const onChange = useCallback(
+    (change: Change) => {
+      setAsked(true);
+      setReview({ original: editor?.reviewed() ?? change.original, onChunks: (n) => n === 0 && setReview(null) });
+      useGraphEditorStore.getState().setScript(change.text);
+    },
+    [editor],
+  );
+  const onRestore = useCallback((program: string) => {
+    setReview(null);
+    useGraphEditorStore.getState().setScript(program);
+  }, []);
+  const script = useCallback(() => useGraphEditorStore.getState().script, []);
   const back = draft ? { href: `/graphs/${draft.id}`, label: `Back to the ${lower(WORDS.graph)}` } : { href: "/graphs", label: `Back to ${lower(WORDS.graphs)}` };
   const open = dock !== null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {!opening && (
       <EditorHeader
         back={back}
         name={{
           value: store.name,
           onValueChange: store.setName,
           placeholder: suggested || `Unnamed ${lower(WORDS.graph)}`,
-          invalid: !!nameError || !!folderError,
+          error: nameError ?? (folderError ? `Its folder ${folderError}` : null),
           edit: naming,
           onEditChange: setNaming,
         }}
       >
+        {/* Save says whether there is anything to save (Ángel, 2026-12-30: no dot by the name). */}
         {/* A disabled button takes no pointer, so the press lands on the wrapper, which shows
             where the blocker is fixed. */}
+        <Button disabled={!savable} onClick={save} size="sm" variant="outline">
+          Save
+          <Kbd>⌘S</Kbd>
+        </Button>
         <Tooltip disabled={!blocker || building}>
           <TooltipTrigger asChild>
             <span
@@ -449,6 +456,7 @@ function Studio({
           <TooltipContent>{blocker?.reason}</TooltipContent>
         </Tooltip>
       </EditorHeader>
+      )}
 
       <Resizable
         className="min-h-0 flex-1"
@@ -456,58 +464,84 @@ function Studio({
         // A collapse is not a width to come back to.
         onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
         panels={[
-          { id: "editor", minSize: 40 },
-          { id: "dock", minSize: 24, collapsible: true, collapsedSize: 0 },
+          { id: "editor", minSize: 40, collapsible: true, collapsedSize: 0 },
+          { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
         ]}
-        size={open ? sizes : [100, 0]}
+        size={opening ? [0, 100] : open ? sizes : [100, 0]}
       >
         <ResizablePanel className="flex min-w-0 flex-col overflow-hidden" id="editor">
           <StudioEditor
             documents={store.documents}
             files={files}
-            onDiagnostics={setDiagnostics}
+            onDiagnostics={onDiagnostics}
             onEditor={setEditor}
             onProgramChange={store.setScript}
+            onSave={save}
             program={store.script}
             rail={null}
+            review={review}
           />
         </ResizablePanel>
-        <ResizableResizeTrigger hidden={!open} id="editor:dock" withHandle />
+        <ResizableResizeTrigger hidden={!open || opening} id="editor:dock" withHandle />
         <ResizablePanel className="flex min-h-0 min-w-0 flex-col" id="dock">
-          {open && (
-            <ShellAside aria-label="Assistant" className="size-full min-h-0 border-s-0 bg-card" side="end">
+          {(open || opening) && (
+            <ShellAside aria-label="Assistant" className={opening ? "size-full min-h-0 justify-center gap-6 overflow-auto border-s-0 px-4 py-8" : "size-full min-h-0 border-s-0 bg-card"} side="end">
+              {opening ? (
+                <h2 className="text-center font-semibold text-2xl tracking-tight">What would you like to explore?</h2>
+              ) : (
               <ShellHeader className="min-h-9 flex-row items-center gap-2 px-3 py-1">
                 <span className="shrink-0 font-medium text-sm">Assistant</span>
                 <div className="-me-1 ms-auto flex items-center gap-1.5">
-                  <ModelStatus loading={false} />
                   <Button aria-label="Close panel" onClick={() => setDock(null)} size="icon-sm" variant="ghost">
                     <XIcon />
                   </Button>
                 </div>
               </ShellHeader>
-              <AssistantThread
-                build={progress}
-                closed={kept.built}
-                declined={declined}
-                destination={destination ? `@${destination}/${folder}/` : null}
-                blocked={built ? null : (blocker?.reason ?? null)}
-                onBuild={() => void buildGraph()}
-                onDecline={() => setDeclined(true)}
-                session={session}
-              />
+              )}
+              {fossilProgram ? (
+                <AssistantChat
+                  key={conversation.id}
+                  connections={connections}
+                  conversation={conversation.kept}
+                  formats={formats}
+                  onChange={onChange}
+                  onRestore={onRestore}
+                  onStarted={setStarted}
+                  opening={opening}
+                  program={fossilProgram}
+                  script={script}
+                />
+              ) : (
+                <Spinner className="m-auto" />
+              )}
+              {opening && (
+                <p className="text-center text-muted-foreground text-sm">
+                  Or{" "}
+                  <Button className="h-auto p-0" onClick={() => setWriting(true)} variant="link">
+                    write the program yourself
+                  </Button>
+                  , or{" "}
+                  <Button asChild className="h-auto p-0" variant="link">
+                    <Link href="/graphs/new/import">import RDF files as they are</Link>
+                  </Button>
+                  .
+                </p>
+              )}
             </ShellAside>
           )}
         </ResizablePanel>
       </Resizable>
 
+      {!opening && (
       <ShellFooter className="h-8 flex-row items-center gap-3 px-2 text-muted-foreground text-xs">
         <FindingsBadge
           findings={diagnostics}
+          reading={reading}
           onOpenChange={setFindingsOpen}
           onSelect={(f) => editor?.reveal(f.range.start.line, f.range.start.character)}
           open={findingsOpen}
         />
-        <span className="truncate">{statusOf({ building, built, writing: assistant.writing, saving: draftMutation.isPending, saved, own })}</span>
+        <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, unsaved: dirty })}</span>
         <span className="ms-auto" />
         <GraphOutput
           folder={folder}
@@ -521,21 +555,40 @@ function Studio({
           <ShellDockItem icon={Sparkles} label="Assistant (⌘I)" value="assistant" />
         </ShellDockSwitcher>
       </ShellFooter>
+      )}
 
-      {/* The editor and its dock want the width, as Discover does: the sidebar collapses while they
-          are shown, and the person's own preference returns when they leave. */}
-      <SidebarIntent collapsed />
       <UnsavedChangesGuard dirty={dirty} />
     </div>
   );
 }
 
-/** What the status bar says of the program: written, saved, built. */
-function statusOf(s: { building: boolean; built: boolean; writing: boolean; saving: boolean; saved: boolean; own: boolean }): string {
+/** What a save writes, as one string to tell whether the editor still holds it. */
+function snapshot(s: { script: string; documents: Readonly<Record<string, string>>; name: string; folder: string | null }): string {
+  return JSON.stringify([s.script, Object.entries(s.documents).sort(([a], [b]) => (a < b ? -1 : 1)), s.name, s.folder]);
+}
+
+/** What the status bar says of the program: building, built, saving, or unsaved. Saved says nothing. */
+function statusOf(s: { building: boolean; built: boolean; saving: boolean; unsaved: boolean }): string {
   if (s.building) return "Building the graph…";
   if (s.built) return "Built · up to date";
-  if (s.writing) return "The Assistant is writing…";
-  if (!s.own) return "Kept in the conversation";
   if (s.saving) return "Saving…";
-  return s.saved ? "Draft saved" : "Unsaved changes";
+  return s.unsaved ? "Unsaved changes" : "";
 }
+
+/** A build the person stopped: nothing to say. */
+const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === "AbortError";
+
+/** A failure that is the program's, whose rows Findings lists: fossil refused to compile it, or a source of it. */
+const isProgramProblem = (cause: unknown) => {
+  const code = (cause as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^(run\/does-not-compile|source\/|name\/|type\/|shape\/|document\/|provider\/|identity\/|storage\/)/.test(code);
+};
+
+/** `base`, or the first of `base 2`, `base 3`, … that is `free`. */
+const freeName = (base: string, free: (name: string) => boolean) => {
+  for (let n = 1; n < 100; n++) {
+    const name = n === 1 ? base : `${base} ${n}`;
+    if (free(name)) return name;
+  }
+  return base;
+};

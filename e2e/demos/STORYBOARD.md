@@ -8,7 +8,12 @@ native 1600×900; each step's subtitle **leads** it (the `chapter()` call comes 
 describes); short waits, and every wait is on a state (a harness method), never on a time; map demos
 hide edges and labels and use legible marks; a demo starts from a configured state, set off camera in
 `arrange`, unless the configuration is the point. Every demo ends on its result held still: after the last
-step the subtitle goes and the page is held for `TAIL` (3 s, `record/pace.ts`) before the cut.
+step the subtitle goes and the page is held for `TAIL` (3 s, `record/pace.ts`) before the cut. A take
+deletes the graphs it built once it ends, failed or not, and their output under the dev sink
+(`record/recorder.ts`): the workspace's table and `keasy-dev/output/` are left as they were. The
+subtitles sit where they cover least: at the foot, centred, unless the demo's subject is there; the
+Assistant's sit at the foot's left, over the editor's last lines, the chat on the right and the
+program's head being what is read.
 
 **How to read a step**
 
@@ -23,7 +28,7 @@ count, the filter bar's readout, read in full by `discover.kept()`: `"2,393"` of
 relation as of the Graph view's nodes, the stations either way.
 
 Every hero demo is New York's bike share (`bikeshare`), one graph read every way the product reads
-one. Every number below was computed from its CSVs with DuckDB, in `infra/dev/examples/bikeshare/data`
+one. Every number below was computed from its CSVs with DuckDB, in `infra/dev/demos/bikeshare/data`
 after `make seed`; the query is under each demo's **Numbers**. Two hero tabs are still to write: **Ask**,
 once its rework lands, and **Rules**, once their refactor does.
 
@@ -38,7 +43,7 @@ once its rework lands, and **Rules**, once their refactor does.
 **Arrange (off camera)**
 
 1. `env`; seed; `DiscoverPage.open(page, env, id)`; `graph.ready()`; `graph.pause()`.
-2. `settings.pointSize("Tiny")`, `edges("None")`, `labels("None")`, `timeline("yearOpened")`; `panel("Info")`.
+2. `settings.pointSize("Tiny")`, `edges("None")`, `labels("None")`, `timeline("yearOpened")`; `closeDock()`: the frame is the graph alone, the subtitles at the top.
 3. `timeline = env.getHarness(TimelineHarness.with({ title: /^Timeline: / }))`.
 
 **Steps**
@@ -46,9 +51,9 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | 2,393 stations and the rides between them | `graph.run()` — the cloud moving | `timeline.range()` → `null`; `graph.counts()` → 2,393 nodes |
-| 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `panel("Info")` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
+| 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `closeDock()` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
 | 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2017])` (a bar is its year, `[2016, 2017)`) | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
-| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, 2026])`; `timeline.play()`; poll the end to 2025; `pause()` | `timeline.range()` → `"2013 – 2025"`; `discover.kept()` → `"2,183"` |
+| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, PLAY.edge])`; `timeline.play()`; poll the end to `PLAY.last`; `pause()` | `timeline.range()` → `"2013 – PLAY.last"`; `discover.kept()` → `PLAY.lit` |
 
 **Numbers** (`stations.csv`)
 
@@ -61,8 +66,8 @@ once its rework lands, and **Rules**, once their refactor does.
 
 **Risks**
 
-- Play needs a window, and a window over every bar is cleared: the take plays every bar but 2026's,
-  so it ends at 2025 with 2,183, not 2,393. Playing the whole axis with no window is a kanzo-ui question.
+- Play needs a window. From kanzo-ui 0.63.0 a window brushed end to end stays (ui #386), so `PLAY` is
+  `{ edge: 2027, last: 2026, lit: "2,393" }` and the take plays every year. On 0.62 it would be cleared.
 
 ---
 
@@ -70,44 +75,59 @@ once its rework lands, and **Rules**, once their refactor does.
 
 - **Hero tab:** `assistant` · label **Assistant**
 - **Stat line:** *From two CSV files to a graph, with the Assistant beside you*
-- **Example / seed:** none seeded: the example's button on the Assistant's start (`ExampleStarts`) adds
-  its `data/` and `shapes/` from the dev stack's *NYC bike share* connection
-- **The model is a double** (`support/model.ts`), and nothing on camera asks it: the program is written
-  from fossil's profile, so its names are the columns' (`year_opened`, `lon`, `end_station`), not the
-  shape's: what the product writes without a model. No subtitle names a field.
+- **Example / seed:** none seeded, and no example button: the files are picked **by hand**, as a person
+  picks them, from **Add from a connection** in the composer, under `@Demos/bikeshare/`: `stations.csv`
+  and the vocabulary, `shapes.shex`, first; `rides.csv` with the second request. Nothing is picked for
+  the person (Ángel, 2026-12-30: the vocabulary too). Attached at once, the rides were mapped at once —
+  the shape has `rideTo` — and the change had nothing to change (two takes with Claude, 2026-12-30).
+- **The model:** `DEMO_MODEL=connected` records the workspace's own model, the one connected in
+  Settings, answering as it would anyone. Unset, the e2e double (`support/model.ts`) answers, and the
+  model menu names it as it is, *Scripted*: it writes the stations (the example's `mapping.fossil` up to
+  its rides, without reading rides.csv), then the whole program. Never a double under a real model's name.
 
 **Arrange (off camera)**
 
-1. `page.goto("/graphs")`; the model double at a model's pace.
-2. `page.goto("/graphs/new")`; the *New York by bike* button is on the start.
+1. The model double at a model's pace, unless `DEMO_MODEL=connected`.
+2. `page.goto("/graphs/new")`; **Add from a connection** is in the Assistant's composer.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Start from New York's bike share | the *New York by bike* button | the first `[data-reply]` holds the example's prompt |
-| 2 | The program is written in the editor, beside the conversation | — | `[data-plan]` visible · **poster** |
-| 3 | What it assumed is said, and can be changed | — | an `[data-assumption]` visible |
-| 4 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM:SS* (a graph already writes where the unnamed one would); the plan's **Build** | the page goes on to Discover by itself |
+| 1 | Pick the files by hand: the stations and their vocabulary | **Add from a connection**; type `@Demos/bikeshare/`; press `stations.csv` and `shapes.shex`; **Done** | both stand in the composer |
+| 2 | Ask for the stations: the Assistant writes, fossil checks | type *Map only the stations for now: where each is, the year it opened and its month's figures*, Enter | *Checked by fossil* visible · **poster** |
+| 3 | Name it: New York by bike | **Rename**; *New York by bike* (with the time if a graph holds its folder) | the header reads it |
+| 4 | Add the rides and ask for them: a chunk to keep or undo | **Add from a connection**; press `rides.csv`; **Done**; type *Add the rides between stations, from rides.csv*, Enter | a **Keep** in the editor |
+| 5 | Keep it | every **Keep** | no **Keep** left |
+| 6 | Build it: 2,393 stations and their rides | **Build graph** | the page goes on to the graph |
 
 **Risks**
 
-- Written from the components without a browser: the selectors are read, not observed. What step 3
-  shows depends on what the double leaves assumed; the subtitle names no assumption.
+- Unnamed, the graph would be named *Demos* and write to `@Sinks/demos/`: keasy names a graph for the
+  connection it reads first, and every demo reads Demos. Step 3 names it as soon as the header stands,
+  which is after the first request: before it there is no header.
+- With `DEMO_MODEL=connected` a take differs from the last; one whose first program already writes the
+  rides has no chunk to keep, fails step 4, and is taken again. rides.csv held back to step 4 is what
+  keeps that from happening.
 
 ---
 
-## 3. Crossfilter — `bikes-crossfilter`
+## 3. Explore — `bikes-explore`
 
-- **Hero tab:** `crossfilter` · label **Crossfilter**
-- **Stat line:** *Brush one chart and every other chart, and the graph, follows*
+- **Hero tab:** `explore` · label **Explore**
+- **Stat line:** *Brush one chart and every other chart, and the graph, follows; then ask about what is left*
 - **Example / seed:** `bikeshare`, as demo 1
+- **Explore end to end** (Ángel, 2026-12-30): the crossfilter, the same stations on the map, and Ask
+  over them, docked throughout — the view keeps the dock from Dashboard to Graph. Not the timeline's
+  Play, which is demo 1's.
+- **The model:** `DEMO_MODEL=connected` asks the workspace's own; unset, the e2e double answers with
+  the reading a model gives (the five stations by their trips, the question's two filters said).
 
 **Arrange (off camera)**
 
 1. `env`; seed; `saveDashboard(page, id, picked("Station"), …)` — *Count by station.yearOpened* (bar),
    *Count by station.electric* and *Count by station.members* (histograms).
-2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `panel("Info")`.
+2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `discover.ask()`; `warmUp()`.
 3. `discover.view("Dashboard")`; `dashboard.settled()`.
 
 **Steps**
@@ -115,9 +135,15 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) · **poster** |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80.3, 100] })`: a drag lands on whole pixels, about 0.2 of share each, and 80 asked for read 79.9, 80.2 too on the Mac that recorded it; 80.3 reads 80.2 (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | chip from 80.0 to 80.3 (past it the five Ask names start to drop: two are at 80.4); kept 711–739 |
 | 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (212 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
+| 5 | Ask about them: the top 5 by trips | Ask: *Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips? Chart their trips.* | the answer's rows are the five, in the data's order, each with its trips; *W 21 St & 6 Ave* nowhere · **poster** |
+
+The question says its filters in full: the agent's prompt names no page filter, so *these stations*
+would leave it to guess; the answer's card reads over the page's filters anyway ("Read from 212 of
+2,393 stations"). *Chart their trips* asks for a breakdown by name, which ranks by the trips and draws
+them: a list shows a name and ranks by nothing (the rehearsal's double drew five names unordered).
 
 The story the charts tell together: the nearly all-electric stations are the new ones. Brushed, the
 year chart moves from 2013 and 2023 to 2020–2023.
@@ -129,6 +155,8 @@ year chart moves from 2013 and 2023 to 2020–2023.
 | Electric share | 11.9 – 100 % | `select min(electric), max(electric) from 'stations.csv'` |
 | ≥ 80 % electric | 739; 733 below 100 %, the brush's (≥ 79: 829 · ≥ 81: 681) | `select count(*) from 'stations.csv' where electric >= 80` |
 | …by year | 2013 18 · 2015 9 · 2016 22 · 2017 20 · 2018 3 · 2019 21 · 2020 213 · 2021 140 · 2022 54 · 2023 151 · 2024 13 · 2025 6 · 2026 69 | `… and group by year_opened` |
+| Ask's five | West End Ave & W 60 St 6,658 · W 48 St & Rockefeller Plaza 2,982 · W 51 St & Rockefeller Plaza 2,260 · E 50 St & Park Ave 2,210 · Melrose Ave & E 150 St 2,012; the same over the brush's 212 and its edge a tenth either way | `select name, trips from 'stations.csv' where electric >= 80 and year_opened = 2020 order by trips desc limit 5` |
+| …over every station | W 21 St & 6 Ave 13,767 first | `… order by trips desc limit 1` with no filter |
 
 **Risks**
 
@@ -136,6 +164,8 @@ year chart moves from 2013 and 2023 to 2020–2023.
   so the checks hold a range and the subtitles name no count.
 - `yearOpened` is an `xsd:gYear`, a number to the page; if the bar chart draws it as anything but a
   category, `pick({ y: "2020" })` finds no bar.
+- With `DEMO_MODEL=connected` an answer in words alone, with no chart, or a chart in another order,
+  fails, and is taken again.
 
 ---
 

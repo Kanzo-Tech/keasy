@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FileText, Folder, Plus, Upload } from "lucide-react";
 import {
@@ -74,17 +74,20 @@ function Trail({ name, folder }: { name: string; folder: string }) {
             <Link href={filesHref(name)}>All files</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
+        {/* The separator is a sibling of the item, never a child: both render `li`. */}
         {parts.map((part, i) => (
-          <BreadcrumbItem key={i}>
+          <Fragment key={i}>
             <BreadcrumbSeparator />
-            {i === parts.length - 1 ? (
-              <BreadcrumbPage>{part}</BreadcrumbPage>
-            ) : (
-              <BreadcrumbLink asChild>
-                <Link href={filesHref(name, `${parts.slice(0, i + 1).join("/")}/`)}>{part}</Link>
-              </BreadcrumbLink>
-            )}
-          </BreadcrumbItem>
+            <BreadcrumbItem>
+              {i === parts.length - 1 ? (
+                <BreadcrumbPage>{part}</BreadcrumbPage>
+              ) : (
+                <BreadcrumbLink asChild>
+                  <Link href={filesHref(name, `${parts.slice(0, i + 1).join("/")}/`)}>{part}</Link>
+                </BreadcrumbLink>
+              )}
+            </BreadcrumbItem>
+          </Fragment>
         ))}
       </BreadcrumbList>
     </Breadcrumb>

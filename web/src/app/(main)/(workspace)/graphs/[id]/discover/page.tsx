@@ -3,12 +3,12 @@
 import dynamic from "next/dynamic";
 import { createContext, use, useEffect, useState } from "react";
 import {
-  BarChart3Icon,
-  DatabaseIcon,
+  ChartColumnIcon,
   InfoIcon,
   MessageCircleIcon,
   NetworkIcon,
-  Settings2Icon,
+  SettingsIcon,
+  SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -43,7 +43,6 @@ import {
   ShellHeader,
   ShellMain,
   Show,
-  SidebarIntent,
   Skeleton,
   Spinner,
   ToggleGroup,
@@ -61,10 +60,10 @@ import { QueryPanel } from "./_parts/query-panel";
 import { RulesBadge } from "./_parts/rules-badge";
 import { useDiscoverState, type PanelId, type ViewId } from "./_parts/discover-url";
 import { Boundary } from "@/components/boundary";
-import { usePreloadModel } from "@/lib/ai";
 import { ProblemView } from "@/components/problem-view";
 import { toastError } from "@/lib/errors";
 import { visit } from "@/lib/recents";
+import { DOCK_MIN } from "@/lib/dock";
 
 /**
  * Discovery, composed as kanzo-ui's `workspace` showcase: the header picks what `ShellMain` shows
@@ -89,8 +88,8 @@ const DashboardView = dynamic(() => import("./_parts/dashboard-view"), {
 const PANELS = [
   { id: "info", label: "Info", icon: InfoIcon },
   { id: "ask", label: "Ask", icon: MessageCircleIcon },
-  { id: "query", label: "Query", icon: DatabaseIcon },
-  { id: "settings", label: "Settings", icon: Settings2Icon },
+  { id: "query", label: "Query", icon: SquareTerminalIcon },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ] as const satisfies readonly { id: PanelId; label: string; icon: React.ComponentType }[];
 
 const PANEL_BODY: Record<PanelId, React.ComponentType> = {
@@ -102,45 +101,38 @@ const PANEL_BODY: Record<PanelId, React.ComponentType> = {
 
 const VIEWS = [
   { id: "graph", label: "Graph", icon: NetworkIcon },
-  { id: "dashboard", label: "Dashboard", icon: BarChart3Icon },
+  { id: "dashboard", label: "Dashboard", icon: ChartColumnIcon },
 ] as const satisfies readonly { id: ViewId; label: string; icon: React.ComponentType }[];
 
 export default function DiscoverPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  // The model Ask runs on starts downloading as the graph opens, not as its panel does.
-  usePreloadModel();
   const [failure, setFailure] = useState<unknown>(undefined);
   // Opening the graph is the one door: a missing graph (404), one that has not completed (409) and an
   // unreadable output all fail it, and the boundary shows that failure in place of the workspace.
   return (
-    <>
-      {/* Discovery is judged at full width: the sidebar collapses while it is shown, and the
-          person's own preference returns when they leave. */}
-      <SidebarIntent collapsed />
-      <Boundary
-        fallback={
-          <ShellMain className="items-center justify-center">
-            <Spinner className="text-muted-foreground" />
-          </ShellMain>
-        }
-        frame={(failure) => <ShellMain className="p-4">{failure}</ShellMain>}
-      >
-        {/* The page's one failure handler: the provider hands it every client's failure, the graph's
-            included. A canvas that cannot draw shows why in its own region; anything else that
-            failed leaves the page drawn, so the toast is where it is said. */}
-        <GraphFailure value={failure}>
-          <GraphProvider
-            graphId={id}
-            onFailure={(error) => {
-              setFailure(error);
-              toastError(error, "Discover could not do that");
-            }}
-          >
-            <Workspace id={id} />
-          </GraphProvider>
-        </GraphFailure>
-      </Boundary>
-    </>
+    <Boundary
+      fallback={
+        <ShellMain className="items-center justify-center">
+          <Spinner className="text-muted-foreground" />
+        </ShellMain>
+      }
+      frame={(failure) => <ShellMain className="p-4">{failure}</ShellMain>}
+    >
+      {/* The page's one failure handler: the provider hands it every client's failure, the graph's
+          included. A canvas that cannot draw shows why in its own region; anything else that
+          failed leaves the page drawn, so the toast is where it is said. */}
+      <GraphFailure value={failure}>
+        <GraphProvider
+          graphId={id}
+          onFailure={(error) => {
+            setFailure(error);
+            toastError(error, "Discover could not do that");
+          }}
+        >
+          <Workspace id={id} />
+        </GraphProvider>
+      </GraphFailure>
+    </Boundary>
   );
 }
 
@@ -234,15 +226,17 @@ function Workspace({ id }: { id: string }) {
     >
     <GraphRoot look={look} sim={sim} title={title} {...placement}>
       <HeaderEnd>
-        {/* Switching to the dashboard closes the dock: a dashboard is judged at full width. Reopen it
-            from the footer strip. */}
+        {/* Switching views keeps the dock as it is — its panel, its width, an Ask conversation — since
+            the reader opened it to work beside either view. It was closed for the dashboard, which a
+            reader with Ask open lost on every switch. A link to `?view=dashboard` alone still opens it
+            collapsed (`defaultPanel`). */}
         <ToggleGroup
           aria-label="View"
           multiple={false}
           onValueChange={(d) => {
             const next = d.value[0] as ViewId | undefined;
             if (!next) return;
-            setDiscover(next === "graph" ? { view: next } : { view: next, panel: "none" });
+            setDiscover({ view: next });
           }}
           size="sm"
           spacing={2}
@@ -281,7 +275,8 @@ function Workspace({ id }: { id: string }) {
           onResize={(d) => d.size[1] > 0 && setSizes(d.size)}
           panels={[
             { id: "canvas", minSize: 40 },
-            { id: "dock", minSize: 18, collapsible: true, collapsedSize: 0 },
+            // A dock is never narrower than its composer needs (DOCK_MIN), whatever the window.
+            { id: "dock", minSize: DOCK_MIN, collapsible: true, collapsedSize: 0 },
           ]}
           size={panelOpen ? sizes : [100, 0]}
         >
@@ -331,7 +326,9 @@ function Workspace({ id }: { id: string }) {
                     <XIcon />
                   </Button>
                 </ShellHeader>
-                <div className="min-h-0 flex-1">
+                {/* A column, as the aside is, so a panel's empty state (kanzo-ui's `EmptyRoot`, `flex-1`)
+                    fills it and centres: as a block it sat at the panel's top (Ángel: "deberia de ir centrado"). */}
+                <div className="flex min-h-0 flex-1 flex-col">
                   {/* Keyed by panel, so a failed panel does not stay failed under the next one. */}
                   <Boundary className="p-3" fallback={<Skeleton className="m-3 h-40" />} key={panel}>
                     <ActiveBody />

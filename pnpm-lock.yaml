@@ -27,8 +27,8 @@ importers:
   e2e:
     dependencies:
       '@kanzo-tech/shared':
-        specifier: ^0.61.2
-        version: 0.61.2
+        specifier: ^0.63.0
+        version: 0.63.0
       '@keasy/api':
         specifier: workspace:*
         version: link:../api
@@ -37,8 +37,8 @@ importers:
         specifier: ^9.39.5
         version: 9.39.5
       '@kanzo-tech/testing':
-        specifier: ^0.61.2
-        version: 0.61.2(playwright-core@1.63.0)(vitest@4.1.11)
+        specifier: ^0.63.0
+        version: 0.63.0(playwright-core@1.63.0)(vitest@4.1.11)
       '@playwright/test':
         specifier: ^1.63.0
         version: 1.63.0
@@ -69,9 +69,6 @@ importers:
       '@ark-ui/react':
         specifier: ^5.37.2
         version: 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      '@browser-ai/web-llm':
-        specifier: ^3.0.4
-        version: 3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
       '@codemirror/autocomplete':
         specifier: ^6.20.0
         version: 6.20.1
@@ -87,6 +84,9 @@ importers:
       '@codemirror/lint':
         specifier: ^6.9.5
         version: 6.9.5
+      '@codemirror/merge':
+        specifier: ^6.13.0
+        version: 6.13.0
       '@codemirror/search':
         specifier: ^6.7.2
         version: 6.7.2
@@ -100,62 +100,62 @@ importers:
         specifier: ^3.4.0
         version: 3.4.2
       '@fossil-lang/codemirror-fossil':
-        specifier: ^0.3.0-alpha.45
-        version: 0.3.0-alpha.45(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.45)
+        specifier: ^0.3.0-alpha.46
+        version: 0.3.0-alpha.46(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.46)
       '@fossil-lang/storage':
-        specifier: ^0.3.0-alpha.45
-        version: 0.3.0-alpha.45
+        specifier: ^0.3.0-alpha.46
+        version: 0.3.0-alpha.46
       '@fossil-lang/types':
-        specifier: ^0.3.0-alpha.45
-        version: 0.3.0-alpha.45
+        specifier: ^0.3.0-alpha.46
+        version: 0.3.0-alpha.46
       '@fossil-lang/wasm':
-        specifier: ^0.3.0-alpha.45
-        version: 0.3.0-alpha.45
+        specifier: ^0.3.0-alpha.46
+        version: 0.3.0-alpha.46
+      '@iconify-icons/devicon-plain':
+        specifier: ^2.0.30
+        version: 2.0.30
+      '@iconify/react':
+        specifier: ^6.0.5
+        version: 6.0.5(react@19.2.3)
       '@kanzo-tech/ai':
-        specifier: ^0.61.2
-        version: 0.61.2(5b27778c41381f1cad9ac5dce5339058)
+        specifier: ^0.63.0
+        version: 0.63.0(67326ebada63d3a4fa6dbe09c23fa71f)
       '@kanzo-tech/analytics':
-        specifier: ^0.61.2
-        version: 0.61.2(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
+        specifier: ^0.63.0
+        version: 0.63.0(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
       '@kanzo-tech/auth':
-        specifier: ^0.61.2
-        version: 0.61.2(jose@6.2.12)(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
+        specifier: ^0.63.0
+        version: 0.63.0(jose@6.2.12)(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/graph':
-        specifier: ^0.61.2
-        version: 0.61.2(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@cosmos.gl/graph@3.4.2)(@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(lucide-react@1.47.0(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+        specifier: ^0.63.0
+        version: 0.63.0(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@cosmos.gl/graph@3.4.2)(@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(lucide-react@1.47.0(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
       '@kanzo-tech/graphar':
         specifier: ^0.1.0-alpha.11
         version: 0.1.0-alpha.11
-      '@kanzo-tech/llm':
-        specifier: ^0.61.2
-        version: 0.61.2(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.2(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
       '@kanzo-tech/mosaic':
-        specifier: ^0.61.2
-        version: 0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
+        specifier: ^0.63.0
+        version: 0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
       '@kanzo-tech/navigation':
-        specifier: ^0.61.2
-        version: 0.61.2(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
+        specifier: ^0.63.0
+        version: 0.63.0(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/shacl-sql':
         specifier: ^0.1.0-alpha.0
         version: 0.1.0-alpha.0(@kanzo-tech/graphar@0.1.0-alpha.11)
       '@kanzo-tech/shared':
-        specifier: ^0.61.2
-        version: 0.61.2
+        specifier: ^0.63.0
+        version: 0.63.0
       '@kanzo-tech/theme':
-        specifier: ^0.61.2
-        version: 0.61.2
+        specifier: ^0.63.0
+        version: 0.63.0
       '@kanzo-tech/ui':
-        specifier: ^0.61.2
-        version: 0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
+        specifier: ^0.63.0
+        version: 0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       '@keasy/api':
         specifier: workspace:*
         version: link:../api
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
-      '@mlc-ai/web-llm':
-        specifier: ^0.2.86
-        version: 0.2.86
       '@tanstack/react-form':
         specifier: ^1.33.5
         version: 1.33.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -207,9 +207,6 @@ importers:
       react-dom:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
-      react-icons:
-        specifier: ^5.5.0
-        version: 5.6.0(react@19.2.3)
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
@@ -227,8 +224,8 @@ importers:
         specifier: 1.5.5-r.5
         version: 1.5.5-r.5
       '@kanzo-tech/testing':
-        specifier: ^0.61.2
-        version: 0.61.2(playwright-core@1.63.0)(vitest@4.1.11)
+        specifier: ^0.63.0
+        version: 0.63.0(playwright-core@1.63.0)(vitest@4.1.11)
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.3
@@ -414,12 +411,6 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@browser-ai/web-llm@3.0.4':
-    resolution: {integrity: sha512-716/SO/NqrbYjy7IZiBBNGfYB0hu5ObUSdtMc/8BsiiCz6FTE45fwva8WhCJl3QNh1M2q2qBw1T+u8t8abBq2A==}
-    peerDependencies:
-      '@mlc-ai/web-llm': ^0.2.79
-      ai: ^7.0.0
-
   '@codemirror/autocomplete@6.20.1':
     resolution: {integrity: sha512-1cvg3Vz1dSSToCNlJfRA2WSI4ht3K+WplO0UMOgmUYPivCyy2oueZY6Lx7M9wThm7SDUBViRmuT+OG/i8+ON9A==}
 
@@ -434,6 +425,9 @@ packages:
 
   '@codemirror/lint@6.9.5':
     resolution: {integrity: sha512-GElsbU9G7QT9xXhpUg1zWGmftA/7jamh+7+ydKRuT0ORpWS3wOSP0yT1FOlIZa7mIJjpVPipErsyvVqB9cfTFA==}
+
+  '@codemirror/merge@6.13.0':
+    resolution: {integrity: sha512-JiGYUH7C3o+dDNdc3k8Rcn3aCkczWn3RgonF7n8Psy2S5YRlPFx60NRgcCoO69SVP9lxqDiedqHWt9dNP1dUWw==}
 
   '@codemirror/search@6.7.2':
     resolution: {integrity: sha512-gUYkYhT2+n/+VGZ+8EzE5WFkYZUZYm1VOKDudIsNqh42uRVQJ0a6Yss9sdKT3MeOYfuL1N6AZA57oza0Oyr0LA==}
@@ -565,24 +559,24 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.45':
-    resolution: {integrity: sha512-pTvsHJmYQXC1SxeJi4rdHmt9mZdRXwofTbGyPIy2/wA9N5YW1dJZnyn0/ekjY9OAV/+VS9z+OHVEoDd97PacyQ==}
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.46':
+    resolution: {integrity: sha512-v4SK9MTNVQYhGeTP9GxSjjWvbOkFBhojp75udm4+Mq11q1hrD8JXAdru0PmUKCJKNSpyvcsviWI2487uC6ggRg==}
     peerDependencies:
       '@codemirror/autocomplete': '>=6'
       '@codemirror/language': '>=6'
       '@codemirror/lint': '>=6'
       '@codemirror/state': '>=6'
       '@codemirror/view': '>=6'
-      '@fossil-lang/wasm': 0.3.0-alpha.45
+      '@fossil-lang/wasm': 0.3.0-alpha.46
 
-  '@fossil-lang/storage@0.3.0-alpha.45':
-    resolution: {integrity: sha512-xSm8FgFBh6U+1LAB/gQbNgpTsGpmglILZSaNWdBPUyO7IB/HTYC1/rO/A3P4gVv9xeS/EMNSrQEsP2c5NP3RcQ==}
+  '@fossil-lang/storage@0.3.0-alpha.46':
+    resolution: {integrity: sha512-YpKfRQSpEjiP57Prm9F1cpfjCJk12ShCIwlvzE7iQJgZ7VcFrZeHEuGBFtbGhQrVrnS7w1a7W4DqbRkFFNZX2Q==}
 
-  '@fossil-lang/types@0.3.0-alpha.45':
-    resolution: {integrity: sha512-hekj9VJIOWCVqz/exKS8lzYTyJg5e+R+OQErhH51+Ebyzo12g6yHVfJVuxv4/nw1zFJCR1zs//P2+/wCleQErg==}
+  '@fossil-lang/types@0.3.0-alpha.46':
+    resolution: {integrity: sha512-atOOunKeWUJusg2gxmRea5U/6vC0f3/n8UYzKV9hMMcdZsDpQBf6gU97/MYk2zQ0aarWeQtuA/jFGv+LBlxxgg==}
 
-  '@fossil-lang/wasm@0.3.0-alpha.45':
-    resolution: {integrity: sha512-oT5FUFRy62T6HLwePRRyc88+CctbuDMlvXd2yrIj8DFDVuybfD8dx8lIJHyXikSfOJvoXxHxpl93E/U5alC+VA==}
+  '@fossil-lang/wasm@0.3.0-alpha.46':
+    resolution: {integrity: sha512-fJ9aHru43ojWGAOpqFtHXiQiSF8l10oPF2ht4dk9P6jkAQnnygVDy+OtFCfyW7n+3UVFmcelzGFyhWa4E4Q9rA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -603,6 +597,17 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@iconify-icons/devicon-plain@2.0.30':
+    resolution: {integrity: sha512-JJf8zPVVBOuLS45sqKF5Vls0BxGGOi4NtPeoKfmL82ln0+dTo69tG6eGVZBXNPI7BCylF0z//DFbTtZesMq2rA==}
+
+  '@iconify/react@6.0.5':
+    resolution: {integrity: sha512-0NVoAnrV5d+yx0uDZysI7cJp8/7WItJOz0TUZknKosgNNVsGF+WLChhWrosxyCKWa8LfWrq7eXJZSUT95LKKMA==}
+    peerDependencies:
+      react: '>=18.0.0'
+
+  '@iconify/types@2.0.0':
+    resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -772,14 +777,15 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@kanzo-tech/ai@0.61.2':
-    resolution: {integrity: sha512-vQ93ierDpYm3eKswoq5fLeJbrZi3pdsl/+sFxEA+h8dPPwLPWT3RyYfkMS6XbjtwFvjy/Sam7LBDhSU/4KDNeQ==}
+  '@kanzo-tech/ai@0.63.0':
+    resolution: {integrity: sha512-LnEinGTC4f/oKPATtLFymtJrRVxrVt8+gihfkIHVBHx/9XzAJVDjJjURSmvbNNNE4hQZDZ/gckNUENM7poaYXA==}
     peerDependencies:
       '@ai-sdk/react': ^4.0.0
       '@ark-ui/react': ^5.37.2
-      '@kanzo-tech/analytics': 0.61.2
-      '@kanzo-tech/mosaic': 0.61.2
-      '@kanzo-tech/ui': 0.61.2
+      '@kanzo-tech/analytics': 0.63.0
+      '@kanzo-tech/mosaic': 0.63.0
+      '@kanzo-tech/testing': 0.63.0
+      '@kanzo-tech/ui': 0.63.0
       '@tanstack/react-query': ^5.0.0
       ai: ^7.0.0
       lucide-react: ^1.0.0
@@ -790,16 +796,18 @@ packages:
         optional: true
       '@kanzo-tech/mosaic':
         optional: true
+      '@kanzo-tech/testing':
+        optional: true
       '@tanstack/react-query':
         optional: true
 
-  '@kanzo-tech/analytics@0.61.2':
-    resolution: {integrity: sha512-IQPmGXf967O97BENemu2We2u7CgHQQ1dTdtHswunbXN8bcidjDbaPfqW+K6Jm/pEFATy9qo7x/AiIBO8GkCM9g==}
+  '@kanzo-tech/analytics@0.63.0':
+    resolution: {integrity: sha512-hGdp2WO0KWLDnoDvHCE0bqjEkYtZud5F8DMVZB+DQnkvFahQ/eST4J8KBRAZP0MbTjqM3gptFQ1pA4ddc7yC9g==}
     peerDependencies:
       '@ark-ui/react': ^5.37.2
       '@kanzo-tech/graphar': ^0.1.0-alpha.8
-      '@kanzo-tech/mosaic': 0.61.2
-      '@kanzo-tech/ui': 0.61.2
+      '@kanzo-tech/mosaic': 0.63.0
+      '@kanzo-tech/ui': 0.63.0
       '@tanstack/react-table': ^8.0.0
       '@uwdata/mosaic-plot': ^0.35.1
       '@uwdata/vgplot': ^0.35.1
@@ -808,8 +816,8 @@ packages:
       react-dom: ^19.0.0
       valibot: ^1.5.0
 
-  '@kanzo-tech/auth@0.61.2':
-    resolution: {integrity: sha512-JViNXd7hJPTSpjybZHXrhuc4J35rQBFdy3uZtYsCVoUTfsqZZF1at+0dYLhwqDkAKdGVz8NbiXjteezL4isSwQ==}
+  '@kanzo-tech/auth@0.63.0':
+    resolution: {integrity: sha512-pEqOXBeSNYvmOowwT9TjFtU1EdY+S2E89pCClNp19rVTEpdB+uEWFSyt9zftZNTs5wSrMozPDn1Nf9raDRFKsQ==}
     peerDependencies:
       jose: ^6
       next: ^16.0.0
@@ -820,36 +828,21 @@ packages:
       next:
         optional: true
 
-  '@kanzo-tech/graph@0.61.2':
-    resolution: {integrity: sha512-LYa11IgjHqGIGM4Z0RsHXjGmypDEsQ+1Mj7YEjBhVG/ByTaLCxfiWUALNMHI/76FJbcHiTZ2FxMc3b2KQ4L1iA==}
+  '@kanzo-tech/graph@0.63.0':
+    resolution: {integrity: sha512-CGTcm7s34Upcary8NUuVl7c8q6VUexE6c2uHlYN4NnAzYIdufHnlMSC1+pl6dw2bnHHwqFTT7IXn6BiXDw37RQ==}
     peerDependencies:
       '@ark-ui/react': ^5.37.2
       '@cosmos.gl/graph': ^3.4.0
-      '@kanzo-tech/mosaic': 0.61.2
-      '@kanzo-tech/ui': 0.61.2
+      '@kanzo-tech/mosaic': 0.63.0
+      '@kanzo-tech/ui': 0.63.0
       lucide-react: ^1.0.0
       react: ^19.0.0
 
   '@kanzo-tech/graphar@0.1.0-alpha.11':
     resolution: {integrity: sha512-NhUO1MYShJ6okCswgx+9daAGerR3Lc0j+OROXCyy7h23Veul/H7MlYLSZ8F+snNh5MWIOW2YyU9xw7Pddkl4jg==}
 
-  '@kanzo-tech/llm@0.61.2':
-    resolution: {integrity: sha512-/n+kprJPF6PRGysdOtrgxS7dYB6X83AyHYvbgAtJdKUyk1ZViAqeZqzeSdFyGz0ASDTkzBVjYE2+/8/EWwNFEg==}
-    peerDependencies:
-      '@browser-ai/web-llm': ^3.0.4
-      '@kanzo-tech/testing': 0.61.2
-      '@mlc-ai/web-llm': ^0.2.79
-      ai: ^7.0.0
-    peerDependenciesMeta:
-      '@browser-ai/web-llm':
-        optional: true
-      '@kanzo-tech/testing':
-        optional: true
-      '@mlc-ai/web-llm':
-        optional: true
-
-  '@kanzo-tech/mosaic@0.61.2':
-    resolution: {integrity: sha512-tKDk59NGNc2zsMrH0bsuAfArZqnPYepKpNqfN90AzbUsJsBc0f0FZbz4VNVqNcdoWQ7pkT+LziQa7gWYAASsIQ==}
+  '@kanzo-tech/mosaic@0.63.0':
+    resolution: {integrity: sha512-CFgSsVd4Q0Augn5xmFNspMBoD8/Ap/5Jb7F/iDrVPrFVL3eekEIBdqT6DbuYEgVJi9O5JzM+bvh1yzUcuKDQYQ==}
     peerDependencies:
       '@uwdata/mosaic-core': ^0.35.1
       '@uwdata/mosaic-sql': ^0.35.1
@@ -858,8 +851,8 @@ packages:
       react:
         optional: true
 
-  '@kanzo-tech/navigation@0.61.2':
-    resolution: {integrity: sha512-3XZRlUBbu/yDYQCaQ/xGBuN34zQ5jDdXyyFZMedcGBR7bHdfeUIEkrj678+YYUHlc55W4UGc1Vjg1ofWNroaTQ==}
+  '@kanzo-tech/navigation@0.63.0':
+    resolution: {integrity: sha512-P5nlEHAJClzZAM9a19Dyv6SnLAvBp1TT6sGhrEqbuz6VH8BaPleOTEvQRf/KgNfkjEBQPxMbbMM4wCvz0mE/WQ==}
     peerDependencies:
       next: ^15.3.0 || ^16.0.0
       react: ^19.0.0
@@ -878,11 +871,11 @@ packages:
   '@kanzo-tech/shared@0.54.0':
     resolution: {integrity: sha512-OlrAPNTf3IEfyVZQtJF/YqvgnC/o6JjqZs6Dd2/vjzBKT2neNhBPcajME3zD5S1Dvf54C8P6gqSzrzr5Fbnbaw==}
 
-  '@kanzo-tech/shared@0.61.2':
-    resolution: {integrity: sha512-bf/ObkjEg1n62uFqLCNNytgr5Z8ez4FeZM1ChvzRtic8E2LlsCa/CnKIQriwvyc1VJeZYoJcZwMLB8e94d5QWg==}
+  '@kanzo-tech/shared@0.63.0':
+    resolution: {integrity: sha512-B56NnbtzorpJMkhKO49fEVeClTwBiy85FSY96Cb5sUo/b3kDZopGRYHXolhnMKo0ZCX13GDGs82Oa6NRhGii2Q==}
 
-  '@kanzo-tech/testing@0.61.2':
-    resolution: {integrity: sha512-ZoGvAoViGiHz99jkJjjC2joHgEpwnozdQgUetUjJTZUmvuTr9XB5C+nd7TyKdyBYGlDECT9uPrWj+hwyczDDJw==}
+  '@kanzo-tech/testing@0.63.0':
+    resolution: {integrity: sha512-QGZv29ZyWNWcelMy+uqeLc9OvKmKSZfAHArro2PGxKxhQ5VQ3GyILS3MszPEYmvxIZ0b5l4AetNUn7pzTncXFw==}
     peerDependencies:
       '@testing-library/dom': ^10.4.0
       '@testing-library/react': ^16.3.0
@@ -898,11 +891,11 @@ packages:
       vitest:
         optional: true
 
-  '@kanzo-tech/theme@0.61.2':
-    resolution: {integrity: sha512-W0Okw0SwvvHU+FN4RlavMDUjBUQN9s0twuOuZonVqhIgJbQLZlywdMbS892lhfmENTMaMBjzKdt494LixO6KDQ==}
+  '@kanzo-tech/theme@0.63.0':
+    resolution: {integrity: sha512-Ew6pIW/brO8q41Vp+PV68Bc+N0dbKdp6aWiBJJMjq6VQTfhkSipOJfzSlfzj7z0cwdL7aHy6ufee8EemjksjqA==}
 
-  '@kanzo-tech/ui@0.61.2':
-    resolution: {integrity: sha512-2j7y9Xg/wqbPt/9S7R3NkfqkWiJ6KcOAixksUneBjZ8c+6ntB0iZW/Uvl+JT0Nd/TgYJiQzED3xC3TUts+OXVQ==}
+  '@kanzo-tech/ui@0.63.0':
+    resolution: {integrity: sha512-OKUQDmo/D3cHucQI2WURD8Nv/yhExKHUT1fwHXm9+Nwhu+FbDc0+vKpl6JDVXWIiM2xnnMGEsjF+kSJSu9vLGQ==}
     peerDependencies:
       '@codemirror/autocomplete': ^6.0.0
       '@codemirror/commands': ^6.0.0
@@ -970,9 +963,6 @@ packages:
 
   '@math.gl/types@4.1.0':
     resolution: {integrity: sha512-clYZdHcmRvMzVK5fjeDkQlHUzXQSNdZ7s4xOqC3nJPgz4C/TZkUecTo9YS4PruZqtDda/ag4erndP0MIn40dGA==}
-
-  '@mlc-ai/web-llm@0.2.86':
-    resolution: {integrity: sha512-plciXBCYtY7iTKHzEcsqOfSO+s5u8NqMYFPnHmRbsN8CEdKcolgXIoGLPbzO6FtJHV43m7YP00x6qQ6Kb8CJJw==}
 
   '@napi-rs/wasm-runtime@0.2.12':
     resolution: {integrity: sha512-ZVWUcfwY4E/yPitQJl481FjFo3K22D6qF0DuFH6Y/nbnE11GY5uguDxZMGXPQ8WQ0128MXQD7TnfHyK4oWoIJQ==}
@@ -3253,10 +3243,6 @@ packages:
   lodash.merge@4.6.2:
     resolution: {integrity: sha512-0KpjqXRVvrYyCsX1swR/XTK0va6VQkQM6MNo7PqW77ByjAhoARA8EfrP1N4+KlKj8YS0ZUCtRT/YUuhyYDujIQ==}
 
-  loglevel@1.9.2:
-    resolution: {integrity: sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==}
-    engines: {node: '>= 0.6.0'}
-
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
 
@@ -3692,11 +3678,6 @@ packages:
     resolution: {integrity: sha512-yELu4WmLPw5Mr/lmeEpox5rw3RETacE++JgHqQzd2dg+YbJuat3jH4ingc+WPZhxaoFzdv9y33G+F7Nl5O0GBg==}
     peerDependencies:
       react: ^19.2.3
-
-  react-icons@5.6.0:
-    resolution: {integrity: sha512-RH93p5ki6LfOiIt0UtDyNg/cee+HLVR6cHHtW3wALfo+eOHTp8RnU2kRkI6E+H19zMIs03DyxUG/GfZMOGvmiA==}
-    peerDependencies:
-      react: '*'
 
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
@@ -4612,11 +4593,6 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))':
-    dependencies:
-      '@mlc-ai/web-llm': 0.2.86
-      ai: 7.1.5(zod@4.6.7)
-
   '@codemirror/autocomplete@6.20.1':
     dependencies:
       '@codemirror/language': 6.12.3
@@ -4654,6 +4630,14 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.40.0
       crelt: 1.0.6
+
+  '@codemirror/merge@6.13.0':
+    dependencies:
+      '@codemirror/language': 6.12.3
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.40.0
+      '@lezer/highlight': 1.2.3
+      style-mod: 4.1.3
 
   '@codemirror/search@6.7.2':
     dependencies:
@@ -4831,27 +4815,27 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@fossil-lang/codemirror-fossil@0.3.0-alpha.45(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.45)':
+  '@fossil-lang/codemirror-fossil@0.3.0-alpha.46(@codemirror/autocomplete@6.20.1)(@codemirror/language@6.12.3)(@codemirror/lint@6.9.5)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@fossil-lang/wasm@0.3.0-alpha.46)':
     dependencies:
       '@codemirror/autocomplete': 6.20.1
       '@codemirror/language': 6.12.3
       '@codemirror/lint': 6.9.5
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.40.0
-      '@fossil-lang/types': 0.3.0-alpha.45
-      '@fossil-lang/wasm': 0.3.0-alpha.45
+      '@fossil-lang/types': 0.3.0-alpha.46
+      '@fossil-lang/wasm': 0.3.0-alpha.46
       '@lezer/highlight': 1.2.3
 
-  '@fossil-lang/storage@0.3.0-alpha.45':
+  '@fossil-lang/storage@0.3.0-alpha.46':
     dependencies:
-      '@fossil-lang/types': 0.3.0-alpha.45
+      '@fossil-lang/types': 0.3.0-alpha.46
 
-  '@fossil-lang/types@0.3.0-alpha.45': {}
+  '@fossil-lang/types@0.3.0-alpha.46': {}
 
-  '@fossil-lang/wasm@0.3.0-alpha.45':
+  '@fossil-lang/wasm@0.3.0-alpha.46':
     dependencies:
-      '@fossil-lang/storage': 0.3.0-alpha.45
-      '@fossil-lang/types': 0.3.0-alpha.45
+      '@fossil-lang/storage': 0.3.0-alpha.46
+      '@fossil-lang/types': 0.3.0-alpha.46
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4868,6 +4852,17 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@iconify-icons/devicon-plain@2.0.30':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify/react@6.0.5(react@19.2.3)':
+    dependencies:
+      '@iconify/types': 2.0.0
+      react: 19.2.3
+
+  '@iconify/types@2.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true
@@ -5003,13 +4998,13 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@kanzo-tech/ai@0.61.2(5b27778c41381f1cad9ac5dce5339058)':
+  '@kanzo-tech/ai@0.63.0(67326ebada63d3a4fa6dbe09c23fa71f)':
     dependencies:
       '@ai-sdk/react': 4.0.201(react@19.2.3)(zod@4.6.7)
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/llm': 0.61.2(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.2(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
-      '@kanzo-tech/ui': 0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
+      '@kanzo-tech/shared': 0.63.0
+      '@kanzo-tech/ui': 0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       ai: 7.1.5(zod@4.6.7)
       lucide-react: 1.47.0(react@19.2.3)
       react: 19.2.3
@@ -5017,23 +5012,21 @@ snapshots:
       streamdown: 2.6.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       tailwind-variants: 3.3.1(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
     optionalDependencies:
-      '@kanzo-tech/analytics': 0.61.2(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
-      '@kanzo-tech/mosaic': 0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
+      '@kanzo-tech/analytics': 0.63.0(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))
+      '@kanzo-tech/mosaic': 0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
+      '@kanzo-tech/testing': 0.63.0(playwright-core@1.63.0)(vitest@4.1.11)
       '@tanstack/react-query': 5.95.2(react@19.2.3)
     transitivePeerDependencies:
-      - '@browser-ai/web-llm'
-      - '@kanzo-tech/testing'
-      - '@mlc-ai/web-llm'
       - supports-color
       - tailwind-merge
       - tailwindcss
 
-  '@kanzo-tech/analytics@0.61.2(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))':
+  '@kanzo-tech/analytics@0.63.0(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@kanzo-tech/graphar@0.1.0-alpha.11)(@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@uwdata/mosaic-plot@0.35.1)(@uwdata/vgplot@0.35.1)(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)(valibot@1.5.0(typescript@5.9.3))':
     dependencies:
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/mosaic': 0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
-      '@kanzo-tech/ui': 0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
+      '@kanzo-tech/mosaic': 0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
+      '@kanzo-tech/ui': 0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       '@tanstack/react-table': 8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@uwdata/mosaic-plot': 0.35.1
       '@uwdata/vgplot': 0.35.1
@@ -5046,23 +5039,23 @@ snapshots:
       - tailwind-merge
       - tailwindcss
 
-  '@kanzo-tech/auth@0.61.2(jose@6.2.12)(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)':
+  '@kanzo-tech/auth@0.63.0(jose@6.2.12)(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)':
     dependencies:
-      '@kanzo-tech/shared': 0.61.2
+      '@kanzo-tech/shared': 0.63.0
       react: 19.2.3
     optionalDependencies:
       jose: 6.2.12
       next: 16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
 
-  '@kanzo-tech/graph@0.61.2(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@cosmos.gl/graph@3.4.2)(@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(lucide-react@1.47.0(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
+  '@kanzo-tech/graph@0.63.0(@ark-ui/react@5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@cosmos.gl/graph@3.4.2)(@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3))(@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3))(lucide-react@1.47.0(react@19.2.3))(react@19.2.3)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
     dependencies:
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@cosmos.gl/graph': 3.4.2
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/mosaic': 0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
-      '@kanzo-tech/shared': 0.61.2
-      '@kanzo-tech/theme': 0.61.2
-      '@kanzo-tech/ui': 0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
+      '@kanzo-tech/mosaic': 0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)
+      '@kanzo-tech/shared': 0.63.0
+      '@kanzo-tech/theme': 0.63.0
+      '@kanzo-tech/ui': 0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       lucide-react: 1.47.0(react@19.2.3)
       react: 19.2.3
       tailwind-variants: 3.3.1(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
@@ -5076,26 +5069,17 @@ snapshots:
       js-yaml: 5.4.2
       n3: 2.13.12
 
-  '@kanzo-tech/llm@0.61.2(@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7)))(@kanzo-tech/testing@0.61.2(playwright-core@1.63.0)(vitest@4.1.11))(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))':
-    dependencies:
-      '@kanzo-tech/shared': 0.61.2
-      ai: 7.1.5(zod@4.6.7)
-    optionalDependencies:
-      '@browser-ai/web-llm': 3.0.4(@mlc-ai/web-llm@0.2.86)(ai@7.1.5(zod@4.6.7))
-      '@kanzo-tech/testing': 0.61.2(playwright-core@1.63.0)(vitest@4.1.11)
-      '@mlc-ai/web-llm': 0.2.86
-
-  '@kanzo-tech/mosaic@0.61.2(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)':
+  '@kanzo-tech/mosaic@0.63.0(@uwdata/mosaic-core@0.35.1)(@uwdata/mosaic-sql@0.35.1)(react@19.2.3)':
     dependencies:
       '@duckdb/duckdb-wasm': 1.33.1-dev114.0
       '@kanzo-tech/graphar': 0.1.0-alpha.11
-      '@kanzo-tech/shared': 0.61.2
+      '@kanzo-tech/shared': 0.63.0
       '@uwdata/mosaic-core': 0.35.1
       '@uwdata/mosaic-sql': 0.35.1
     optionalDependencies:
       react: 19.2.3
 
-  '@kanzo-tech/navigation@0.61.2(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)':
+  '@kanzo-tech/navigation@0.63.0(next@16.5.1(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.37)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)':
     dependencies:
       react: 19.2.3
     optionalDependencies:
@@ -5107,20 +5091,20 @@ snapshots:
 
   '@kanzo-tech/shared@0.54.0': {}
 
-  '@kanzo-tech/shared@0.61.2': {}
+  '@kanzo-tech/shared@0.63.0': {}
 
-  '@kanzo-tech/testing@0.61.2(playwright-core@1.63.0)(vitest@4.1.11)':
+  '@kanzo-tech/testing@0.63.0(playwright-core@1.63.0)(vitest@4.1.11)':
     optionalDependencies:
       playwright-core: 1.63.0
       vitest: 4.1.11(@opentelemetry/api@1.9.0)(@types/node@20.19.37)(@vitest/coverage-v8@4.1.11)(happy-dom@20.14.5)(vite@8.3.2(@types/node@20.19.37)(jiti@2.7.0))
 
-  '@kanzo-tech/theme@0.61.2': {}
+  '@kanzo-tech/theme@0.63.0': {}
 
-  '@kanzo-tech/ui@0.61.2(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)':
+  '@kanzo-tech/ui@0.63.0(@codemirror/autocomplete@6.20.1)(@codemirror/commands@6.11.1)(@codemirror/language@6.12.3)(@codemirror/search@6.7.2)(@codemirror/state@6.7.6)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@tanstack/react-table@8.21.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(lucide-react@1.47.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)':
     dependencies:
       '@ark-ui/react': 5.39.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@internationalized/date': 3.12.4
-      '@kanzo-tech/theme': 0.61.2
+      '@kanzo-tech/theme': 0.63.0
       '@tailwindcss/typography': 0.5.20(tailwindcss@4.3.3)
       clsx: 2.1.1
       lucide-react: 1.47.0(react@19.2.3)
@@ -5186,10 +5170,6 @@ snapshots:
       '@math.gl/types': 4.1.0
 
   '@math.gl/types@4.1.0': {}
-
-  '@mlc-ai/web-llm@0.2.86':
-    dependencies:
-      loglevel: 1.9.2
 
   '@napi-rs/wasm-runtime@0.2.12':
     dependencies:
@@ -7074,7 +7054,7 @@ snapshots:
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.9
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.0.1(eslint@9.39.5(jiti@2.7.0))
@@ -7107,7 +7087,7 @@ snapshots:
       tinyglobby: 0.2.15
       unrs-resolver: 1.11.1
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -7121,7 +7101,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.1.9
@@ -7910,8 +7890,6 @@ snapshots:
 
   lodash.merge@4.6.2: {}
 
-  loglevel@1.9.2: {}
-
   longest-streak@3.1.0: {}
 
   loose-envify@1.4.0:
@@ -8565,10 +8543,6 @@ snapshots:
     dependencies:
       react: 19.2.3
       scheduler: 0.27.0
-
-  react-icons@5.6.0(react@19.2.3):
-    dependencies:
-      react: 19.2.3
 
   react-is@16.13.1: {}
 

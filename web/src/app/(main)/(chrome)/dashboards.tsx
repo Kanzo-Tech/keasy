@@ -35,7 +35,7 @@ import { readFiles } from "@/lib/rdf/run";
 import { folderSlug } from "@/app/(main)/(chrome)/(editor)/graphs/new/_parts/folder";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
 import { settled } from "@/lib/api/settled";
-import { builtFrom, EXAMPLES, sourcesOf, type Example } from "@/lib/examples";
+import { builtFrom, EXAMPLES, exampleRoot, sourcesOf, type Example } from "@/lib/examples";
 import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { hasRunningGraphs, pollWhile, STATUS } from "@/lib/graphs";
 import { useVisits } from "@/lib/recents";
@@ -129,10 +129,10 @@ function Body() {
   const me = useSession().session?.user.id;
   const [filter, setFilter] = useState<Filter>("recent");
 
-  const [featured, ...rest] = EXAMPLES;
+  const [featured] = EXAMPLES;
   // Each example's graph, as its card opens it. A graph an example card opens is not counted again
   // among the workspace's own.
-  const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.connection, builtFrom(e, graphs)])), [graphs]);
+  const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.folder, builtFrom(e, graphs)])), [graphs]);
 
   // One card a name: the newest graph of a name is the one meant. Those explored here come first.
   const cards = useMemo(() => {
@@ -156,19 +156,8 @@ function Body() {
 
   return (
     <>
-      {featured && <Featured example={featured} graph={built.get(featured.connection)} />}
+      {featured && <Featured example={featured} graph={built.get(featured.folder)} />}
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-medium">More examples</h2>
-          <span className="text-muted-foreground text-xs">Public data, built and ready to explore</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {rest.map((example) => (
-            <ExampleCard example={example} graph={built.get(example.connection)} key={example.connection} />
-          ))}
-        </div>
-      </section>
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Tabs onValueChange={(d) => setFilter(d.value as Filter)} value={filter}>
@@ -244,7 +233,9 @@ function Featured({ example, graph }: { example: Example; graph?: Graph }) {
   const head = (
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-muted-foreground">
+          <example.icon aria-hidden className="size-6" />
+        </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="truncate font-semibold text-lg leading-snug">{example.title}</h2>
           <span className="truncate text-muted-foreground text-sm">{example.blurb}</span>
@@ -392,39 +383,6 @@ function GraphCard({ graph }: { graph: Graph }) {
   );
 }
 
-function ExampleCard({ example, graph }: { example: Example; graph?: Graph }) {
-  const build = useBuild(example);
-  const body = (
-    <>
-      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
-      <span className="flex min-w-0 flex-col gap-0.5 text-start">
-        <span className="truncate font-medium text-sm">{example.title}</span>
-        <span className="line-clamp-2 text-muted-foreground text-xs">{example.blurb}</span>
-        <span className="flex items-center gap-1.5 text-primary text-xs">
-          {graph ? `${WORDS.explore} →` : build.isPending ? (
-            <>
-              <Spinner className="size-3" /> Building…
-            </>
-          ) : (
-            "Build it →"
-          )}
-        </span>
-      </span>
-    </>
-  );
-  return (
-    <Card asChild className={`${LIFT} flex-row items-center gap-3 p-3`}>
-      {graph ? (
-        <Link href={exploreHref(graph)}>{body}</Link>
-      ) : (
-        <button disabled={build.isPending} onClick={() => build.mutate()} type="button">
-          {body}
-        </button>
-      )}
-    </Card>
-  );
-}
-
 /** Builds `example` from its own program and opens what it made. */
 function useBuild(example: Example) {
   const router = useRouter();
@@ -442,12 +400,12 @@ function useBuild(example: Example) {
  */
 async function buildExample(example: Example) {
   const signal = new AbortController().signal;
-  const [file] = await readFiles([`@${example.connection}/mapping.fossil`], { host, engine: await engine({ signal }), signal });
+  const [file] = await readFiles([`${exampleRoot(example)}mapping.fossil`], { host, engine: await engine({ signal }), signal });
   const script = new TextDecoder().decode(file!.bytes);
   const { data: listed } = await http.GET("/v1/connections");
   const sink = storageConnections(listed!).find((c) => c.direction === "sink");
   if (!sink) throw new Error("This workspace has nowhere for a graph to land yet.");
-  const name = `Demo · ${example.connection}`;
+  const name = `Demo · ${example.title}`;
   const { data: draft } = await http.POST("/v1/graphs", {
     body: { script, documents: {}, name, folder: folderSlug(name), sink_connection: sink.name },
   });

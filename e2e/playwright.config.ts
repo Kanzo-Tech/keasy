@@ -24,15 +24,6 @@ const GPU = {
   args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "--enable-gpu", "--ignore-gpu-blocklist"],
 };
 
-/**
- * The GPU, with WebGPU on: the model runs in the page (`web/src/lib/ai.ts`), and headless Chromium
- * offers WebGPU only when asked — on Linux, over Vulkan. A machine with no GPU still has none, and
- * Ask says so (`llm/unavailable`).
- */
-const WEBGPU = {
-  args: [...GPU.args, "--enable-unsafe-webgpu", ...(process.platform === "linux" ? ["--enable-features=Vulkan"] : [])],
-};
-
 export default defineConfig({
   testDir: ".",
   fullyParallel: false,
@@ -52,10 +43,12 @@ export default defineConfig({
     // Needs no stack: every audit scenario has a test by name.
     { name: "guard", testMatch: /coverage\.spec\.ts/ },
     { name: "setup", testMatch: /support\/auth\/auth\.setup\.ts/ },
+    // The suite's connections over its fixtures, for the scenarios and the smoke; never the demos'.
+    { name: "connections", testMatch: /support\/stack\/connections\.setup\.ts/, dependencies: ["setup"] },
     {
       name: "scenarios",
       testMatch: /tests\/.*\.spec\.ts/,
-      dependencies: ["setup"],
+      dependencies: ["connections"],
       use: { storageState: ".auth/editor.json" },
     },
     // The dev seeds (`make seed`) through every view, where a console
@@ -63,7 +56,7 @@ export default defineConfig({
     {
       name: "smoke",
       testMatch: /\/smoke\/[^/]+\.spec\.ts$/,
-      dependencies: ["setup"],
+      dependencies: ["connections"],
       // The seeds are large graphs, laid out live: on the GPU, as a reader with one sees them.
       use: { storageState: ".auth/editor.json", launchOptions: GPU },
     },
@@ -81,8 +74,7 @@ export default defineConfig({
         // An action waits for its element without bound by default, so a demo whose step never appears
         // hangs instead of failing; 30 s names the step that did not come.
         actionTimeout: 30_000,
-        // A demo that asks the model asks the page's, on this machine's GPU.
-        launchOptions: WEBGPU,
+        launchOptions: GPU,
       },
     },
   ],

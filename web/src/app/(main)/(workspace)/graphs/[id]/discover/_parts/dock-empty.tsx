@@ -10,7 +10,7 @@ import { EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot } from "@kanzo
  */
 export function DockEmpty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <EmptyRoot className="min-h-0 flex-1">
+    <EmptyRoot>
       <EmptyHeader>
         <EmptyIndicator>{icon}</EmptyIndicator>
         <EmptyDescription className="text-xs">{children}</EmptyDescription>

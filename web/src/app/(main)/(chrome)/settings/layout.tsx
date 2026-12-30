@@ -1,6 +1,6 @@
 "use client";
 
-import { GalleryVerticalEnd, Paintbrush, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { Archive, Paintbrush, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   isActivePath,
@@ -22,8 +22,8 @@ const GENERAL = [
 
 // Where graph outputs land, which model every member's AI runs on, and who belongs: an admin's.
 const WORKSPACE = [
-  { href: "/settings/storage", label: "Workspace storage", icon: GalleryVerticalEnd },
-  { href: "/settings/ai", label: "AI model", icon: Sparkles },
+  { href: "/settings/storage", label: "Workspace storage", icon: Archive },
+  { href: "/settings/ai", label: "Models", icon: Sparkles },
   { href: "/settings/members", label: "Members", icon: Users },
 ];
 

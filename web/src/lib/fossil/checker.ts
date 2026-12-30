@@ -25,6 +25,22 @@ export function graphProgram(documents: Program["documents"] = {}): Promise<Foss
   });
 }
 
+/**
+ * The Assistant's program, beside the editor's: the agent sets its text to each program it writes, and
+ * the editor's linter sets the editor's on its own, so the two never check each other's text.
+ */
+export function assistantProgram(documents: Program["documents"] = {}): Promise<FossilProgram> {
+  return queryClient.fetchQuery({
+    queryKey: ["fossil", "assistant", programKey({ script: "", documents })],
+    queryFn: () => open(ASSISTANT_URI, { host, documents }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
+/** The key the Assistant's program is open under. */
+const ASSISTANT_URI = "assistant.fossil";
+
 /** Compiled into the module, so they never go stale. */
 export const formatsQuery = {
   queryKey: ["fossil", "formats"],

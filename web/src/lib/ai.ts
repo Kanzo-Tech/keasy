@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { apiError } from "@keasy/api";
 import { Problem } from "@kanzo-tech/shared";
-import type { ModelLoad } from "@kanzo-tech/llm";
-import { loadLocalModel, localModel, localModelLoad, localProvider, setLocalProvider, watchLocalModel } from "@kanzo-tech/llm/local";
-import { useQueryClient } from "@tanstack/react-query";
 import { $api, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { deadlineFetch } from "@/lib/deadline";
@@ -15,58 +12,58 @@ import { API } from "@/lib/routes";
 import { type Json, type JsonObject, mendedCompletion, refusesSchema, schemaRequests } from "@/lib/strict-schema";
 
 /**
- * The model keasy asks, one of two. When an admin set an external model (`/v1/ai/model`), every call
- * goes to it through the server's relay (`/v1/ai/chat/completions`): the server holds the key and
- * names the model, and nothing is downloaded here. Otherwise it is the one below.
+ * The models keasy asks: those an admin connected (`/v1/ai/connections`), local (Ollama and the like)
+ * or a provider's, every call through the server's relay (`/v1/ai/chat/completions`), which holds each
+ * key. A member picks one under the composer; the pick is this browser's. A workspace with none has
+ * no model, and the screens that ask one say so. There is no model in the page: Ángel chose connected
+ * models only on 2026-12-29. What would reverse it is a model in the page that answers the Assistant
+ * and Ask as well as a connected one.
  *
- * The page's own model: a WebLLM build that runs in the page, on WebGPU — Ask's Task, its offers
- * and the assistant all ask it. Nothing about a question leaves the browser, and no key or gateway
- * stands in front of it.
- *
- * Which model it is, and where its weights and library are, is not written here: the page serves
- * whatever `/models/app-config.json` lists — WebLLM's own `AppConfig`, `public/models/app-config.json`,
- * whose URLs are Hugging Face's and GitHub's at pinned revisions — and asks the first model listed. A
- * page whose origin lists none has no model, and every call fails as
- * `llm/unavailable` with `reason: "unserved"` before anything is asked. An end-to-end test registers
- * its scripted model with `@kanzo-tech/testing`, which is asked first; nothing here knows.
+ * An end-to-end test answers the relay's URL with `@kanzo-tech/testing`'s double; nothing here knows.
  */
 
-/** The models keasy's origin lists, from the engine's own worker, set once, before anything asks one. */
-let provided = false;
-function provide(): void {
-  if (provided) return;
-  provided = true;
-  setLocalProvider(
-    localProvider({ baseURL: "/models", worker: new Worker(new URL("./model.worker.ts", import.meta.url), { type: "module" }) }),
-  );
-}
+/** The workspace's connections and the rows a model reads, as every member reads them. */
+export type AiSettings = Schemas["AiSettings"];
+export type AiConnection = Schemas["AiConnectionView"];
 
-/**
- * Starts the download and load, unless it is under way or done: a failed one is tried again. Its
- * failure is `localModelLoad`'s to say.
- */
-function start() {
-  provide();
-  const { state } = localModelLoad();
-  if (state === "loading" || state === "ready") return;
-  // eslint-disable-next-line no-restricted-syntax -- not lost: localModelLoad says it failed, and why
-  loadLocalModel().catch(() => {});
-}
-
-/** The workspace's external model, as every member reads it. */
-export type ExternalModel = Schemas["AiModelView"];
-
-/** Which model the workspace runs on, read once a minute at most: an admin changes it rarely. */
+/** Which models the workspace offers, read once a minute at most: an admin changes them rarely. */
 const STALE_MS = 60_000;
-const modelQuery = $api.queryOptions("get", "/v1/ai/model", undefined, { staleTime: STALE_MS });
 
-/**
- * The workspace's external model, or `null` when it has none and the page's model is asked.
- * Suspends while it is read; a failure throws to the screen's boundary.
- */
-export function useExternalModel(): ExternalModel | null {
-  const { external } = settled($api.useSuspenseQuery("get", "/v1/ai/model", undefined, { staleTime: STALE_MS }));
-  return external ?? null;
+/** The workspace's connections. Suspends while they are read; a failure throws to the screen's boundary. */
+export function useAiSettings(): AiSettings {
+  return settled($api.useSuspenseQuery("get", "/v1/ai/connections", undefined, { staleTime: STALE_MS }));
+}
+
+/** A model as the relay names it: its connection, then the name the endpoint gives it. */
+export const modelId = (connection: AiConnection, model: string) => `${connection.id}:${model}`;
+
+/** The model this browser last picked, by `modelId`. Per workspace: each is its own origin. */
+const PICKED = "keasy:model";
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const stored = () => localStorage.getItem(PICKED);
+
+/** Picks `id` for every composer in this browser. */
+export function pickModel(id: string) {
+  localStorage.setItem(PICKED, id);
+  listeners.forEach((l) => l());
+}
+
+/** The model a member asks: the one this browser picked while the workspace still offers it, else its first. */
+export interface Picked {
+  id: string;
+  connection: AiConnection;
+}
+
+/** The picked model, or `null` while the workspace offers none. */
+export function usePicked(): Picked | null {
+  const { connections } = useAiSettings();
+  const last = useSyncExternalStore(subscribe, stored, () => null);
+  const offered = connections.flatMap((connection) => connection.models.map((model) => ({ id: modelId(connection, model), connection })));
+  return offered.find((o) => o.id === last) ?? offered[0] ?? null;
 }
 
 /** Nothing came back from the relay within `ms`: before the answer began, or between two chunks of it. */
@@ -107,8 +104,8 @@ const relayFetch: typeof fetch = async (input, init) => {
 };
 
 /**
- * `model` through the relay, as an OpenAI-compatible provider: the name is the page's to show, the
- * server answers with the workspace's whatever it says. The URL is absolute: the provider builds it
+ * `model` (a `modelId`) through the relay, as an OpenAI-compatible provider: the server finds its
+ * connection and calls it with that connection's key. The URL is absolute: the provider builds it
  * with `new URL`.
  */
 function relayModel(model: string): LanguageModel {
@@ -122,63 +119,8 @@ function relayModel(model: string): LanguageModel {
   return relay.chatModel(model);
 }
 
-/**
- * The model, for a screen that asks it: the external one when the workspace has one, else the page's.
- * A call made while the page's model loads waits for the load.
- */
-export function useModel(): LanguageModel {
-  const external = useExternalModel();
-  const name = external?.model;
-  return useMemo(() => {
-    if (typeof window === "undefined") return localModel();
-    if (name) return relayModel(name);
-    provide();
-    return localModel();
-  }, [name]);
+/** The picked model through the relay, or `null` while the workspace has none. */
+export function useModel(): LanguageModel | null {
+  const id = usePicked()?.id;
+  return useMemo(() => (id && typeof window !== "undefined" ? relayModel(id) : null), [id]);
 }
-
-/** Starts the download and load now — or again, after a failure: a retry's action. */
-export function useLoadModel(): () => void {
-  return useCallback(() => start(), []);
-}
-
-/**
- * Starts the download and load in the background when a person opens something they will ask the
- * model about — a graph, the assistant — so the first question does not wait on the weights; the page
- * works without it meanwhile. Loaded once per page, whichever screen asked first. Without WebGPU, or
- * with no model served, it fails at once, as `llm/unavailable`, before anything is downloaded.
- *
- * A workspace with an external model downloads nothing. Which it has is asked first, without
- * suspending the screen that opened (a graph's layout holds no boundary): the answer is cached for
- * the screens that ask, and a server that cannot say leaves the page's model to load, as before.
- */
-export function usePreloadModel(): void {
-  const queryClient = useQueryClient();
-  const loadModel = useLoadModel();
-  useEffect(() => {
-    let live = true;
-    queryClient.fetchQuery(modelQuery).then(
-      ({ external }) => live && !external && loadModel(),
-      () => live && loadModel(),
-    );
-    return () => {
-      live = false;
-    };
-  }, [queryClient, loadModel]);
-}
-
-/**
- * How the model stands in this page: what Ask and the assistant show until it is ready. An external
- * model is ready at once, with nothing to load; the page's says its download and load.
- */
-export function useModelLoad(): ModelLoad {
-  const external = useExternalModel();
-  const local = useSyncExternalStore(
-    useCallback((listener: () => void) => watchLocalModel(undefined, listener), []),
-    () => localModelLoad(),
-    () => localModelLoad(),
-  );
-  return external ? READY : local;
-}
-
-const READY: ModelLoad = { state: "ready" };

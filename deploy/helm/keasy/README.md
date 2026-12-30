@@ -88,7 +88,7 @@ Kubernetes: `>=1.30.0-0`
 | server.logLevel | string | `"info"` | `RUST_LOG` filter. The server logs JSON to stdout. |
 | server.workspaceName | string | `"Workspace"` | Name the organization's workspace takes the first time it starts. |
 | server.storageUrl | string | `""` | The platform's storage service (kanzo-ui `services/storage`), `KEASY_STORAGE_URL`: every credential the server hands out for a connection is one it vends. Required. |
-| server.aiHosts | list | `[]` | Hosts an organization's external AI model may live on, `host` or `host:port` (`KEASY_AI_HOSTS`). Empty: no external model can be set, and Ask runs in the browser. |
+| server.aiHosts | list | `[]` | Hosts an organization's AI models may live on, `host` or `host:port` (`KEASY_AI_HOSTS`). Empty: no model can be connected, and Ask and the Assistant are off. |
 | server.persistence | object | `{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""}` | The server's SQLite database. SQLite allows one writer, so every server runs one replica and an update stops the old pod before the new one starts. |
 | server.persistence.storageClass | string | `""` | Empty: the cluster's default (or `global.storageClass`). |
 | server.persistence.retain | bool | `true` | Keep the volume when the release is uninstalled: it holds the organization's dashboards, members and sealed credentials. |

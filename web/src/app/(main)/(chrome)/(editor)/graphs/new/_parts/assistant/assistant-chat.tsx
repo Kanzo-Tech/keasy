@@ -1,284 +1,357 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-import { Link } from "@kanzo-tech/navigation/next";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-  MessageList,
-  PromptInput,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  PromptInputToolbar,
-} from "@kanzo-tech/ai";
-import { Button, EmptyContent, EmptyDescription, EmptyRoot, Spinner } from "@kanzo-tech/ui";
-import { Sparkles } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { UIMessage } from "ai";
+import type { Format } from "@fossil-lang/types";
+import type { FossilProgram } from "@fossil-lang/wasm";
+import type { Diagnostic } from "@fossil-lang/types";
+import { fossil } from "@fossil-lang/codemirror-fossil";
+import { lintGutter } from "@codemirror/lint";
+import { Attachment, Attachments, Chat, Checkpoint, CheckpointIcon, CheckpointTrigger, type KeptChatOptions, type ToolOutcome, type ToolPart, useTransportChat } from "@kanzo-tech/ai";
+import { Button, Spinner } from "@kanzo-tech/ui";
+import { BookMarked } from "lucide-react";
+import { unifiedMergeView } from "@codemirror/merge";
+import { CodeEditor } from "@kanzo-tech/ui/editor";
+import type { LanguageModel } from "ai";
+import { useModel } from "@/lib/ai";
+import { checkOn } from "@/lib/fossil/check";
+import { engine } from "@kanzo-tech/mosaic/engine";
+import type { StorageConnection } from "@/lib/connections";
 import { EXAMPLE_DATA, EXAMPLE_SHAPES, EXAMPLES } from "@/lib/examples";
 import { toastError } from "@/lib/errors";
-import { connectionNode, type SourceFile } from "../sources";
-import { graphName } from "./conversation";
-import type { BuildProgress } from "./model";
-import type { AssistantSession } from "./session";
-import { AddFiles, SourceBar, type SourceBarProps } from "./source-bar";
-import { Assumption, PlanTurn, SentTurn, TaskFailed, UnderstoodTurn, WorkingLine } from "./turns";
-import { workingOf } from "./working";
+import { ModelPicker, NoModel } from "@/components/model-picker";
+import { connectionNode, type SourceBranch, type SourceFile, type SourceNode } from "../sources";
+import { listChildren } from "../use-sources";
+import { contextReader } from "./read";
+import { AddFiles, SourceBar, useSourceFiles } from "./source-bar";
+import { assistantTransport, type Change, type Check, type Files, type Written } from "./tasks/agent";
 
-const ABOUT_PLACEHOLDER = "What is this data about?";
-
-/**
- * **New graph**, before anything is written: the Assistant's composer in the middle of the page, as
- * Claude opens — the files from a connection and what they are about — the examples one click each,
- * and the two other ways in: *write the program yourself*, which opens the same editor with the
- * Assistant waiting beside it, and *import RDF files as they are*, which needs no program.
- */
-export function AssistantStart({ session, onWrite }: { session: AssistantSession; onWrite: () => void }) {
-  const { assistant, send } = session;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center gap-6 overflow-auto px-4 py-8" data-start="">
-      <h2 className="text-center font-semibold text-2xl tracking-tight">What would you like to explore?</h2>
-      <Composer {...assistant} onSend={send} />
-      <div className="flex w-full flex-col items-center gap-4">
-        <ExampleStarts
-          connections={assistant.connections}
-          list={assistant.list}
-          onStart={(files, about) => {
-            assistant.pick(files, true);
-            send(about);
-          }}
-        />
-        <p className="text-muted-foreground text-sm">
-          Or{" "}
-          <Button className="h-auto p-0" onClick={onWrite} variant="link">
-            write the program yourself
-          </Button>
-          , or{" "}
-          <Button asChild className="h-auto p-0" variant="link">
-            <Link href="/graphs/new/import">import RDF files as they are</Link>
-          </Button>
-          .
-        </p>
-      </div>
-    </div>
-  );
-}
+/** The change a message carries, when the agent wrote one fossil checked clean. */
+const changeOf = (message: UIMessage): Change | undefined =>
+  message.parts.flatMap((p) => (p.type === "data-change" ? [(p as { data: Change }).data] : []))[0];
 
 /**
- * The Assistant in the editor's dock (docs/design/assistant.md, *A conversation beside its graph*):
- * before the first message, what it does and its composer; after it, the thread — what was sent,
- * what was found and assumed, and the plan, *Build graph*, waiting on the person's approval — while
- * the program it writes is the editor's, beside it. `status` is how the model stands, when it says
- * anything.
+ * The line that reads a picked file. A vocabulary's imports its shapes by name, which only its text
+ * says: the agent reads the document and writes the names over `Shape`, as a person does after `@`.
  */
-export function AssistantThread({
-  session,
-  build,
-  declined,
-  destination,
-  blocked,
-  closed,
-  onBuild,
-  onDecline,
-}: {
-  session: AssistantSession;
-  build: BuildProgress | null;
-  declined: boolean;
-  destination: string | null;
-  /** Why the plan cannot be built yet, as the header says it, or `null`. */
-  blocked: string | null;
-  /** A graph was built from this conversation: read as it was built, and never saved. */
-  closed: boolean;
-  onBuild: () => void;
-  onDecline: () => void;
-}) {
-  const { assistant, conversation, replies, send, choose } = session;
-  const { turns, waiting } = conversation;
-  if (waiting === "send" && assistant.failures.length === 0) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center" data-empty="">
-          <p className="flex items-center gap-1.5 font-medium">
-            <Sparkles aria-hidden className="size-4" />
-            Assistant
-          </p>
-          <p className="text-muted-foreground text-sm">Add files and I write the program for them.</p>
-        </div>
-        <Composer {...assistant} onSend={send} />
-      </div>
-    );
+const lineOf = (f: SourceFile) => (f.vocabulary ? `type { Shape } := io.${f.reader}("${f.reference}")` : f.line);
+
+/**
+ * The program a `write` step changed: the one the step before it in the same answer wrote, or, for
+ * the first, the program the request was sent over — known from the change the answer made. An
+ * answer that made none has no first program to tell, and its first step is drawn whole.
+ */
+const beforeOf = (id: string, messages: readonly UIMessage[]): string | undefined => {
+  for (const message of messages) {
+    const writes = message.parts.filter((p) => p.type === "tool-write") as unknown as ToolPart[];
+    const at = writes.findIndex((p) => p.toolCallId === id);
+    if (at < 0) continue;
+    if (at > 0) return (writes[at - 1].input as { program?: string } | undefined)?.program;
+    return changeOf(message)?.original;
   }
-  const sources = turns.flatMap((t) => (t.kind === "sent" ? t.sources : []));
-  const working = workingOf({
-    files: assistant.selected.size,
-    reading: assistant.reading,
-    things: assistant.understanding.things,
-    decisions: assistant.decisions,
-    failures: assistant.failures,
-    program: assistant.mapped,
-    writing: assistant.writing,
-    build,
+  return undefined;
+};
+
+/** The diff only, as Zed's agent panel draws an edit: what changed, with a little of what did not around it. */
+const diffOf = (original: string) => [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 2, minSize: 4 } })];
+
+/** No errors, one value, so a step without them keeps its extensions. */
+const NONE: readonly Diagnostic[] = [];
+
+/**
+ * A step's program as fossil checked it, for `fossil()` in a read-only editor: highlighted by the
+ * compiler's lexer, which needs no workspace, and with the errors the `write` tool answered, drawn
+ * where the editor draws its own. It checks nothing itself: the step is what was checked then.
+ */
+const checkedAs = (program: FossilProgram, errors: readonly Diagnostic[]): FossilProgram =>
+  // The program, read through, with what would ask the workspace about another text answered for this step.
+  Object.assign(Object.create(program) as FossilProgram, {
+    uri: errors[0]?.uri ?? program.uri,
+    update: () => undefined,
+    diagnostics: async () => [...errors],
+    semanticTokens: () => [],
+    hover: () => null,
+    completion: () => [],
+    definition: () => [],
   });
-  const draw = (turn: (typeof turns)[number], index: number): ReactNode => {
-    const key = `${turn.kind}-${index}`;
-    switch (turn.kind) {
-      case "sent":
-        return <SentTurn about={turn.about} key={key} sources={turn.sources} />;
-      case "understood":
-        // What was assumed is said in the same message, under what was found.
-        return (
-          <UnderstoodTurn key={key} leftOut={assistant.leftOut ?? []} problems={assistant.problems} things={assistant.understanding.things}>
-            {turns.flatMap((t) =>
-              t.kind === "assumed"
-                ? [<Assumption item={t.item} key={t.item.decision.id} onChoose={(option) => choose(t.item.decision.id, option)} />]
-                : [],
-            )}
-          </UnderstoodTurn>
-        );
-      case "assumed":
-        return null;
-      case "plan":
-        return closed ? null : (
-          <PlanTurn
-            build={build}
-            declined={declined}
-            destination={destination}
-            blocked={blocked}
-            key={key}
-            onBuild={onBuild}
-            onDecline={onDecline}
-            sources={sources}
-            things={assistant.understanding.things}
-          />
-        );
-    }
+
+/**
+ * A `write` step, opened, as Zed's agent panel draws an edit: the program it wrote, in fossil's
+ * colours and with no frame — the diff of what it changed when there was a program before — and
+ * fossil's errors on it, as the editor shows its own.
+ */
+function WriteStep({ part, before, program }: { part: ToolPart; before: string | undefined; program: FossilProgram }) {
+  const written = part.state === "output-available" ? (part.output as Written) : undefined;
+  const text = (part.input as { program?: string } | undefined)?.program ?? "";
+  const errors = written && "errors" in written ? written.errors : NONE;
+  const extensions = useMemo(() => [lintGutter(), fossil(checkedAs(program, errors), { delay: 0 }), ...(before === undefined ? [] : diffOf(before))], [program, before, errors]);
+  return <CodeEditor chrome={false} extensions={extensions} readOnly value={text} wrap={false} />;
+}
+
+/** How a write ended, on its title line: what fossil answered — *Checked*, or how many errors. */
+const outcomeOf = (part: ToolPart): ToolOutcome => {
+  const written = part.output as Written;
+  if ("ok" in written) return { label: "Checked" };
+  const n = written.errors.length;
+  return { label: n === 1 ? "1 error" : `${n} errors`, failed: true };
+};
+
+/** `Chat` draws a tool's part by calling its renderer; the step is a component of its own. */
+const writeStep = (messages: readonly UIMessage[], program: FossilProgram) =>
+  function writeStepOf(part: ToolPart) {
+    return <WriteStep before={beforeOf(part.toolCallId, messages)} part={part} program={program} />;
   };
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* A turn added takes the pin back, as Conversation's own does; reading back up releases it. */}
-      <Conversation>
-        <ConversationContent className="px-4 py-5">
-          <MessageList className="gap-5">
-            {turns.map((turn, index) => draw(turn, index))}
-            {assistant.failures.map((f) => (
-              <TaskFailed failure={f} key={f.task} />
-            ))}
-            {working && <WorkingLine>{working}</WorkingLine>}
-          </MessageList>
-        </ConversationContent>
-        <ConversationScrollButton className="inset-x-auto end-4" />
-      </Conversation>
-      {closed && replies.about !== undefined && <ClosedBar name={graphName(assistant.files)} />}
-    </div>
-  );
-}
+
+/** A picked file's line, read for the pill: what it is, its name, and where it is. */
+const pillOf = (line: string) => {
+  const reference = /"([^"]+)"/.exec(line)?.[1] ?? line;
+  return { reference, name: reference.split("/").pop() || reference, vocabulary: /^type\s*\{/.test(line.trim()) };
+};
 
 /**
- * The conversation, once a graph is built from it: a bar saying so, and the way on — a new graph,
- * which the page opens clean for the `new` it is given.
+ * The files a request was sent with, under its words: as the composer showed them before it was sent,
+ * each an `Attachment` with where it is on hover, as Zed shows a mention.
  */
-function ClosedBar({ name }: { name: string }) {
-  // The page keys its conversation on this, so the same route opens a conversation of its own.
-  const [fresh] = useState(() => crypto.randomUUID());
-  return (
-    <div className="shrink-0 px-4 pb-4">
-      {/* kanzo-ui's empty state, drawn as the bar the dock's foot has room for. */}
-      <EmptyRoot className="items-start gap-2 rounded-xl border bg-muted/40 px-4 py-3 text-start md:px-4 md:py-3" data-closed="">
-        <EmptyDescription>
-          This conversation built <b className="text-foreground">{name}</b>, and stays as it was built.
-        </EmptyDescription>
-        <EmptyContent className="items-start">
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/graphs/new?new=${fresh}`}>Start a new graph</Link>
-          </Button>
-        </EmptyContent>
-      </EmptyRoot>
-    </div>
-  );
-}
+const filesPart = (part: { data: unknown }) => (
+  <Attachments>
+    {(part.data as Files).lines.map(pillOf).map(({ reference, name, vocabulary }) => (
+      <Attachment detail={reference} icon={vocabulary ? <BookMarked aria-hidden /> : undefined} key={reference} name={name} />
+    ))}
+  </Attachments>
+);
 
 /**
- * The first message: **Add from a connection**, a + at the bottom left as Claude's, a page of ⌘K; what
- * is picked as cards above the field; and the field says what they are about. Sent once a source is picked.
+ * **The Assistant**, in the editor's dock: ask for a program — from nothing, with the files picked
+ * with +, or a change to the one in the editor — and what fossil checked clean arrives in the editor
+ * as a diff to keep or undo, with a checkpoint in the conversation to go back to the program as it
+ * was. Each try the agent makes is a step: the program it wrote and fossil's answer.
+ *
+ * The conversation is kept (`lib/assistant-conversation.ts`), so a draft reopened resumes it.
+ *
+ * `program` is the Assistant's own, open in fossil, each program it writes checked on it as the
+ * editor's bar and Build check (`lib/fossil/check.ts`); `script` reads the editor's text when a request is
+ * sent; `onChange` hands each change to the editor, and `onRestore` a checkpoint's program.
  */
-function Composer({
+export function AssistantChat(props: Omit<Parameters<typeof AssistantOn>[0], "model">) {
+  const model = useModel();
+  return model ? <AssistantOn model={model} {...props} /> : <NoModel what="The Assistant" />;
+}
+
+/** The Assistant on the workspace's model. */
+function AssistantOn({
+  model,
+  program,
+  script,
   connections,
-  list,
-  selected,
-  vocabularies,
-  pick,
-  drop,
-  onSend,
-}: Pick<SourceBarProps, "connections" | "list" | "selected" | "vocabularies"> & {
-  pick: SourceBarProps["onPick"];
-  drop: SourceBarProps["onDrop"];
-  onSend: (about: string) => void;
+  formats,
+  conversation,
+  onChange,
+  onRestore,
+  onStarted,
+  opening = false,
+}: {
+  model: LanguageModel;
+  program: FossilProgram;
+  /** Where the conversation is kept: read once, saved after each reply. */
+  conversation: KeptChatOptions<UIMessage>;
+  script: () => string;
+  connections: readonly StorageConnection[];
+  formats: readonly Format[];
+  onChange: (change: Change) => void;
+  onRestore: (program: string) => void;
+  /** Whether the conversation has a message yet: a new one has nothing to start again from. */
+  onStarted?: (started: boolean) => void;
+  /** New graph's opening: the chat alone in the page, its composer and examples in the middle. */
+  opening?: boolean;
 }) {
-  const [draft, setDraft] = useState("");
-  const canSend = selected.size > 0;
-  return (
-    <div className="w-full shrink-0 px-4 pb-4">
-      <PromptInput
-        className="bg-card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSend) onSend(draft.trim());
-        }}
-      >
-        <SourceBar onDrop={drop} selected={selected} vocabularies={vocabularies} />
-        <PromptInputTextarea
-          aria-label="What is this data about?"
-          className="min-h-14"
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={ABOUT_PLACEHOLDER}
-          value={draft}
-        />
-        <PromptInputToolbar className="justify-between">
-          <AddFiles connections={connections} list={list} onPick={pick} selected={selected} />
-          <PromptInputSubmit className="ms-0" disabled={!canSend} />
-        </PromptInputToolbar>
-      </PromptInput>
-    </div>
+  // The files picked for the next request, by id.
+  const [files, setFiles] = useState<ReadonlyMap<string, SourceFile>>(new Map());
+  const pick = useCallback(
+    (some: readonly SourceFile[], on: boolean) =>
+      setFiles((prev) => {
+        const next = new Map(prev);
+        for (const f of some) {
+          if (on) next.set(f.id, f);
+          else next.delete(f.id);
+        }
+        return next;
+      }),
+    [],
   );
+  const drop = useCallback((ids: readonly string[]) => setFiles((prev) => new Map([...prev].filter(([id]) => !ids.includes(id)))), []);
+  const list = useCallback((node: SourceBranch) => listChildren(node, formats), [formats]);
+  const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
+
+  // `useChat` keeps the first transport; the model and the files go with each request, in the AI
+  // SDK's per-request `body` and the message's own parts.
+  // keasy's one check, on the Assistant's own program, one at a time: each check sets its text.
+  const check = useMemo<Check>(() => checkOn(program, engine), [program]);
+  const asked = useTransportChat((onError) => assistantTransport({ model, check, script, read: contextReader(check), onError }), conversation);
+  const send = useCallback(
+    (text: string, with_: readonly SourceFile[]) => {
+      const parts: UIMessage["parts"] = [{ type: "text", text }];
+      if (with_.length > 0) parts.push({ type: "data-files", data: { lines: with_.map(lineOf) } satisfies Files });
+      setFiles(new Map());
+      return asked.sendMessage({ parts });
+    },
+    [asked],
+  );
+  // A message edited in place (`Chat`'s pencil) is sent again under its id, with the files it carried;
+  // a new one with the files picked now.
+  const chat: typeof asked = {
+    ...asked,
+    sendMessage: (message, options) => {
+      const text = message && "text" in message ? (message.text ?? "") : "";
+      const edited = message?.messageId ? asked.messages.find((m) => m.id === message.messageId) : undefined;
+      if (!edited) return send(text, [...files.values()]);
+      const carried = edited.parts.filter((p) => p.type === "data-files");
+      return asked.sendMessage({ parts: [{ type: "text", text }, ...carried], messageId: edited.id }, options);
+    },
+  };
+
+  // Each change once, as it arrives: the newest message's, when it carries one.
+  const handed = useRef(new Set<string>());
+  const last = chat.messages.at(-1);
+  const change = last && chat.status === "ready" ? changeOf(last) : undefined;
+  useEffect(() => {
+    if (!last || !change || handed.current.has(last.id)) return;
+    handed.current.add(last.id);
+    onChange(change);
+  }, [last, change, onChange]);
+
+  const started = chat.messages.length > 0;
+  useEffect(() => onStarted?.(started), [started, onStarted]);
+
+  // `@` names any file the + lists, by where it is, and picks that file alone, as the + does.
+  const every = useSourceFiles(sources, list);
+  const mentions = useMemo(() => every.map((f) => ({ value: f.id, label: f.reference })), [every]);
+  const mention = useCallback(
+    (id: string) => {
+      const file = every.find((f) => f.id === id);
+      if (file) pick([file], true);
+    },
+    [every, pick],
+  );
+  const starts = (
+    <Starts
+      connections={sources}
+      // Not before the kept conversation is read: its answer would replace a request sent first.
+      disabled={asked.kept?.state === "loading"}
+      list={list}
+      onStart={(some, prompt) => {
+        void send(prompt, some);
+      }}
+      words={!opening}
+    />
+  );
+  const chatView = (
+    <Chat
+      before={(message, messages) => {
+        // Zed's place for it: above the request whose answer changed the program, and only then.
+        const answer = messages[messages.indexOf(message) + 1];
+        const made = answer && changeOf(answer);
+        if (!made) return null;
+        return (
+          <Checkpoint asChild>
+            <div>
+              <CheckpointIcon />
+              <CheckpointTrigger onClick={() => onRestore(made.original)}>Restore checkpoint</CheckpointTrigger>
+            </div>
+          </Checkpoint>
+        );
+      }}
+      chat={chat}
+      composer={opening ? "box" : "foot"}
+      className={opening ? "mx-auto h-auto w-full max-w-2xl flex-none" : "min-h-0 flex-1"}
+      context={
+        <span className="ms-auto">
+          <ModelPicker />
+        </span>
+      }
+      data={{ files: filesPart }}
+      // On the opening screen the examples go under the box instead (below).
+      {...(opening ? {} : { empty: starts })}
+      header={
+        <>
+          <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />
+          <SourceBar onDrop={drop} picked={[...files.values()]} />
+        </>
+      }
+      label={() => "Writing the program"}
+      mentions={mentions}
+      onMention={mention}
+      outcome={outcomeOf}
+      tools={{ write: writeStep(chat.messages, program) }}
+      translations={{
+        placeholder: "Describe the graph, or a change to the program…",
+        worked: (calls) => {
+          const n = calls.write ?? 0;
+          return n > 1 ? `Checked by fossil, ${n} tries` : "Checked by fossil";
+        },
+      }}
+    />
+  );
+  // On the opening screen the examples go under the box, as they did before the Assistant.
+  if (opening) return (
+    <>
+      {chatView}
+      {starts}
+    </>
+  );
+  return chatView;
 }
 
 /**
- * The examples' first message, one click each: the example's files picked and what they are about
- * said, as if typed — the shortest way from an empty workspace to a graph to explore.
+ * Before the first request: what the Assistant does, and the examples, one click each — the
+ * example's files picked and its request sent, the shortest way from an empty workspace to a graph.
  */
-function ExampleStarts({
+function Starts({
   connections,
+  disabled,
   list,
   onStart,
-}: Pick<SourceBarProps, "connections" | "list"> & { onStart: (files: readonly SourceFile[], about: string) => void }) {
+  words,
+}: {
+  connections: readonly StorageConnection[];
+  disabled: boolean;
+  list: (node: SourceBranch) => Promise<SourceNode[]>;
+  onStart: (files: readonly SourceFile[], prompt: string) => void;
+  /** What the Assistant does, above the examples: in the dock, not under the opening screen's heading. */
+  words: boolean;
+}): ReactNode {
   const [starting, setStarting] = useState<string | null>(null);
   const offered = EXAMPLES.flatMap((example) => {
     const connection = connections.find((c) => c.name === example.connection);
     return connection && example.prompt ? [{ example, connection, prompt: example.prompt }] : [];
   });
-  if (offered.length === 0) return null;
   return (
-    <div className="flex flex-wrap justify-center gap-2">
-      {offered.map(({ example, connection, prompt }) => (
-        <Button
-          disabled={starting !== null}
-          key={example.connection}
-          onClick={async () => {
-            setStarting(example.connection);
-            try {
-              const folders = await Promise.all([EXAMPLE_DATA, EXAMPLE_SHAPES].map((under) => list({ ...connectionNode(connection), under })));
-              onStart(folders.flat().filter((n): n is SourceFile => n.kind === "file"), prompt);
-            } catch (err) {
-              toastError(err, `Could not open the ${example.title} example`);
-              setStarting(null);
-            }
-          }}
-          size="sm"
-          variant="outline"
-        >
-          {starting === example.connection ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
-          {example.title}
-        </Button>
-      ))}
+    <div className={`${words ? "m-auto" : "mx-auto"} flex max-w-xs flex-col items-center gap-4 text-balance text-center text-muted-foreground text-sm`}>
+      {words && <p>Pick files with +, and describe the graph. Or ask for a change to the program. fossil checks every program before it reaches the editor.</p>}
+      {offered.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {offered.map(({ example, connection, prompt }) => (
+            <Button
+              disabled={disabled || starting !== null}
+              key={example.folder}
+              onClick={async () => {
+                setStarting(example.folder);
+                try {
+                  const folders = await Promise.all([EXAMPLE_DATA, EXAMPLE_SHAPES].map((under) => list({ ...connectionNode(connection), under: `${example.folder}${under}` })));
+                  onStart(folders.flat().filter((n): n is SourceFile => n.kind === "file"), prompt);
+                } catch (err) {
+                  toastError(err, `Could not open the ${example.title} example`);
+                }
+                setStarting(null);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              {starting === example.folder ? <Spinner /> : <example.icon aria-hidden />}
+              {example.title}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

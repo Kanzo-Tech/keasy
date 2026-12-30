@@ -7,12 +7,11 @@ import { createListCollection } from "@ark-ui/react/collection";
 import {
   Database,
   FileInput,
-  Home,
+  House,
   Network,
   Plus,
-  Settings2,
+  Settings,
   Upload,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -153,7 +152,7 @@ interface Entry {
   group: string;
   /** Where it goes, or the page of the palette it opens. */
   to: { href: string } | { page: string };
-  icon: LucideIcon | string;
+  icon: LucideIcon;
   /** Words it is also found by. */
   keywords?: string;
 }
@@ -187,12 +186,12 @@ function useEntries(): Entry[] {
       ...EXAMPLES.map<Entry>((example) => {
         const built = builtFrom(example, graphs);
         return {
-          value: `example:${example.connection}`,
+          value: `example:${example.connection}/${example.folder}`,
           label: example.title,
           detail: built ? WORDS.explore : "Build it",
           group: "Examples",
           to: { href: built ? graphHref(built) : "/graphs/new" },
-          icon: example.emoji,
+          icon: example.icon,
           keywords: `${example.connection} ${example.blurb}`,
         };
       }),
@@ -206,7 +205,7 @@ function useEntries(): Entry[] {
       })),
       ...(editor
         ? [
-            { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", to: { href: "/graphs/new" }, icon: Plus },
+            { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", to: { href: "/graphs/new" }, icon: Network },
             { value: "new:import", label: "Import RDF", group: "Create", to: { href: "/graphs/new/import" }, icon: FileInput },
             {
               value: "new:upload",
@@ -219,10 +218,10 @@ function useEntries(): Entry[] {
             { value: "new:connection", label: "New connection", group: "Create", to: { href: "/connections/new" }, icon: Plus },
           ]
         : []),
-      go("Dashboard", "/", Home),
-      go(WORDS.graphs, "/graphs", Workflow),
+      go("Dashboard", "/", House),
+      go(WORDS.graphs, "/graphs", Network),
       go("Connections", "/connections", Database),
-      go("Settings", "/settings", Settings2),
+      go("Settings", "/settings", Settings),
     ];
   }, [graphs, connections, editor]);
 }
@@ -262,13 +261,7 @@ function Palette({ close }: { close: () => void }) {
             <CommandGroup heading={group} key={group}>
               {items.map((item) => (
                 <CommandItem item={item} key={item.value}>
-                  {typeof item.icon === "string" ? (
-                    <span aria-hidden className="w-4 text-center">
-                      {item.icon}
-                    </span>
-                  ) : (
-                    <item.icon aria-hidden />
-                  )}
+                  <item.icon aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   {item.detail && <span className="shrink-0 text-muted-foreground text-xs">{item.detail}</span>}
                 </CommandItem>
@@ -345,7 +338,7 @@ function UploadTargets() {
           <CommandList>
             {found.map((item) => (
               <CommandItem item={item} key={item.value}>
-                {item.value === TURN_ON.value ? <Settings2 aria-hidden /> : <Database aria-hidden />}
+                {item.value === TURN_ON.value ? <Settings aria-hidden /> : <Database aria-hidden />}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.url && <span className="shrink-0 truncate font-mono text-muted-foreground text-xs">{item.url}</span>}
               </CommandItem>

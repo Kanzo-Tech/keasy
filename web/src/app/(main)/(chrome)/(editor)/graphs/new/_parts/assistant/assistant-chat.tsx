@@ -267,7 +267,8 @@ function AssistantOn({
         </span>
       }
       data={{ files: filesPart }}
-      empty={starts}
+      // On the opening screen the examples go under the box instead (below).
+      {...(opening ? {} : { empty: starts })}
       header={
         <>
           <AddFiles connections={sources} list={list} onPick={pick} selected={new Set(files.keys())} />

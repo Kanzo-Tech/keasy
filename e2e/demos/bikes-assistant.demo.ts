@@ -1,18 +1,35 @@
 import { readFileSync } from "node:fs";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { scriptModel } from "../support/model";
 import { demo } from "./record";
 
-/** The example's button in the Assistant's dock, and the request it sends with the files. */
-const EXAMPLE = "New York by bike";
-const ABOUT = "New York's bike share stations, the trips between them and the year each station opened";
-
-/** The program the double writes: the example's own, as the dev stack seeds it. */
+/** The example's whole program, as the dev stack seeds it: what the second request ends at. */
 const PROGRAM = readFileSync(new URL("../../infra/dev/demos/bikeshare/mapping.fossil", import.meta.url), "utf8");
+/** The stations alone, the program before its rides: `rideTo` is the one field shapes.shex leaves optional. */
+const STATIONS = `${PROGRAM.slice(0, PROGRAM.indexOf("// A ride is one more mapping")).trimEnd()}\n`;
+
+/** The files picked by hand, under the Demos connection's bike share folder: its data and its vocabulary. */
+const FOLDER = "@Demos/bikeshare/";
+const FILES = ["stations.csv", "rides.csv", "shapes.shex"] as const;
+
+/** The two requests, typed on camera. */
+const ASK = "Map New York's bike share stations: where each is, the year it opened and its month's figures";
+const CHANGE = "Add the rides between stations";
 
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };
+
+/**
+ * `DEMO_MODEL=connected` records the workspace's own model, the one an admin connected, answering
+ * the two requests as it would anyone's: a take differs from the last, and one whose first program
+ * already has the rides shows no change to keep, and is taken again. Unset, the e2e suite's double
+ * answers (`support/model.ts`), under its own name, *Scripted*, in the model menu: it writes the
+ * stations, then the whole program, and fossil checks both as it would any model's. Never a double
+ * under a real model's name: the take would present our words as that model's.
+ */
+const CONNECTED = process.env.DEMO_MODEL === "connected";
+if (process.env.DEMO_MODEL && !CONNECTED) throw new Error(`DEMO_MODEL is connected or unset, not ${process.env.DEMO_MODEL}`);
 
 /**
  * The graph's name, set before Build: unnamed, it is named for its first source, and a graph a take
@@ -20,54 +37,84 @@ const PACE = { wait: 1_200, perWord: 25 };
  */
 const name = () => `New York by bike, ${new Date().toTimeString().slice(0, 8)}`;
 
+const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" });
+
+/** Types `words` into the composer and sends them. */
+async function ask(page: Page, words: string) {
+  const composer = assistant(page).getByRole("textbox");
+  await composer.click();
+  await composer.pressSequentially(words, { delay: 18 });
+  await composer.press("Enter");
+}
+
 /**
- * New graph from an example: New York's bike share started in one click — its two CSV files and its
- * shape document picked, its request sent — the Assistant writing the program, fossil checking it,
- * the program arriving in the editor as a diff to keep, and the graph built from the header and
- * opened in Discover.
+ * New graph with the Assistant, by hand: New York's bike share files picked from the Demos
+ * connection — its two CSV files and its vocabulary, nothing picked for the person — the stations
+ * asked for, the program written and checked by fossil, then a change asked for, arriving in the
+ * editor as a chunk to keep, kept, and the graph built from the header.
  *
- * The model is a double (`support/model.ts`), as the e2e suite's is: it writes the example's own
- * program with the Assistant's `write` tool, and fossil checks it as it would any model's.
- * Everything else is the stack's: the files are listed from the store, the program is checked by
- * fossil, and the build is a run on the page's engine.
+ * Everything but the model is the stack's: the files are listed from the store, the program is
+ * checked by fossil, and the build is a run on the page's engine. The model is `DEMO_MODEL`'s.
  */
-demo("bikes-assistant", "New graph from an example: the Assistant writes New York's bike share program, built from the header", {
+demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a program fossil checks, a change kept, built", {
   subtitles: "top",
   async arrange({ page }) {
-    await page.goto("/graphs");
-    await scriptModel(page, {
-      turns: [
-        { once: true, reply: { tool: "write", input: { program: PROGRAM } } },
-        { once: true, reply: { text: "I mapped each station with its place, the year it opened and its month's figures, and the rides between stations." } },
-      ],
-      pace: PACE,
-    });
+    if (!CONNECTED) {
+      await scriptModel(page, {
+        turns: [
+          { once: true, reply: { tool: "write", input: { program: STATIONS } } },
+          { once: true, reply: { text: "I mapped each station with its place, the year it opened and its month's figures." } },
+          { once: true, reply: { tool: "write", input: { program: PROGRAM } } },
+          { once: true, reply: { text: "Each station now links to the stations its rides go to." } },
+        ],
+        pace: PACE,
+      });
+    }
     await page.goto("/graphs/new");
-    await expect(page.getByRole("button", { name: EXAMPLE })).toBeVisible();
+    await expect(assistant(page).getByRole("button", { name: "Add from a connection" })).toBeVisible();
     return { page };
   },
 
   steps: ({ page }) => [
     {
-      subtitle: "Start from New York's bike share",
-      action: () => page.getByRole("button", { name: EXAMPLE }).click(),
-      check: () => expect(page.getByText(ABOUT)).toBeVisible({ timeout: 30_000 }),
+      subtitle: "Pick the files by hand: two tables and their vocabulary",
+      async action() {
+        await assistant(page).getByRole("button", { name: "Add from a connection" }).click();
+        await page.getByRole("combobox").pressSequentially(FOLDER, { delay: 30 });
+        for (const file of FILES) await page.getByRole("option", { name: new RegExp(file.replace(".", "\\.")) }).click();
+        await page.getByRole("button", { name: /^Done/ }).click();
+      },
+      async check() {
+        for (const file of FILES) await expect(assistant(page).getByText(file, { exact: true })).toBeVisible();
+      },
     },
     {
-      subtitle: "The Assistant writes the program, and fossil checks it",
-      check: () => expect(page.getByText("Checked by fossil")).toBeVisible({ timeout: 60_000 }),
+      subtitle: "Ask for the stations: the Assistant writes, fossil checks",
+      action: () => ask(page, ASK),
+      check: () => expect(assistant(page).getByText(/^Checked by fossil/)).toBeVisible({ timeout: 120_000 }),
       poster: true,
+    },
+    {
+      subtitle: "Ask for a change: it arrives as a chunk to keep or undo",
+      action: () => ask(page, CHANGE),
+      check: () => expect(page.getByRole("button", { name: "Keep" }).first()).toBeVisible({ timeout: 120_000 }),
+    },
+    {
+      subtitle: "Keep it",
+      action: () => page.getByRole("button", { name: "Keep" }).first().click(),
+      check: () => expect(page.getByRole("button", { name: "Keep" })).toHaveCount(0),
     },
     {
       subtitle: "Name it and build: 2,393 stations and their rides",
       async action() {
-        await page.locator('[data-scope="editable"][data-part="preview"]').first().click();
-        const field = page.getByRole("textbox", { name: "Name" });
+        // The name is an Editable: its field is there only once the name is clicked.
+        await page.getByLabel("Rename", { exact: true }).click();
+        const field = page.getByRole("textbox", { name: "Name", exact: true });
         await field.fill(name());
         await field.press("Enter");
         await page.getByRole("button", { name: "Build graph", exact: true }).click();
       },
-      check: () => expect(page).toHaveURL(/\/graphs\/[^/]+/, { timeout: 180_000 }),
+      check: () => expect(page).toHaveURL(/\/graphs\/[0-9a-f-]{36}/, { timeout: 180_000 }),
     },
   ],
 });

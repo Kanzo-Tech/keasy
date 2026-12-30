@@ -8,7 +8,9 @@ native 1600×900; each step's subtitle **leads** it (the `chapter()` call comes 
 describes); short waits, and every wait is on a state (a harness method), never on a time; map demos
 hide edges and labels and use legible marks; a demo starts from a configured state, set off camera in
 `arrange`, unless the configuration is the point. Every demo ends on its result held still: after the last
-step the subtitle goes and the page is held for `TAIL` (3 s, `record/pace.ts`) before the cut.
+step the subtitle goes and the page is held for `TAIL` (3 s, `record/pace.ts`) before the cut. A take
+deletes the graphs it built once it ends, failed or not (`record/recorder.ts`): the workspace's table is
+left as it was.
 
 **How to read a step**
 
@@ -48,7 +50,7 @@ once its rework lands, and **Rules**, once their refactor does.
 | 1 | 2,393 stations and the rides between them | `graph.run()` — the cloud moving | `timeline.range()` → `null`; `graph.counts()` → 2,393 nodes |
 | 2 | Put it on a map: longitude across, latitude up | `panel("Settings")`; `settings.placement("Map", { x: "long", y: "lat" })`; `panel("Info")` | 2,393 of 2,393 placed; the layout's button reads Run or Resume · **poster** |
 | 3 | 2013–2016: the 548 stations it started with | `timeline.brush([2013, 2017])` (a bar is its year, `[2016, 2017)`) | `timeline.range()` → `"2013 – 2016"`; `discover.kept()` → `"548"` |
-| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, 2026])`; `timeline.play()`; poll the end to 2025; `pause()` | `timeline.range()` → `"2013 – 2025"`; `discover.kept()` → `"2,183"` |
+| 4 | Play: the city fills in, year by year | `bar.remove("yearOpened")`; `timeline.brush([2013, PLAY.edge])`; `timeline.play()`; poll the end to `PLAY.last`; `pause()` | `timeline.range()` → `"2013 – PLAY.last"`; `discover.kept()` → `PLAY.lit` |
 
 **Numbers** (`stations.csv`)
 
@@ -61,8 +63,9 @@ once its rework lands, and **Rules**, once their refactor does.
 
 **Risks**
 
-- Play needs a window, and a window over every bar is cleared: the take plays every bar but 2026's,
-  so it ends at 2025 with 2,183, not 2,393. Playing the whole axis with no window is a kanzo-ui question.
+- Play needs a window. Until kanzo-ui 0.63.0 a window over every bar is cleared, so the take plays
+  every bar but 2026's and ends at 2025 with 2,183. 0.63.0 keeps a window brushed end to end (ui #386):
+  with that bump, `PLAY` becomes `{ edge: 2027, last: 2026, lit: "2,393" }` and the take plays to 2026.
 
 ---
 
@@ -70,27 +73,35 @@ once its rework lands, and **Rules**, once their refactor does.
 
 - **Hero tab:** `assistant` · label **Assistant**
 - **Stat line:** *From two CSV files to a graph, with the Assistant beside you*
-- **Example / seed:** none seeded: the example's button in the Assistant's dock picks its `data/` and
-  `shapes/` from its folder, `bikeshare/`, in the dev stack's *Demos* connection and sends its request
-- **The model is a double** (`support/model.ts`): it writes the example's own `mapping.fossil` with the
-  Assistant's `write` tool, and fossil checks it as it checks any model's.
+- **Example / seed:** none seeded, and no example button: the files are picked **by hand**, as a person
+  picks them, from **Add from a connection** in the composer — `stations.csv`, `rides.csv` and the
+  vocabulary, `shapes.shex`, under `@Demos/bikeshare/`. Nothing is picked for the person (Ángel,
+  2026-12-30: the vocabulary too).
+- **The model:** `DEMO_MODEL=connected` records the workspace's own model, the one connected in
+  Settings, answering as it would anyone. Unset, the e2e double (`support/model.ts`) answers, and the
+  model menu names it as it is, *Scripted*: it writes the stations (the example's `mapping.fossil` up to
+  its rides), then the whole program. Never a double under a real model's name.
 
 **Arrange (off camera)**
 
-1. `page.goto("/graphs")`; the model double at a model's pace.
-2. `page.goto("/graphs/new")`; the *New York by bike* button is in the dock.
+1. The model double at a model's pace, unless `DEMO_MODEL=connected`.
+2. `page.goto("/graphs/new")`; **Add from a connection** is in the Assistant's composer.
 
 **Steps**
 
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
-| 1 | Start from New York's bike share | the *New York by bike* button | the example's request is in the conversation |
-| 2 | The Assistant writes the program, and fossil checks it | — | *Checked by fossil* visible · **poster** |
-| 3 | Name it and build: 2,393 stations and their rides | the header's name set to *New York by bike, HH:MM:SS*; **Build graph** | the page goes on to the graph |
+| 1 | Pick the files by hand: two tables and their vocabulary | **Add from a connection**; type `@Demos/bikeshare/`; press the three files; **Done** | the three files stand in the composer |
+| 2 | Ask for the stations: the Assistant writes, fossil checks | type *Map New York's bike share stations: where each is, the year it opened and its month's figures*, Enter | *Checked by fossil* visible · **poster** |
+| 3 | Ask for a change: it arrives as a chunk to keep or undo | type *Add the rides between stations*, Enter | a **Keep** in the editor |
+| 4 | Keep it | **Keep** | no **Keep** left |
+| 5 | Name it and build: 2,393 stations and their rides | **Rename**; *New York by bike, HH:MM:SS*; **Build graph** | the page goes on to the graph |
 
 **Risks**
 
 - Written from the components without a browser: the selectors are read, not observed.
+- With `DEMO_MODEL=connected` a take differs from the last; one whose first program already writes the
+  rides has no chunk to keep, fails step 3, and is taken again.
 
 ---
 

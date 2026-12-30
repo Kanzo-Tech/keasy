@@ -110,11 +110,21 @@ export function contextOf({ documents, columns }: Context): string {
 }
 
 /**
- * The person's program, under its own heading — or that there is none. Told "the program as it is
- * now" over an empty block, a small model took the example above for it.
+ * The program in the editor as this request is sent, with fossil's errors in it — or that there is
+ * none. It goes at the end of the request, not in the instructions: the transcript holds the programs
+ * the agent wrote before, and the person may have changed the text since, saved or not. Told the
+ * program once, above a transcript whose last write was clean, a model took that write for the text
+ * and answered that there was nothing to fix (Ángel, 2026-12-30) — Zed's agent likewise sends what the
+ * person attached as "up-to-date" with the message, and tells it when a file changed since it read it.
+ * Told "the program as it is now" over an empty block, a small model took the example for it.
  */
-export const programNow = (original: string) =>
-  original.trim() === "" ? "There is no program yet: the editor is empty. Write the person's program from nothing." : `The person's program as it is now:\n\`\`\`fossil\n${original}\`\`\``;
+export const programNow = (original: string, errors: readonly string[] = []) =>
+  original.trim() === ""
+    ? "There is no program yet: the editor is empty. Write the person's program from nothing."
+    : [
+        `The program in the editor now, as the person left it. It may differ from what you wrote before: start from this text.\n\`\`\`fossil\n${original}\`\`\``,
+        ...(errors.length > 0 ? [`fossil's errors in it:\n${errors.join("\n")}`] : []),
+      ].join("\n\n");
 
 /** fossil's errors, as the tool answers them: where, what, and fossil's help when it has one. */
 const errorsOf = (diagnostics: readonly Diagnostic[]) =>
@@ -124,20 +134,18 @@ const errorsOf = (diagnostics: readonly Diagnostic[]) =>
 export type Check = (text: string, signal?: AbortSignal) => Promise<Checked>;
 
 /**
- * The agent, checking each program it writes with `check`, starting from `original`. `wrote` hears
- * each program fossil checked clean.
+ * The agent, checking each program it writes with `check`. `wrote` hears each program fossil checked
+ * clean. The program it starts from is in the request (`programNow`).
  */
 export function assistantAgent({
   model,
   check,
-  original,
   context,
   wrote,
   signal,
 }: {
   model: LanguageModel;
   check: Check;
-  original: string;
   context: Context;
   wrote: (text: string) => void;
   signal?: AbortSignal;
@@ -145,7 +153,7 @@ export function assistantAgent({
   const facts = contextOf(context);
   return new ToolLoopAgent({
     model,
-    instructions: [INSTRUCTIONS, programNow(original), ...(facts ? [facts] : [])].join("\n\n"),
+    instructions: [INSTRUCTIONS, ...(facts ? [facts] : [])].join("\n\n"),
     stopWhen: isStepCount(STEPS),
     tools: {
       write: tool({
@@ -196,11 +204,16 @@ export function assistantTransport({
       // The files picked for this request, by the lines that read them: what the agent reads too.
       const picked = (messages.at(-1)?.parts ?? []).flatMap((p) => (p.type === "data-files" ? (p as { data: Files }).data.lines : []));
       const context = await read([original, ...picked].join("\n"), abortSignal);
+      const errors = original.trim() === "" ? [] : errorsOf((await check(original, abortSignal)).diagnostics);
+      // The program goes with the request, for the agent only: the transcript kept is the person's.
+      const last = messages.at(-1);
+      const asked: UIMessage[] = last
+        ? [...messages.slice(0, -1), { ...last, parts: [...last.parts, { type: "data-program", data: { text: original, errors } }] }]
+        : messages;
       let written: string | undefined;
       const agent = assistantAgent({
         model,
         check,
-        original,
         context,
         ...(abortSignal ? { signal: abortSignal } : {}),
         wrote: (text) => {
@@ -209,10 +222,16 @@ export function assistantTransport({
       });
       const stream = await createAgentUIStream({
         agent,
-        uiMessages: messages,
+        uiMessages: asked,
         abortSignal,
-        convertDataPart: (part) =>
-          part.type === "data-files" ? { type: "text", text: `Read these files in the program, each by its line:\n${(part.data as Files).lines.join("\n")}` } : undefined,
+        convertDataPart: (part) => {
+          if (part.type === "data-files") return { type: "text", text: `Read these files in the program, each by its line:\n${(part.data as Files).lines.join("\n")}` };
+          if (part.type === "data-program") {
+            const { text, errors } = part.data as { text: string; errors: string[] };
+            return { type: "text", text: programNow(text, errors) };
+          }
+          return undefined;
+        },
         // The stream runs in the page, so its failure is the person's to read, not a server's to hide.
         onError,
       });

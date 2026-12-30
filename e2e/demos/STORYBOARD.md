@@ -112,17 +112,22 @@ once its rework lands, and **Rules**, once their refactor does.
 
 ---
 
-## 3. Crossfilter — `bikes-crossfilter`
+## 3. Explore — `bikes-explore`
 
-- **Hero tab:** `crossfilter` · label **Crossfilter**
-- **Stat line:** *Brush one chart and every other chart, and the graph, follows*
+- **Hero tab:** `explore` · label **Explore**
+- **Stat line:** *Brush one chart and every other chart, and the graph, follows; then ask about what is left*
 - **Example / seed:** `bikeshare`, as demo 1
+- **Explore end to end** (Ángel, 2026-12-30): the crossfilter, the same stations on the map, and Ask
+  over them, docked throughout — the view keeps the dock from Dashboard to Graph. Not the timeline's
+  Play, which is demo 1's.
+- **The model:** `DEMO_MODEL=connected` asks the workspace's own; unset, the e2e double answers with
+  the reading a model gives (the five stations by their trips, the question's two filters said).
 
 **Arrange (off camera)**
 
 1. `env`; seed; `saveDashboard(page, id, picked("Station"), …)` — *Count by station.yearOpened* (bar),
    *Count by station.electric* and *Count by station.members* (histograms).
-2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `closeDock()`.
+2. `DiscoverPage.open`; `discover.onMap()`; `settings.pointSize("Tiny")`; `discover.ask()`; `warmUp()`.
 3. `discover.view("Dashboard")`; `dashboard.settled()`.
 
 **Steps**
@@ -130,9 +135,14 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) · **poster** |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) |
 | 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (212 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
+| 5 | Ask about them: the top 5 by trips | Ask: *Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips?* | the panel names *West End Ave & W 60 St*, and not *W 21 St & 6 Ave* · **poster** |
+
+The question says its filters in full: the agent's prompt names no page filter, so *these stations*
+would leave it to guess. The answer is checked against the data, not its wording: the first of the
+five is the one the data puts first, and the first over every station is absent.
 
 The story the charts tell together: the nearly all-electric stations are the new ones. Brushed, the
 year chart moves from 2013 and 2023 to 2020–2023.
@@ -144,6 +154,8 @@ year chart moves from 2013 and 2023 to 2020–2023.
 | Electric share | 11.9 – 100 % | `select min(electric), max(electric) from 'stations.csv'` |
 | ≥ 80 % electric | 739; 733 below 100 %, the brush's (≥ 79: 829 · ≥ 81: 681) | `select count(*) from 'stations.csv' where electric >= 80` |
 | …by year | 2013 18 · 2015 9 · 2016 22 · 2017 20 · 2018 3 · 2019 21 · 2020 213 · 2021 140 · 2022 54 · 2023 151 · 2024 13 · 2025 6 · 2026 69 | `… and group by year_opened` |
+| Ask's five | West End Ave & W 60 St 6,658 · W 48 St & Rockefeller Plaza 2,982 · W 51 St & Rockefeller Plaza 2,260 · E 50 St & Park Ave 2,210 · Melrose Ave & E 150 St 2,012; the same over the brush's 212 and its edge a tenth either way | `select name, trips from 'stations.csv' where electric >= 80 and year_opened = 2020 order by trips desc limit 5` |
+| …over every station | W 21 St & 6 Ave 13,767 first | `… order by trips desc limit 1` with no filter |
 
 **Risks**
 
@@ -151,6 +163,8 @@ year chart moves from 2013 and 2023 to 2020–2023.
   so the checks hold a range and the subtitles name no count.
 - `yearOpened` is an `xsd:gYear`, a number to the page; if the bar chart draws it as anything but a
   category, `pick({ y: "2020" })` finds no bar.
+- With `DEMO_MODEL=connected` an answer in words alone, with no chart, still passes if it names the
+  five; one that reads every station fails, and is taken again.
 
 ---
 

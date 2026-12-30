@@ -2,24 +2,35 @@
 
 import { ModelSelector, type ModelConnection } from "@kanzo-tech/ai";
 import { Button, EmptyContent, EmptyDescription, EmptyHeader, EmptyIndicator, EmptyRoot, EmptyTitle } from "@kanzo-tech/ui";
-import { Link } from "@kanzo-tech/navigation/next";
+import { Link, useRouter } from "@kanzo-tech/navigation/next";
+import { useSession } from "@kanzo-tech/auth";
 import { Sparkles } from "lucide-react";
 import { modelId, pickModel, useAiSettings, usePicked } from "@/lib/ai";
 
 /**
  * The workspace's models in `@kanzo-tech/ai`'s `ModelSelector`, for Ask and for the Assistant alike:
- * grouped by the connection an admin made, each saying where a question goes — *Local* when keasy's
- * server found the endpoint on its own network, else the host it is sent to. What each use sends is
- * said in full in Settings › Models, where the connection is made.
+ * each under the connection an admin made and where a question goes — *Local* when keasy's server
+ * found the endpoint on its own network, else the host it is sent to. What each use sends is said in
+ * full in Settings › Models, where the connection is made, and the menu ends with the way there for
+ * an admin, the one who can use it; a member is not offered a page that would turn them away.
  */
 export function ModelPicker() {
   const { connections } = useAiSettings();
   const picked = usePicked();
+  const admin = useSession().can("admin");
+  const router = useRouter();
   if (!picked) return null;
   const offered: ModelConnection[] = connections
     .filter((c) => c.models.length > 0)
     .map((c) => ({ id: c.id, name: c.name, local: c.local, to: c.to, models: c.models.map((m) => ({ id: modelId(c, m), name: m })) }));
-  return <ModelSelector connections={offered} onValueChange={pickModel} value={picked.id} />;
+  return (
+    <ModelSelector
+      connections={offered}
+      onManage={admin ? () => router.push("/settings/ai") : undefined}
+      onValueChange={pickModel}
+      value={picked.id}
+    />
+  );
 }
 
 /** A workspace with no model connected: what Ask and the Assistant say in place of a conversation. */

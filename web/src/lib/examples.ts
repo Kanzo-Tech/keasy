@@ -2,7 +2,7 @@ import type { Schemas } from "@/lib/api/client";
 
 /**
  * The public datasets a workspace can be shown with before it has data of its own: each a folder of
- * the one connection the dev seed fills, **Demos** (`infra/dev/examples/<folder>`), and the graph
+ * the one connection the dev seed fills, **Demos** (`infra/dev/demos/<folder>`), and the graph
  * built from it is one click from Discover. An example whose graph has not been built points at the
  * studio instead.
  */
@@ -30,8 +30,8 @@ export const EXAMPLE_SHAPES = "shapes/";
 
 /**
  * The one example: New York's bike share. Ángel kept it alone on 2026-12-29; the other datasets stay
- * the dev seed's (`infra/dev/examples/`), which the smoke suite and the demos build, and are offered
- * nowhere. *What would reverse it:* a second example a person is shown something new by.
+ * the dev seed's (`infra/dev/examples/`), which only the smoke suite reads, through a connection of
+ * its own, and are offered nowhere. *What would reverse it:* a second example a person is shown something new by.
  */
 export const EXAMPLES: readonly Example[] = [
   { connection: "Demos", folder: "bikeshare/", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },

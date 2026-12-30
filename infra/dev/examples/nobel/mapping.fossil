@@ -13,7 +13,7 @@
 // award is placed at its first affiliation's city, which fetch.sh picks, so the
 // award's row carries it and `Affiliated` writes none.
 
-type { Laureate, LaureateAward, Category, University, Country } := io.shex("@Demos/nobel/shapes/shapes.shex")
+type { Laureate, LaureateAward, Category, University, Country } := io.shex("@E2E examples/nobel/shapes/shapes.shex")
 
 Country(id: Text)       := "https://nobel.example/country/{id}"
 Category(id: Text)      := "https://nobel.example/category/{id}"
@@ -21,12 +21,12 @@ University(id: Text)    := "https://nobel.example/institution/{id}"
 Laureate(id: Text)      := "https://nobel.example/laureate/{id}"
 LaureateAward(id: Text) := "https://nobel.example/award/{id}"
 
-LaureateRow    := io.json("@Demos/nobel/data/laureates.json")
-AwardRow       := io.json("@Demos/nobel/data/awards.json")
-CategoryRow    := io.json("@Demos/nobel/data/categories.json")
-InstitutionRow := io.json("@Demos/nobel/data/institutions.json")
-AffiliationRow := io.json("@Demos/nobel/data/affiliations.json")
-CountryRow     := io.json("@Demos/nobel/data/countries.json")
+LaureateRow    := io.json("@E2E examples/nobel/data/laureates.json")
+AwardRow       := io.json("@E2E examples/nobel/data/awards.json")
+CategoryRow    := io.json("@E2E examples/nobel/data/categories.json")
+InstitutionRow := io.json("@E2E examples/nobel/data/institutions.json")
+AffiliationRow := io.json("@E2E examples/nobel/data/affiliations.json")
+CountryRow     := io.json("@E2E examples/nobel/data/countries.json")
 
 Countries : Country(CountryRow.id) from CountryRow
     name     = CountryRow.name

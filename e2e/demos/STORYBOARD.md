@@ -23,7 +23,7 @@ count, the filter bar's readout, read in full by `discover.kept()`: `"2,393"` of
 relation as of the Graph view's nodes, the stations either way.
 
 Every hero demo is New York's bike share (`bikeshare`), one graph read every way the product reads
-one. Every number below was computed from its CSVs with DuckDB, in `infra/dev/examples/bikeshare/data`
+one. Every number below was computed from its CSVs with DuckDB, in `infra/dev/demos/bikeshare/data`
 after `make seed`; the query is under each demo's **Numbers**. Two hero tabs are still to write: **Ask**,
 once its rework lands, and **Rules**, once their refactor does.
 

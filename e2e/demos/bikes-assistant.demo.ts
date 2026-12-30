@@ -9,7 +9,7 @@ const EXAMPLE = "New York by bike";
 const ABOUT = "New York's bike share stations, the trips between them and the year each station opened";
 
 /** The program the double writes: the example's own, as the dev stack seeds it. */
-const PROGRAM = readFileSync(new URL("../../infra/dev/examples/bikeshare/mapping.fossil", import.meta.url), "utf8");
+const PROGRAM = readFileSync(new URL("../../infra/dev/demos/bikeshare/mapping.fossil", import.meta.url), "utf8");
 
 /** How fast the double answers: a beat before the first word, then a short one a word. */
 const PACE = { wait: 1_200, perWord: 25 };

@@ -134,8 +134,9 @@ services:
       retries: 20
       start_period: 5s
 
-  # Idempotent, so a re-`up` converges. Each example in infra/dev/examples/
-  # goes to examples/<name>/ in the bucket: its shapes and program, which are in
+  # Idempotent, so a re-`up` converges. Each seed in infra/dev/<kind>/<name>/ —
+  # a demo, which the Demos connection shows, or an example, which only the
+  # suite reads — goes to <kind>/<name>/ in the bucket: its shapes and program, which are in
   # git, to shapes/ and mapping.fossil, and its data, which `make seed` fetches
   # into its data/, to data/ —
   # without the data the bucket holds the shapes alone, and this says so.
@@ -155,20 +156,24 @@ services:
         # The failure scenarios' own fixtures (e2e/fixtures/); the smoke (e2e/smoke/) reads the dev seed.
         aws s3 sync --no-progress /e2e s3://keasy-dev/e2e
         # An example is one folder: its shapes, and its data once `make seed` has fetched it.
-        for example in /examples/*/; do
+        for example in /seeds/demos/*/ /seeds/examples/*/; do
           name=$$(basename "$$example")
-          aws s3 cp --no-progress "$${example}shapes.shex" "s3://keasy-dev/examples/$$name/shapes/shapes.shex"
+          kind=$$(basename "$$(dirname "$$example")")
+          # A folder with no program is no seed: a data/ left behind by a move, say.
+          [ -f "$${example}mapping.fossil" ] || continue
+          aws s3 cp --no-progress "$${example}shapes.shex" "s3://keasy-dev/$$kind/$$name/shapes/shapes.shex"
           # Its program too: what Studio opens when someone starts from the example.
-          aws s3 cp --no-progress "$${example}mapping.fossil" "s3://keasy-dev/examples/$$name/mapping.fossil"
+          aws s3 cp --no-progress "$${example}mapping.fossil" "s3://keasy-dev/$$kind/$$name/mapping.fossil"
           if [ -f "$${example}data/.sha256" ]; then
-            aws s3 sync --no-progress --exclude ".gitignore" --exclude ".sha256" "$${example}data" "s3://keasy-dev/examples/$$name/data"
+            aws s3 sync --no-progress --exclude ".gitignore" --exclude ".sha256" "$${example}data" "s3://keasy-dev/$$kind/$$name/data"
           else
             echo "s3-init: no $$name seed — run \`make seed\`, then \`make dev\`"
           fi
         done
         aws s3 ls --recursive s3://keasy-dev
     volumes:
-      - ./infra/dev/examples:/examples:ro
+      - ./infra/dev/demos:/seeds/demos:ro
+      - ./infra/dev/examples:/seeds/examples:ro
       - ./e2e/fixtures:/e2e:ro
       - ./infra/dev/seaweedfs/cors.json:/etc/seaweedfs/cors.json:ro
     depends_on:

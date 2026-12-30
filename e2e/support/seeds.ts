@@ -6,17 +6,24 @@ import type { Page } from "@playwright/test";
 import { runToCompletion } from "./fixtures";
 
 /**
- * The dev examples `make seed` fetches, one folder each under infra/dev/examples/, and the program
- * that maps each one (`mapping.fossil`) — read from the tree, never retyped, so a new example is
- * a new folder and nothing here.
+ * The dev seeds `make seed` fetches, one folder each under infra/dev/demos/ (what the Demos
+ * connection shows) or infra/dev/examples/ (what only the suite reads), and the program that maps
+ * each one (`mapping.fossil`) — read from the tree, never retyped, so a new one is a new folder and
+ * nothing here.
  */
-const EXAMPLES_DIR = fileURLToPath(new URL("../../infra/dev/examples/", import.meta.url));
+const SEEDS = ["demos", "examples"].map((kind) => fileURLToPath(new URL(`../../infra/dev/${kind}/`, import.meta.url)));
 
-/** The examples' names: every folder under infra/dev/examples/ with a `mapping.fossil`. */
-export const EXAMPLES: readonly string[] = readdirSync(EXAMPLES_DIR, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(join(EXAMPLES_DIR, entry.name, "mapping.fossil")))
-  .map((entry) => entry.name)
-  .sort();
+/** Each seed's folder, by its name: every folder under either with a `mapping.fossil`. */
+const FOLDERS = new Map(
+  SEEDS.flatMap((dir) =>
+    readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, "mapping.fossil")))
+      .map((entry) => [entry.name, join(dir, entry.name)] as const),
+  ),
+);
+
+/** The seeds' names. */
+export const EXAMPLES: readonly string[] = [...FOLDERS.keys()].sort();
 
 /**
  * A dev example by its folder's name (`"snb"`, `"openflights"`, …). A string rather than a union,
@@ -26,10 +33,9 @@ export type Example = string;
 
 /** A file of the dev example `example`, by its name in the example's folder. */
 function read(example: Example, file: string): string {
-  if (!EXAMPLES.includes(example)) {
-    throw new Error(`no dev example "${example}" under infra/dev/examples/ (there are: ${EXAMPLES.join(", ")})`);
-  }
-  return readFileSync(join(EXAMPLES_DIR, example, file), "utf8");
+  const folder = FOLDERS.get(example);
+  if (!folder) throw new Error(`no dev seed "${example}" under infra/dev/ (there are: ${EXAMPLES.join(", ")})`);
+  return readFileSync(join(folder, file), "utf8");
 }
 
 /** The program that maps the dev example `example`. */

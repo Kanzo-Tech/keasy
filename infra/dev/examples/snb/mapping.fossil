@@ -13,7 +13,7 @@
 // forum_hasMember_person, person_likes_*, person_hasInterest_tag,
 // person_studyAt/workAt_organisation) and post.csv's `Forum.id` column.
 
-type { Place, Organisation, TagClass, Tag, Person, Forum, Post, Comment, Knowing } := io.shex("@Demos/snb/shapes/shapes.shex")
+type { Place, Organisation, TagClass, Tag, Person, Forum, Post, Comment, Knowing } := io.shex("@E2E examples/snb/shapes/shapes.shex")
 
 Place(id: Int)                   := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/place/{id}"
 Organisation(id: Int)            := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/organisation/{id}"
@@ -25,15 +25,15 @@ Post(id: Int)                    := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/
 Comment(id: Int)                 := "http://www.ldbc.eu/ldbc_socialnet/1.0/data/comment/{id}"
 Knowing(knower: Int, known: Int) := "https://ldbc-snb.example/knowing/{knower}/{known}"
 
-PlaceRow        := io.csv("@Demos/snb/data/static/place_0_0.csv", delimiter = "|")
-OrganisationRow := io.csv("@Demos/snb/data/static/organisation_0_0.csv", delimiter = "|")
-TagClassRow     := io.csv("@Demos/snb/data/static/tagclass_0_0.csv", delimiter = "|")
-TagRow          := io.csv("@Demos/snb/data/static/tag_0_0.csv", delimiter = "|")
-PersonRow       := io.csv("@Demos/snb/data/dynamic/person_0_0.csv", delimiter = "|")
-ForumRow        := io.csv("@Demos/snb/data/dynamic/forum_0_0.csv", delimiter = "|")
-PostRow         := io.csv("@Demos/snb/data/dynamic/post_0_0.csv", delimiter = "|")
-CommentRow      := io.csv("@Demos/snb/data/dynamic/comment_0_0.csv", delimiter = "|")
-KnowsRow        := io.csv("@Demos/snb/data/dynamic/person_knows_person_0_0.csv", delimiter = "|")
+PlaceRow        := io.csv("@E2E examples/snb/data/static/place_0_0.csv", delimiter = "|")
+OrganisationRow := io.csv("@E2E examples/snb/data/static/organisation_0_0.csv", delimiter = "|")
+TagClassRow     := io.csv("@E2E examples/snb/data/static/tagclass_0_0.csv", delimiter = "|")
+TagRow          := io.csv("@E2E examples/snb/data/static/tag_0_0.csv", delimiter = "|")
+PersonRow       := io.csv("@E2E examples/snb/data/dynamic/person_0_0.csv", delimiter = "|")
+ForumRow        := io.csv("@E2E examples/snb/data/dynamic/forum_0_0.csv", delimiter = "|")
+PostRow         := io.csv("@E2E examples/snb/data/dynamic/post_0_0.csv", delimiter = "|")
+CommentRow      := io.csv("@E2E examples/snb/data/dynamic/comment_0_0.csv", delimiter = "|")
+KnowsRow        := io.csv("@E2E examples/snb/data/dynamic/person_knows_person_0_0.csv", delimiter = "|")
 
 // The roots of the two hierarchies (continents, `Thing`) have no parent, and a
 // mapping writes an edge for every row it reads: the roots are their own

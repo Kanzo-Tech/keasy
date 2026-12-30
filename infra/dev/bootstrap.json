@@ -2,7 +2,7 @@
   "connections": [
     {
       "name": "Demos",
-      "target": { "url": "s3://keasy-dev/examples/", "direction": "source" }
+      "target": { "url": "s3://keasy-dev/demos/", "direction": "source" }
     },
     {
       "name": "Uploads",

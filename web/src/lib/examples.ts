@@ -1,3 +1,4 @@
+import { Bike, type LucideIcon } from "lucide-react";
 import type { Schemas } from "@/lib/api/client";
 
 /**
@@ -12,7 +13,8 @@ export interface Example {
   folder: string;
   title: string;
   blurb: string;
-  emoji: string;
+  /** lucide's, as every other icon in the app is: an emoji drew in its own colours and its own weight beside them. */
+  icon: LucideIcon;
   /** What the assistant is told the files are, when it starts from the example. */
   prompt?: string;
 }
@@ -34,7 +36,7 @@ export const EXAMPLE_SHAPES = "shapes/";
  * its own, and are offered nowhere. *What would reverse it:* a second example a person is shown something new by.
  */
 export const EXAMPLES: readonly Example[] = [
-  { connection: "Demos", folder: "bikeshare/", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },
+  { connection: "Demos", folder: "bikeshare/", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", icon: Bike, prompt: "New York's bike share stations, the trips between them and the year each station opened" },
 ];
 
 /** The connections a graph reads, as its program names them (`@name/path`) or its import's files do. */

@@ -6,12 +6,11 @@ import { seedGraph } from "../support/seeds";
 import { demo } from "./record";
 
 /**
- * Where Play ends, and what it leaves lit. Until kanzo-ui 0.63.0 a window over every bar is cleared,
- * leaving Play nothing to play, so the window stops one bar short, at 2025: 2,183 stations, all but
- * the 210 opened in 2026. From 0.63.0 a window brushed end to end stays and filters (ui #386): set
- * `PLAY` to `{ edge: 2027, last: 2026, lit: "2,393" }` with the bump, and the take plays every year.
+ * Where Play ends, and what it leaves lit: 2026, every station. A window brushed end to end stays
+ * and filters (kanzo-ui 0.63.0, ui #386), so the window runs to 2027's edge and Play plays every
+ * year. Before it, such a window was cleared and the take stopped at 2025 with 2,183.
  */
-const PLAY = { edge: 2026, last: 2025, lit: "2,183" };
+const PLAY = { edge: 2027, last: 2026, lit: "2,393" };
 
 /** The year the timeline's window ends at; NaN with no window. */
 const end = async (timeline: TimelineHarness) => Number((await timeline.range())?.slice(-4) ?? Number.NaN);

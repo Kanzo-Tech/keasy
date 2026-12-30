@@ -63,9 +63,8 @@ once its rework lands, and **Rules**, once their refactor does.
 
 **Risks**
 
-- Play needs a window. Until kanzo-ui 0.63.0 a window over every bar is cleared, so the take plays
-  every bar but 2026's and ends at 2025 with 2,183. 0.63.0 keeps a window brushed end to end (ui #386):
-  with that bump, `PLAY` becomes `{ edge: 2027, last: 2026, lit: "2,393" }` and the take plays to 2026.
+- Play needs a window. From kanzo-ui 0.63.0 a window brushed end to end stays (ui #386), so `PLAY` is
+  `{ edge: 2027, last: 2026, lit: "2,393" }` and the take plays every year. On 0.62 it would be cleared.
 
 ---
 

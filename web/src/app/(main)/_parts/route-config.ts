@@ -1,10 +1,10 @@
 import {
+  Archive,
   Database,
-  GalleryVerticalEnd,
-  Home,
-  Settings2,
+  House,
+  Network,
+  Settings,
   Users,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { lower, WORDS } from "@/lib/vocabulary";
@@ -34,18 +34,18 @@ export type Crumb = RouteEntry & { label?: CrumbLabel };
  * Keyed by path, O(1) lookup, sidebar/breadcrumbs derive from this.
  */
 const ROUTES: Record<string, RouteDef> = {
-  "/":                            { name: "Dashboard", icon: Home, sidebar: true },
-  "/graphs":                        { name: WORDS.graphs, icon: Workflow, sidebar: true },
+  "/":                            { name: "Dashboard", icon: House, sidebar: true },
+  "/graphs":                        { name: WORDS.graphs, icon: Network, sidebar: true },
   "/graphs/new":                    { name: `New ${lower(WORDS.graph)}`, immersive: true },
   "/graphs/new/import":             { name: `Import RDF` },
   "/connections":                 { name: "Connections", icon: Database, sidebar: true },
   "/connections/new":             { name: "New connection" },
   // Settings (not in main sidebar — reached via the user menu)
-  "/settings":                    { name: "Settings", icon: Settings2 },
+  "/settings":                    { name: "Settings", icon: Settings },
   "/settings/preferences":        { name: "Preferences" },
   "/settings/security":           { name: "Security" },
   "/settings/ai":                 { name: "Models" },
-  "/settings/storage":            { name: "Workspace storage", icon: GalleryVerticalEnd },
+  "/settings/storage":            { name: "Workspace storage", icon: Archive },
   "/settings/members":            { name: "Members", icon: Users },
 };
 

@@ -233,7 +233,9 @@ function Featured({ example, graph }: { example: Example; graph?: Graph }) {
   const head = (
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-2xl">{example.emoji}</span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted/40 text-muted-foreground">
+          <example.icon aria-hidden className="size-6" />
+        </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="truncate font-semibold text-lg leading-snug">{example.title}</h2>
           <span className="truncate text-muted-foreground text-sm">{example.blurb}</span>

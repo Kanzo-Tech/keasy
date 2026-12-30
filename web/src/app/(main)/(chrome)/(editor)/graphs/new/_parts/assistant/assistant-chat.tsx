@@ -360,7 +360,7 @@ function Starts({
               size="sm"
               variant="outline"
             >
-              {starting === example.folder ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
+              {starting === example.folder ? <Spinner /> : <example.icon aria-hidden />}
               {example.title}
             </Button>
           ))}

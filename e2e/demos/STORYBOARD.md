@@ -9,8 +9,11 @@ describes); short waits, and every wait is on a state (a harness method), never 
 hide edges and labels and use legible marks; a demo starts from a configured state, set off camera in
 `arrange`, unless the configuration is the point. Every demo ends on its result held still: after the last
 step the subtitle goes and the page is held for `TAIL` (3 s, `record/pace.ts`) before the cut. A take
-deletes the graphs it built once it ends, failed or not (`record/recorder.ts`): the workspace's table is
-left as it was.
+deletes the graphs it built once it ends, failed or not, and their output under the dev sink
+(`record/recorder.ts`): the workspace's table and `keasy-dev/output/` are left as they were. The
+subtitles sit where they cover least: at the foot, centred, unless the demo's subject is there; the
+Assistant's sit at the foot's left, over the editor's last lines, the chat on the right and the
+program's head being what is read.
 
 **How to read a step**
 
@@ -92,13 +95,16 @@ once its rework lands, and **Rules**, once their refactor does.
 | --- | --- | --- | --- |
 | 1 | Pick the files by hand: two tables and their vocabulary | **Add from a connection**; type `@Demos/bikeshare/`; press the three files; **Done** | the three files stand in the composer |
 | 2 | Ask for the stations: the Assistant writes, fossil checks | type *Map New York's bike share stations: where each is, the year it opened and its month's figures*, Enter | *Checked by fossil* visible · **poster** |
-| 3 | Ask for a change: it arrives as a chunk to keep or undo | type *Add the rides between stations*, Enter | a **Keep** in the editor |
-| 4 | Keep it | **Keep** | no **Keep** left |
-| 5 | Name it and build: 2,393 stations and their rides | **Rename**; *New York by bike, HH:MM:SS*; **Build graph** | the page goes on to the graph |
+| 3 | Name it: New York by bike | **Rename**; *New York by bike* (with the time if a graph holds its folder) | the header reads it |
+| 4 | Ask for a change: it arrives as a chunk to keep or undo | type *Add the rides between stations*, Enter | a **Keep** in the editor |
+| 5 | Keep it | **Keep** | no **Keep** left |
+| 6 | Build it: 2,393 stations and their rides | **Build graph** | the page goes on to the graph |
 
 **Risks**
 
-- Written from the components without a browser: the selectors are read, not observed.
+- Unnamed, the graph would be named *Demos* and write to `@Sinks/demos/`: keasy names a graph for the
+  connection it reads first, and every demo reads Demos. Step 3 names it as soon as the header stands,
+  which is after the first request: before it there is no header.
 - With `DEMO_MODEL=connected` a take differs from the last; one whose first program already writes the
   rides has no chunk to keep, fails step 3, and is taken again.
 

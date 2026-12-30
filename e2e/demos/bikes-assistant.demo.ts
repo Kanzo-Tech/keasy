@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 
 import { scriptModel } from "../support/model";
+import { api } from "../support/stack/api";
 import { demo } from "./record";
 
 /** The example's whole program, as the dev stack seeds it: what the second request ends at. */
@@ -32,10 +33,16 @@ const CONNECTED = process.env.DEMO_MODEL === "connected";
 if (process.env.DEMO_MODEL && !CONNECTED) throw new Error(`DEMO_MODEL is connected or unset, not ${process.env.DEMO_MODEL}`);
 
 /**
- * The graph's name, set before Build: unnamed, it is named for its first source, and a graph a take
- * or a reader built before already writes to that folder. Read when the take names it, to the second.
+ * The graph's name, set as soon as the header stands: unnamed, a graph is named for the connection it
+ * reads first, and every demo reads Demos. *New York by bike* unless a graph already writes to its
+ * folder (a person's own, or a take a failure left), when the take's time tells them apart: a folder
+ * held disables Build. A take deletes what it built, its output included (`record/recorder.ts`).
  */
-const name = () => `New York by bike, ${new Date().toTimeString().slice(0, 8)}`;
+const TITLE = "New York by bike";
+async function name(page: Page): Promise<string> {
+  const graphs = (await api(page).GET("/v1/graphs")).data ?? [];
+  return graphs.some((g) => g.folder === "new-york-by-bike") ? `${TITLE}, ${new Date().toTimeString().slice(0, 8)}` : TITLE;
+}
 
 const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" });
 
@@ -57,7 +64,9 @@ async function ask(page: Page, words: string) {
  * checked by fossil, and the build is a run on the page's engine. The model is `DEMO_MODEL`'s.
  */
 demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a program fossil checks, a change kept, built", {
-  subtitles: "top",
+  // At the foot's left, over the editor's last lines: the chat holds the right, the program's head
+  // and the panel's title are read at the top.
+  subtitles: "bottom-left",
   async arrange({ page }) {
     if (!CONNECTED) {
       await scriptModel(page, {
@@ -95,6 +104,17 @@ demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a p
       poster: true,
     },
     {
+      subtitle: "Name it: New York by bike",
+      async action() {
+        // The name is an Editable: its field is there only once the name is clicked.
+        await page.getByLabel("Rename", { exact: true }).click();
+        const field = page.getByRole("textbox", { name: "Name", exact: true });
+        await field.fill(await name(page));
+        await field.press("Enter");
+      },
+      check: () => expect(page.locator('[data-scope="editable"][data-part="preview"]').first()).toContainText(TITLE),
+    },
+    {
       subtitle: "Ask for a change: it arrives as a chunk to keep or undo",
       action: () => ask(page, CHANGE),
       check: () => expect(page.getByRole("button", { name: "Keep" }).first()).toBeVisible({ timeout: 120_000 }),
@@ -105,15 +125,8 @@ demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a p
       check: () => expect(page.getByRole("button", { name: "Keep" })).toHaveCount(0),
     },
     {
-      subtitle: "Name it and build: 2,393 stations and their rides",
-      async action() {
-        // The name is an Editable: its field is there only once the name is clicked.
-        await page.getByLabel("Rename", { exact: true }).click();
-        const field = page.getByRole("textbox", { name: "Name", exact: true });
-        await field.fill(name());
-        await field.press("Enter");
-        await page.getByRole("button", { name: "Build graph", exact: true }).click();
-      },
+      subtitle: "Build it: 2,393 stations and their rides",
+      action: () => page.getByRole("button", { name: "Build graph", exact: true }).click(),
       check: () => expect(page).toHaveURL(/\/graphs\/[0-9a-f-]{36}/, { timeout: 180_000 }),
     },
   ],

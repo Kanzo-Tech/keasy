@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SourceBranch, SourceFile, SourceNode } from "../sources";
-import { AddFiles, SourceBar, withVocabularies, without } from "./source-bar";
+import { AddFiles, SourceBar } from "./source-bar";
 
 // ⌘K is the shell's; here its page is drawn where it is mounted, as if it were the one showing.
 const palette = vi.hoisted(() => ({ openPalette: vi.fn(), closePalette: vi.fn() }));
@@ -96,7 +96,7 @@ describe("Add from a connection first above the field, then each picked file as 
       expect.stringContaining("shapes.shex"),
     ]);
     expect(document.querySelectorAll('[aria-label="Added"]')).toHaveLength(1);
-    // A press picks the row pressed and only it: the vocabulary joins as the page closes.
+    // A press picks the row pressed and only it: nothing joins it unasked.
     await act(async () => option("laureates.csv").click());
     expect(onPick).toHaveBeenCalledWith([laureates], true);
     // The row pressed is the active one, so the next Enter is about it.
@@ -125,18 +125,5 @@ describe("Add from a connection first above the field, then each picked file as 
     ]);
     act(() => host.querySelector<HTMLElement>('[aria-label="Remove shapes.shex"]')!.click());
     expect(onDrop).toHaveBeenCalledWith(["nobel:shapes.shex"]);
-  });
-
-  it("brings a connection's vocabulary beside its data, unless one is picked or the person took it off", () => {
-    const picked = (...fs: SourceFile[]) => new Map(fs.map((f) => [f.id, f] as const));
-    const every = [laureates, awards, shapes];
-    expect([...withVocabularies(picked(laureates), every, new Set()).keys()]).toEqual([laureates.id, shapes.id]);
-    expect([...withVocabularies(picked(shapes), every, new Set()).keys()]).toEqual([shapes.id]);
-    expect([...withVocabularies(picked(laureates), every, new Set([shapes.id])).keys()]).toEqual([laureates.id]);
-    const other: SourceFile = { ...shapes, id: "nobel:other.shex", reference: "@nobel/other.shex" };
-    expect([...withVocabularies(picked(laureates, other), [...every, other], new Set()).keys()]).toEqual([laureates.id, other.id]);
-    // Its data gone, the vocabulary goes with it; while some is left, it stays.
-    expect([...without(picked(laureates, awards, shapes), [laureates.id]).keys()]).toEqual([awards.id, shapes.id]);
-    expect([...without(picked(laureates, shapes), [laureates.id]).keys()]).toEqual([]);
   });
 });

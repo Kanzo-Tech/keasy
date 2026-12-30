@@ -395,12 +395,17 @@ function Studio({
   // opens the editor beside it; it is the same chat in the same place, so a reply under way goes on.
   const [writing, setWriting] = useState(false);
   const opening = !draft && !conversation.resumed && !started && !writing && store.script.trim() === "";
-  const onChange = useCallback((change: Change) => {
-    setAsked(true);
-    setToReview(1);
-    setReview({ original: change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
-    useGraphEditorStore.getState().setScript(change.text);
-  }, []);
+  // A change over one still under review adds to it, as Zed's do until kept or rejected: the diff stays
+  // against the program before both, less the chunks already kept.
+  const onChange = useCallback(
+    (change: Change) => {
+      setAsked(true);
+      setToReview(1);
+      setReview({ original: editor?.reviewed() ?? change.original, onChunks: (n) => (n === 0 ? setReview(null) : setToReview(n)) });
+      useGraphEditorStore.getState().setScript(change.text);
+    },
+    [editor],
+  );
   const onRestore = useCallback((program: string) => {
     setReview(null);
     useGraphEditorStore.getState().setScript(program);

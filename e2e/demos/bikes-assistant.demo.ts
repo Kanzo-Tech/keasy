@@ -60,11 +60,25 @@ async function name(page: Page): Promise<string> {
 
 const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" });
 
-/** Picks `files` under `FOLDER` from Add from a connection, by hand. */
+/**
+ * Picks `files` under `FOLDER` from Add from a connection, by hand. Reopened, the page keeps its
+ * search (rehearsal, 2026-12-30: the folder typed twice found nothing), so the folder is typed only
+ * when the field does not hold it already; and a press toggles, so a file already marked is left as
+ * it is, and nothing else is pressed: what the composer holds stays.
+ */
 async function pick(page: Page, files: readonly string[]) {
   await assistant(page).getByRole("button", { name: "Add from a connection" }).click();
-  await page.getByRole("combobox").pressSequentially(FOLDER, { delay: 30 });
-  for (const file of files) await page.getByRole("option", { name: new RegExp(file.replace(".", "\\.")) }).click();
+  const search = page.getByRole("combobox");
+  if ((await search.inputValue()) !== FOLDER) {
+    await search.clear();
+    await search.pressSequentially(FOLDER, { delay: 30 });
+  }
+  for (const file of files) {
+    const option = page.getByRole("option", { name: new RegExp(file.replace(".", "\\.")) });
+    // Ark's row: `data-state` is whether it is picked (`aria-selected` is the highlight).
+    if ((await option.getAttribute("data-state")) !== "checked") await option.click();
+    await expect(option).toHaveAttribute("data-state", "checked");
+  }
   await page.getByRole("button", { name: /^Done/ }).click();
 }
 
@@ -135,7 +149,8 @@ demo("bikes-assistant", "New graph with the Assistant: files picked by hand, a p
       subtitle: "Add the rides and ask for them: a chunk to keep or undo",
       async action() {
         await pick(page, [LATER]);
-        await expect(assistant(page).getByText(LATER, { exact: true }).last()).toBeVisible();
+        // In the composer: the first request did not carry it, so it stands nowhere else yet.
+        await expect(assistant(page).getByText(LATER, { exact: true })).toBeVisible();
         await ask(page, CHANGE);
       },
       check: () => expect(page.getByRole("button", { name: "Keep" }).first()).toBeVisible({ timeout: 120_000 }),

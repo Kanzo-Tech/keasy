@@ -135,14 +135,15 @@ once its rework lands, and **Rules**, once their refactor does.
 | # | Subtitle | Action | Check |
 | --- | --- | --- | --- |
 | 1 | Three charts over the same 2,393 stations | — | `discover.kept()` → `"2,393"` |
-| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [80, 100] })` (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) |
+| 2 | Brush the stations where 4 in 5 rides are electric | *Count by station.electric* `brush({ x: [start, 100] })`, `start` found off camera so the chip reads 80.0 (a drag lands on whole pixels, about 0.2 of share each; 80 asked for read 79.9) (inverted to 99.9: the 6 at 100 % stay out; past 100 the chip reads a share over 100) | kept 675–823 (733 at 80 exactly) |
 | 3 | Click 2020: both filters at once | *Count by station.yearOpened* `pick({ y: "2020" })` (the bars are categories, the year their text) | kept under 280 (212 at 80 exactly) |
 | 4 | The same stations, on the map | `discover.view("Graph")`; `graph.ready()` | the same count; chips for `electric` and `yearOpened` |
-| 5 | Ask about them: the top 5 by trips | Ask: *Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips?* | the panel names *West End Ave & W 60 St*, and not *W 21 St & 6 Ave* · **poster** |
+| 5 | Ask about them: the top 5 by trips | Ask: *Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips? Chart their trips.* | the answer's rows are the five, in the data's order, each with its trips; *W 21 St & 6 Ave* nowhere · **poster** |
 
 The question says its filters in full: the agent's prompt names no page filter, so *these stations*
-would leave it to guess. The answer is checked against the data, not its wording: the first of the
-five is the one the data puts first, and the first over every station is absent.
+would leave it to guess; the answer's card reads over the page's filters anyway ("Read from 212 of
+2,393 stations"). *Chart their trips* asks for a breakdown by name, which ranks by the trips and draws
+them: a list shows a name and ranks by nothing (the rehearsal's double drew five names unordered).
 
 The story the charts tell together: the nearly all-electric stations are the new ones. Brushed, the
 year chart moves from 2013 and 2023 to 2020–2023.
@@ -163,8 +164,8 @@ year chart moves from 2013 and 2023 to 2020–2023.
   so the checks hold a range and the subtitles name no count.
 - `yearOpened` is an `xsd:gYear`, a number to the page; if the bar chart draws it as anything but a
   category, `pick({ y: "2020" })` finds no bar.
-- With `DEMO_MODEL=connected` an answer in words alone, with no chart, still passes if it names the
-  five; one that reads every station fails, and is taken again.
+- With `DEMO_MODEL=connected` an answer in words alone, with no chart, or a chart in another order,
+  fails, and is taken again.
 
 ---
 

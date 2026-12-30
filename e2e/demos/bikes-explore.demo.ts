@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { ChartHarness, FilterBarHarness } from "@kanzo-tech/testing";
 
 import { DiscoverPage, picked, saveDashboard } from "../support/app";
 import { scriptModel } from "../support/model";
@@ -30,8 +31,15 @@ const DASHBOARD = {
  * way. Over every station the first is W 21 St & 6 Ave (13,767): an answer that ignored the filter
  * names it, and the take fails.
  */
-const QUESTION = "Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips?";
-const FIRST = "West End Ave & W 60 St";
+const QUESTION = "Of the stations opened in 2020 with at least 80% electric rides, which 5 had the most trips? Chart their trips.";
+/** The five, in the order the data ranks them, with their trips. */
+const FIVE = [
+  ["West End Ave & W 60 St", 6658],
+  ["W 48 St & Rockefeller Plaza", 2982],
+  ["W 51 St & Rockefeller Plaza", 2260],
+  ["E 50 St & Park Ave", 2210],
+  ["Melrose Ave & E 150 St", 2012],
+] as const;
 const UNFILTERED = "W 21 St & 6 Ave";
 
 /**
@@ -42,15 +50,42 @@ const UNFILTERED = "W 21 St & 6 Ave";
  */
 const CONNECTED = process.env.DEMO_MODEL === "connected";
 if (process.env.DEMO_MODEL && !CONNECTED) throw new Error(`DEMO_MODEL is connected or unset, not ${process.env.DEMO_MODEL}`);
+/**
+ * A breakdown, not a list: a list shows a property and ranks by nothing — the rehearsal's double drew
+ * five names in no order, Melrose Ave missing — where a breakdown by name ranks by its measure, the
+ * trips, and draws them.
+ */
 const READING = {
   reading: "the five stations with the most trips",
-  answer: "list",
+  answer: "breakdown",
   measure: { agg: "sum", of: "Station.trips" },
-  group: null,
-  show: "Station.name",
+  group: "Station.name",
+  show: null,
   filters: [{ is: "Station.yearOpened=2020" }, { field: "Station.electric", op: ">=", value: "80" }],
   top: 5,
 };
+
+/**
+ * Where the electric brush starts so that its chip reads 80, found off camera. A drag lands on whole
+ * pixels, about a fifth of a point of share each here, so 80 asked for read 79.9 (rehearsal,
+ * 2026-12-30). Brushed, read, cleared and moved by what it missed, up to four times, until the chip's
+ * low end is 80.0, or failing that the nearest at or past 80 (80.1, 80.2): never under it.
+ */
+async function calibrate(chart: ChartHarness, bar: FilterBarHarness): Promise<number> {
+  let start = 80;
+  let best = Number.NaN;
+  for (let tries = 0; tries < 4; tries++) {
+    await chart.brush({ x: [start, 100] });
+    const chip = (await bar.chips()).find((c) => /\belectric\b/.test(c)) ?? "";
+    const low = Number(/(\d+(?:\.\d+)?)\s*[–-]/.exec(chip)?.[1] ?? Number.NaN);
+    await bar.remove("electric");
+    if (low >= 80 && !(best <= low)) best = start;
+    if (low === 80) return start;
+    start += 80 - low + (low < 80 ? 0.02 : -0.02);
+  }
+  if (Number.isNaN(best)) throw new Error("the electric brush never started at 80 or past it");
+  return best;
+}
 
 /** What the filters keep, as a number. */
 const kept = async (discover: DiscoverPage) => Number((await discover.kept()).replaceAll(",", ""));
@@ -88,10 +123,16 @@ demo("bikes-explore", "Explore over New York's bike share: a brush, a click, the
     await discover.view("Dashboard");
     const dashboard = await discover.dashboard();
     await dashboard.settled();
-    return { discover, graph, dashboard, ask, bar: await discover.filters() };
+    const bar = await discover.filters();
+    // Off camera: where the brush starts for its chip to read 80; the page is left unfiltered.
+    const start = await calibrate(await (await dashboard.tile("Count by station.electric")).chart(), bar);
+    await page.mouse.move(8, 8);
+    await expect.poll(() => discover.kept()).toBe("2,393");
+    await dashboard.settled();
+    return { discover, graph, dashboard, ask, bar, start };
   },
 
-  steps: ({ discover, graph, dashboard, ask, bar }, { page }) => {
+  steps: ({ discover, graph, dashboard, ask, bar, start }, { page }) => {
     /** What step 3 kept, for step 4 to find again on the map. */
     let both = Number.NaN;
     return [
@@ -105,7 +146,8 @@ demo("bikes-explore", "Explore over New York's bike share: a brush, a click, the
         // it the brush reaches the axis's end and its chip reads a share over 100 (100.8), which no
         // take should show; a histogram brush held to its data is kanzo-ui's to decide.
         async action() {
-          await (await (await dashboard.tile("Count by station.electric")).chart()).brush({ x: [80, 100] });
+          const chart = await (await dashboard.tile("Count by station.electric")).chart();
+          await chart.brush({ x: [start, 100] });
           // Off the chart, so its tip does not float over the steps after.
           await page.mouse.move(8, 8);
         },
@@ -145,12 +187,18 @@ demo("bikes-explore", "Explore over New York's bike share: a brush, a click, the
         async action() {
           await (await ask.composer()).ask(QUESTION);
         },
-        // Checked against the data, not the words' wording: the station the data puts first is named,
-        // in the chart or the reply, and the first over every station is not.
+        // Checked against the data, not the words: the answer's rows are the five the data ranks, in
+        // its order, each with its trips; and the first over every station is named nowhere.
         async check() {
-          const panel = page.getByRole("complementary", { name: "Ask panel" });
-          await expect(panel).toContainText(FIRST, { timeout: 120_000 });
-          await expect(panel).not.toContainText(UNFILTERED);
+          const answers = await ask.composer();
+          await answers.answer();
+          const rows = (await answers.rows()).map((row) => Object.values(row).join(" "));
+          expect(rows).toHaveLength(FIVE.length);
+          FIVE.forEach(([name, trips], i) => {
+            expect(rows[i]).toContain(name);
+            expect(rows[i]!.replace(/[,.\s]/g, "")).toContain(String(trips));
+          });
+          await expect(page.getByRole("complementary", { name: "Ask panel" })).not.toContainText(UNFILTERED);
         },
         poster: true,
       },

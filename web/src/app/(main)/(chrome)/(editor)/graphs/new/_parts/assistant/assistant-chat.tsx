@@ -235,6 +235,8 @@ function AssistantOn({
   const starts = (
     <Starts
       connections={sources}
+      // Not before the kept conversation is read: its answer would replace a request sent first.
+      disabled={asked.kept?.state === "loading"}
       list={list}
       onStart={(some, prompt) => {
         void send(prompt, some);
@@ -305,11 +307,13 @@ function AssistantOn({
  */
 function Starts({
   connections,
+  disabled,
   list,
   onStart,
   words,
 }: {
   connections: readonly StorageConnection[];
+  disabled: boolean;
   list: (node: SourceBranch) => Promise<SourceNode[]>;
   onStart: (files: readonly SourceFile[], prompt: string) => void;
   /** What the Assistant does, above the examples: in the dock, not under the opening screen's heading. */
@@ -327,7 +331,7 @@ function Starts({
         <div className="flex flex-wrap justify-center gap-2">
           {offered.map(({ example, connection, prompt }) => (
             <Button
-              disabled={starting !== null}
+              disabled={disabled || starting !== null}
               key={example.folder}
               onClick={async () => {
                 setStarting(example.folder);

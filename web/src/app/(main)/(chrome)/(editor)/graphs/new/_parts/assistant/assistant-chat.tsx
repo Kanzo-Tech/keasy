@@ -350,11 +350,11 @@ function Starts({
           {offered.map(({ example, connection, prompt }) => (
             <Button
               disabled={starting !== null}
-              key={example.connection}
+              key={example.folder}
               onClick={async () => {
-                setStarting(example.connection);
+                setStarting(example.folder);
                 try {
-                  const folders = await Promise.all([EXAMPLE_DATA, EXAMPLE_SHAPES].map((under) => list({ ...connectionNode(connection), under })));
+                  const folders = await Promise.all([EXAMPLE_DATA, EXAMPLE_SHAPES].map((under) => list({ ...connectionNode(connection), under: `${example.folder}${under}` })));
                   onStart(folders.flat().filter((n): n is SourceFile => n.kind === "file"), prompt);
                 } catch (err) {
                   toastError(err, `Could not open the ${example.title} example`);
@@ -364,7 +364,7 @@ function Starts({
               size="sm"
               variant="outline"
             >
-              {starting === example.connection ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
+              {starting === example.folder ? <Spinner /> : <span aria-hidden>{example.emoji}</span>}
               {example.title}
             </Button>
           ))}

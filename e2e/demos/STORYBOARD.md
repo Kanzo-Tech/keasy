@@ -71,7 +71,7 @@ once its rework lands, and **Rules**, once their refactor does.
 - **Hero tab:** `assistant` · label **Assistant**
 - **Stat line:** *From two CSV files to a graph, with the Assistant beside you*
 - **Example / seed:** none seeded: the example's button in the Assistant's dock picks its `data/` and
-  `shapes/` from the dev stack's *NYC bike share* connection and sends its request
+  `shapes/` from its folder, `bikeshare/`, in the dev stack's *Demos* connection and sends its request
 - **The model is a double** (`support/model.ts`): it writes the example's own `mapping.fossil` with the
   Assistant's `write` tool, and fossil checks it as it checks any model's.
 

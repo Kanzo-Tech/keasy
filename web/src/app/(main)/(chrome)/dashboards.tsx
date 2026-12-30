@@ -35,7 +35,7 @@ import { readFiles } from "@/lib/rdf/run";
 import { folderSlug } from "@/app/(main)/(chrome)/(editor)/graphs/new/_parts/folder";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
 import { settled } from "@/lib/api/settled";
-import { builtFrom, EXAMPLES, sourcesOf, type Example } from "@/lib/examples";
+import { builtFrom, EXAMPLES, exampleRoot, sourcesOf, type Example } from "@/lib/examples";
 import { GraphProvider, useAttachedGraph } from "@/lib/fossil/graph";
 import { hasRunningGraphs, pollWhile, STATUS } from "@/lib/graphs";
 import { useVisits } from "@/lib/recents";
@@ -132,7 +132,7 @@ function Body() {
   const [featured] = EXAMPLES;
   // Each example's graph, as its card opens it. A graph an example card opens is not counted again
   // among the workspace's own.
-  const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.connection, builtFrom(e, graphs)])), [graphs]);
+  const built = useMemo(() => new Map(EXAMPLES.map((e) => [e.folder, builtFrom(e, graphs)])), [graphs]);
 
   // One card a name: the newest graph of a name is the one meant. Those explored here come first.
   const cards = useMemo(() => {
@@ -156,7 +156,7 @@ function Body() {
 
   return (
     <>
-      {featured && <Featured example={featured} graph={built.get(featured.connection)} />}
+      {featured && <Featured example={featured} graph={built.get(featured.folder)} />}
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
@@ -398,12 +398,12 @@ function useBuild(example: Example) {
  */
 async function buildExample(example: Example) {
   const signal = new AbortController().signal;
-  const [file] = await readFiles([`@${example.connection}/mapping.fossil`], { host, engine: await engine({ signal }), signal });
+  const [file] = await readFiles([`${exampleRoot(example)}mapping.fossil`], { host, engine: await engine({ signal }), signal });
   const script = new TextDecoder().decode(file!.bytes);
   const { data: listed } = await http.GET("/v1/connections");
   const sink = storageConnections(listed!).find((c) => c.direction === "sink");
   if (!sink) throw new Error("This workspace has nowhere for a graph to land yet.");
-  const name = `Demo · ${example.connection}`;
+  const name = `Demo · ${example.title}`;
   const { data: draft } = await http.POST("/v1/graphs", {
     body: { script, documents: {}, name, folder: folderSlug(name), sink_connection: sink.name },
   });

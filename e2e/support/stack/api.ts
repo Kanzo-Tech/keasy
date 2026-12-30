@@ -64,7 +64,7 @@ export async function raw(page: Page, method: string, path: string, body?: strin
   };
 }
 
-export const SINK = "Workspace output";
+export const SINK = "Sinks";
 /** The suite's own connections, over its fixtures (e2e/fixtures/, mirrored by `s3-init`). */
 export const SOURCE = "E2E source";
 export const SHAPES = "E2E shapes";

@@ -1,12 +1,15 @@
 import type { Schemas } from "@/lib/api/client";
 
 /**
- * The public datasets a workspace can be shown with before it has data of its own: each a connection
- * the dev seed fills (`infra/dev/examples/<name>`), and the graph built from it is one click from
- * Discover. An example whose graph has not been built points at the studio instead.
+ * The public datasets a workspace can be shown with before it has data of its own: each a folder of
+ * the one connection the dev seed fills, **Demos** (`infra/dev/examples/<folder>`), and the graph
+ * built from it is one click from Discover. An example whose graph has not been built points at the
+ * studio instead.
  */
 export interface Example {
   connection: string;
+  /** The example's folder in its connection, with its slash: `bikeshare/`. */
+  folder: string;
   title: string;
   blurb: string;
   emoji: string;
@@ -14,11 +17,11 @@ export interface Example {
   prompt?: string;
 }
 
-/** Where an example keeps the files a graph is made from, under its connection. */
+/** Where an example keeps the files a graph is made from, under its folder. */
 export const EXAMPLE_DATA = "data/";
 
 /**
- * Where an example keeps its shape document, under its connection: the vocabulary its graph is
+ * Where an example keeps its shape document, under its folder: the vocabulary its graph is
  * written in, which names its properties (`yearOpened`, `rideTo`). Started from the example, the
  * assistant is handed it beside the data, as a vocabulary file a person would pick, so it names what
  * it maps as the shapes do rather than as the columns are spelt.
@@ -31,7 +34,7 @@ export const EXAMPLE_SHAPES = "shapes/";
  * nowhere. *What would reverse it:* a second example a person is shown something new by.
  */
 export const EXAMPLES: readonly Example[] = [
-  { connection: "NYC bike share", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },
+  { connection: "Demos", folder: "bikeshare/", title: "New York by bike", blurb: "Stations, the trips between them, and when each opened", emoji: "🚲", prompt: "New York's bike share stations, the trips between them and the year each station opened" },
 ];
 
 /** The connections a graph reads, as its program names them (`@name/path`) or its import's files do. */
@@ -40,7 +43,16 @@ export function sourcesOf(graph: Pick<Schemas["Graph"], "script" | "import">): s
   return [...new Set(refs.map((ref) => ref.slice(1).split("/")[0] ?? "").filter(Boolean))];
 }
 
-/** The newest completed graph built from `example`'s connection, if any. */
+/** Where `example`'s files are, as a program names them: `@Demos/bikeshare/`. */
+export function exampleRoot(example: Example): string {
+  return `@${example.connection}/${example.folder}`;
+}
+
+/**
+ * The newest completed graph built from `example`'s folder, if any: its program names a file under
+ * it. By the folder and not the connection, which every example shares.
+ */
 export function builtFrom(example: Example, graphs: readonly Schemas["Graph"][]) {
-  return graphs.find((g) => g.status === "completed" && sourcesOf(g).includes(example.connection));
+  const root = `"${exampleRoot(example)}`;
+  return graphs.find((g) => g.status === "completed" && ((g.script ?? "").includes(root) || (g.import?.files ?? []).some((f) => f.startsWith(root.slice(1)))));
 }

@@ -6,12 +6,12 @@
 // decimal degrees, numeric, for Discover's Map placement (x = long, y = lat).
 // `country` is a column to cluster or colour by.
 
-type { Airport } := io.shex("@OpenFlights/shapes/shapes.shex")
+type { Airport } := io.shex("@Demos/openflights/shapes/shapes.shex")
 
 Airport(id: Int) := "https://openflights.example/airport/{id}"
 
-AirportRow := io.csv("@OpenFlights/data/airports.csv")
-RouteRow   := io.csv("@OpenFlights/data/routes.csv")
+AirportRow := io.csv("@Demos/openflights/data/airports.csv")
+RouteRow   := io.csv("@Demos/openflights/data/routes.csv")
 
 Airports : Airport(AirportRow.id) from AirportRow
     type     = "https://schema.org/Airport"

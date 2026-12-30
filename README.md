@@ -109,11 +109,11 @@ and drives Discovery through them, so `make e2e` fetches them first, as CI does.
 
 Each example is one folder under `infra/dev/examples/<name>/`: `fetch.sh` (what `make seed` runs
 for it), `shapes.shex`, `mapping.fossil` and the gitignored `data/` it fetches. In the bucket it is
-`examples/<name>/data/` and `examples/<name>/shapes/`. At boot the instance declares one connection
-per example over its folder — **LDBC SNB**, **OpenFlights** and **Nobel laureates**, each holding its
-data and its vocabulary — and the sink, **Workspace output** (`output/`). A declared connection is tested
+`examples/<name>/data/` and `examples/<name>/shapes/`. At boot the instance declares three
+connections, one word each: **Demos** (`examples/`), every example a folder of it holding its data
+and its vocabulary; **Uploads**; and the sink, **Sinks** (`output/`). A declared connection is tested
 the first time someone tests it — a probe is vended to a person — and an existing sink is never overwritten. Each example's
-program reads its own connection; paste one into the studio to map its graph into `output/`:
+program reads its own folder of Demos (`@Demos/<name>/`); paste one into the studio to map its graph into `output/`:
 
 | Program | Graph |
 |---------|-------|

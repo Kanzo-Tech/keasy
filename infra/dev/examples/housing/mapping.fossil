@@ -8,13 +8,13 @@
 // their municipalities: the INE publishes towns of over 1,000 inhabitants only, and the provinces
 // add up to Spain.
 
-type { Province, Municipality } := io.shex("@Spanish housing/shapes/shapes.shex")
+type { Province, Municipality } := io.shex("@Demos/housing/shapes/shapes.shex")
 
 Province(id: Text)     := "https://housing.example/province/{id}"
 Municipality(id: Text) := "https://housing.example/municipality/{id}"
 
-ProvinceRow     := io.json("@Spanish housing/data/provinces.json")
-MunicipalityRow := io.json("@Spanish housing/data/municipalities.json")
+ProvinceRow     := io.json("@Demos/housing/data/provinces.json")
+MunicipalityRow := io.json("@Demos/housing/data/municipalities.json")
 
 Provinces : Province(ProvinceRow.code) from ProvinceRow
     name       = ProvinceRow.name

@@ -163,7 +163,6 @@ function AssistantOn({
   onRestore,
   onStarted,
   opening = false,
-  pending,
 }: {
   model: LanguageModel;
   program: FossilProgram;
@@ -176,8 +175,6 @@ function AssistantOn({
   onRestore: (program: string) => void;
   /** Whether the conversation has a message yet: a new one has nothing to start again from. */
   onStarted?: (started: boolean) => void;
-  /** What waits on the reader above the composer: the change to keep or undo, whole. */
-  pending?: ReactNode;
   /** New graph's opening: the chat alone in the page, its composer and examples in the middle. */
   opening?: boolean;
 }) {
@@ -300,7 +297,6 @@ function AssistantOn({
       mentions={mentions}
       onMention={mention}
       outcome={outcomeOf}
-      pending={pending}
       tools={{ write: writeStep(chat.messages, program) }}
       translations={{
         placeholder: "Describe the graph, or a change to the program…",

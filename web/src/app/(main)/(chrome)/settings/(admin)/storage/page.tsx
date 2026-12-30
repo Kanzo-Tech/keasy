@@ -64,7 +64,7 @@ function Form({ sink }: { sink?: Connection }) {
   const save = () =>
     sink
       ? update.mutate({ params: { path: { name: sink.name } }, body: { target } })
-      : create.mutate({ body: { name: "Workspace output", target } });
+      : create.mutate({ body: { name: "Sinks", target } });
 
   return (
     <SectionRoot>

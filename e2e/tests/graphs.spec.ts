@@ -111,7 +111,7 @@ test("New graph opens on the Assistant alone, and writing the program yourself o
 });
 
 test("the Assistant's program reaches the editor", async ({ page }) => {
-  const program = readFileSync(new URL("../../infra/dev/examples/bikeshare/mapping.fossil", import.meta.url), "utf8");
+  const program = readFileSync(new URL("../../infra/dev/demos/bikeshare/mapping.fossil", import.meta.url), "utf8");
   await scriptModel(page, {
     turns: [
       { once: true, reply: { tool: "write", input: { program } } },

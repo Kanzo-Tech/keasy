@@ -10,15 +10,15 @@
 // draws as a line. What is published for Spain alone (the OECD's and the bank's indicators, the
 // wages by age, the mortgages, who buys) is on the year.
 
-type { Region, Year, RegionYear } := io.shex("@Housing and wages/shapes/shapes.shex")
+type { Region, Year, RegionYear } := io.shex("@E2E examples/affordability/shapes/shapes.shex")
 
 Region(id: Text)     := "https://affordability.example/region/{id}"
 Year(id: Int)        := "https://affordability.example/year/{id}"
 RegionYear(id: Text) := "https://affordability.example/region-year/{id}"
 
-RegionRow     := io.json("@Housing and wages/data/regions.json")
-YearRow       := io.json("@Housing and wages/data/years.json")
-RegionYearRow := io.json("@Housing and wages/data/region-years.json")
+RegionRow     := io.json("@E2E examples/affordability/data/regions.json")
+YearRow       := io.json("@E2E examples/affordability/data/years.json")
+RegionYearRow := io.json("@E2E examples/affordability/data/region-years.json")
 
 Regions : Region(RegionRow.code) from RegionRow
     name = RegionRow.name

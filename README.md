@@ -70,7 +70,7 @@ the storage service assumes to vend a credential scoped to one prefix). It has n
 |------|-------|
 | S3 API (and STS) | `http://s3.localhost:9000` (and `http://localhost:9000`) |
 | Credentials | `keasy-admin` / `keasy-admin-secret` |
-| Bucket | `keasy-dev`, seeded from `infra/dev/examples/` on every `up` |
+| Bucket | `keasy-dev`, seeded from `infra/dev/demos/` and `infra/dev/examples/` on every `up` |
 
 The dev graph is the [LDBC Social Network Benchmark](https://ldbcouncil.org/benchmarks/snb/)
 at scale factor 0.1 — the official Interactive v1 `CsvCompositeMergeForeign` archive
@@ -103,17 +103,18 @@ names the source.
 Without them the bucket holds the shapes alone and `s3-init` says to run `make seed`.
 The failure scenarios do not need it: `s3-init` also mirrors the suite's own
 fixtures (`e2e/fixtures/`, a small shop: people, orders and `shop.shex`) to `e2e/`,
-and the suite declares its connections over them (**E2E source**, **E2E shapes**) as
-it signs in. The smoke (`e2e/smoke/`) does: it runs each example's program over its seed
+and the suite declares its connections over them (**E2E source**, **E2E shapes**), and over the
+examples (**E2E examples**, `examples/`), as it signs in. The smoke (`e2e/smoke/`) does: it runs each example's program over its seed
 and drives Discovery through them, so `make e2e` fetches them first, as CI does.
 
-Each example is one folder under `infra/dev/examples/<name>/`: `fetch.sh` (what `make seed` runs
-for it), `shapes.shex`, `mapping.fossil` and the gitignored `data/` it fetches. In the bucket it is
-`examples/<name>/data/` and `examples/<name>/shapes/`. At boot the instance declares one connection
-per example over its folder — **LDBC SNB**, **OpenFlights** and **Nobel laureates**, each holding its
-data and its vocabulary — and the sink, **Workspace output** (`output/`). A declared connection is tested
+Each seed is one folder, `infra/dev/demos/<name>/` for a demo a person is shown (New York's bike
+share) or `infra/dev/examples/<name>/` for one only the smoke reads: `fetch.sh` (what `make seed`
+runs for it), `shapes.shex`, `mapping.fossil` and the gitignored `data/` it fetches. In the bucket it
+is `<demos|examples>/<name>/data/` and `…/shapes/`. At boot the instance declares three connections,
+one word each: **Demos** (`demos/`), every demo a folder of it holding its data and its vocabulary;
+**Uploads**; and the sink, **Sinks** (`output/`). A declared connection is tested
 the first time someone tests it — a probe is vended to a person — and an existing sink is never overwritten. Each example's
-program reads its own connection; paste one into the studio to map its graph into `output/`:
+program reads its own folder (`@Demos/bikeshare/`, `@E2E examples/<name>/`); paste one into the studio to map its graph into `output/`:
 
 | Program | Graph |
 |---------|-------|

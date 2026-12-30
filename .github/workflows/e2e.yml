@@ -51,7 +51,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: infra/dev/.cache
-          key: dev-seed-${{ hashFiles('infra/dev/examples/*/fetch.sh') }}
+          key: dev-seed-${{ hashFiles('infra/dev/demos/*/fetch.sh', 'infra/dev/examples/*/fetch.sh') }}
 
       - name: Fetch the dev seeds
         run: make seed

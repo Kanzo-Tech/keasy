@@ -187,7 +187,7 @@ function useEntries(): Entry[] {
       ...EXAMPLES.map<Entry>((example) => {
         const built = builtFrom(example, graphs);
         return {
-          value: `example:${example.connection}`,
+          value: `example:${example.connection}/${example.folder}`,
           label: example.title,
           detail: built ? WORDS.explore : "Build it",
           group: "Examples",

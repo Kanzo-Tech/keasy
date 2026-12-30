@@ -5,7 +5,7 @@ import { ConnectionsPage } from "../support/app";
 import { api, createGraph, expectRefusal, SOURCE } from "../support/stack/api";
 
 /** A connection the instance declares (infra/dev/bootstrap.json): the workspace owns it, no person. */
-const SEEDED = "LDBC SNB";
+const SEEDED = "Demos";
 
 test.describe("a reader", () => {
   test.use({ storageState: ".auth/reader.json" });

@@ -225,15 +225,17 @@ function Workspace({ id }: { id: string }) {
     >
     <GraphRoot look={look} sim={sim} title={title} {...placement}>
       <HeaderEnd>
-        {/* Switching to the dashboard closes the dock: a dashboard is judged at full width. Reopen it
-            from the footer strip. */}
+        {/* Switching views keeps the dock as it is — its panel, its width, an Ask conversation — since
+            the reader opened it to work beside either view. It was closed for the dashboard, which a
+            reader with Ask open lost on every switch. A link to `?view=dashboard` alone still opens it
+            collapsed (`defaultPanel`). */}
         <ToggleGroup
           aria-label="View"
           multiple={false}
           onValueChange={(d) => {
             const next = d.value[0] as ViewId | undefined;
             if (!next) return;
-            setDiscover(next === "graph" ? { view: next } : { view: next, panel: "none" });
+            setDiscover({ view: next });
           }}
           size="sm"
           spacing={2}

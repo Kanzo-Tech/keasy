@@ -69,11 +69,15 @@ test("the view and the dock's panel are the URL's: a link opens them, and pressi
   await expect.poll(() => graph.counts()).toMatch(/^20 nodes/);
   expect(await (await discover.dock()).current()).toBeNull();
 
-  // Dashboard collapses the dock, as it always has: a dashboard is judged at full width.
-  await discover.panel("Info");
+  // Switching views keeps the dock: the panel open beside the graph is open beside the dashboard,
+  // and back again.
+  await discover.panel("Ask");
   await discover.view("Dashboard");
-  await expect(page).toHaveURL(/\/discover\?view=dashboard$/);
-  expect(await (await discover.dock()).current()).toBeNull();
+  await expect(page).toHaveURL(/\/discover\?view=dashboard&panel=ask$/);
+  expect(await (await discover.dock()).current()).toBe("Ask");
+  await discover.view("Graph");
+  await expect(page).toHaveURL(/\/discover\?panel=ask$/);
+  expect(await (await discover.dock()).current()).toBe("Ask");
 });
 
 test("rules are validated over the graph's triples: what fails, what conforms, and over the page's subset", async ({ page, env, builtGraph }) => {

@@ -31,15 +31,15 @@ use crate::configuration::{BrandingSettings, Rate, Settings};
 use crate::database::Database;
 use crate::error::{Problem, ProblemData, Refusal, ServerCode};
 use crate::routes;
-use crate::sealing::SecretKey;
+use crate::secrets::Secrets;
 use crate::storage_client::StorageService;
 use secrecy::ExposeSecret;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: Database,
-    /// Seals the workspaces' AI model keys (`KEASY_SECRET_KEY`).
-    pub secret_key: SecretKey,
+    /// Seals and opens the workspaces' AI model keys (`KEASY_SECRETS_URL`).
+    pub secrets: Secrets,
     /// What every new workspace starts with (`KEASY_BOOTSTRAP_FILE`).
     pub bootstrap_file: Option<Arc<str>>,
     /// The declared look (`KEASY_BRANDING_FILE`).
@@ -90,7 +90,7 @@ impl Application {
 
         let state = AppState {
             db,
-            secret_key: database.secret_key,
+            secrets: application.secrets,
             bootstrap_file: application.bootstrap_file.map(Arc::from),
             branding: Arc::new(application.branding),
             auth,

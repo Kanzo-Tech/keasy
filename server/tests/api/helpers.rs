@@ -14,7 +14,7 @@ use keasy_server::configuration::{
 };
 use keasy_server::database::{Database, Tx, scratch};
 use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
-use keasy_server::sealing::SecretKey;
+use keasy_server::secrets;
 use keasy_server::startup::Application;
 
 /// The server on a free port over a fresh database, verifying tokens against
@@ -30,11 +30,6 @@ pub struct TestApp {
 }
 
 /// The key the test instance seals with: the server's, and the second handle's.
-pub fn secret_key() -> SecretKey {
-    use base64::Engine;
-    SecretKey::from_base64(&base64::engine::general_purpose::STANDARD.encode([42u8; 32])).unwrap()
-}
-
 /// The organization the tests address, and the application's client.
 pub const ORG: &str = "acme";
 pub const CLIENT: &str = "keasy";
@@ -67,6 +62,9 @@ pub struct Options {
     pub rate: Rate,
     /// Its declared look: none.
     pub branding: BrandingSettings,
+    /// Its secrets service does not answer: a stand-in for OpenBao's Transit
+    /// unless said (`secrets::fake`).
+    pub secrets_down: bool,
 }
 
 impl Default for Options {
@@ -75,6 +73,7 @@ impl Default for Options {
             storage: DEAD.into(),
             rate: Rate::BUILT,
             branding: BrandingSettings::default(),
+            secrets_down: false,
         }
     }
 }
@@ -85,13 +84,13 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
         storage,
         rate,
         branding,
+        secrets_down,
     } = options;
     let realm = realm("k1").await;
     let url = scratch::database().await;
     let database = DatabaseSettings {
         url: url.clone().into(),
         max_connections: 4,
-        secret_key: secret_key(),
     };
     let settings = Settings {
         application: ApplicationSettings {
@@ -101,6 +100,11 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
             storage_url: storage,
             rate,
             ai_hosts: AiHosts::parse("127.0.0.1, api.openai.com, a.example, ollama"),
+            secrets: if secrets_down {
+                secrets::fake::down().await
+            } else {
+                secrets::fake::secrets().await
+            },
         },
         database,
         oidc: OidcSettings {

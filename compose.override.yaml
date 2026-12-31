@@ -246,8 +246,6 @@ secrets:
     file: ./infra/dev/secrets/keasy-oidc
   keasy-cookie:
     file: ./infra/dev/secrets/keasy-cookie
-  keasy-secret-key:
-    file: ./infra/dev/secrets/keasy-secret-key
   keasy-database-url:
     file: ./infra/dev/secrets/keasy-database-url
   keasy-migrator-url:

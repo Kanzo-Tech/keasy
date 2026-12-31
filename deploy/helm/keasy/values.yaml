@@ -17,14 +17,14 @@
 # Redis/Valkey the edge keeps sessions in.
 #
 # A plain `helm install` with no values does not render, on purpose: the domain,
-# Keycloak's URL, the storage service, the database and the secret key have no
-# sensible default, and templates/_validate.tpl refuses to render without them.
+# Keycloak's URL, the storage service and the database have no sensible
+# default, and templates/_validate.tpl refuses to render without them.
 #
 # Minimum to install (ci/orgs-values.yaml is a complete example):
 #   --set domain=keasy.example.com
 #   --set keycloak.url=https://auth.example.com
 #   --set server.storageUrl=http://storage.storage.svc:8090
-#   --set server.secretKey=$(openssl rand -base64 32)
+#   --set openbao.url=http://secrets.secrets.svc:8200
 #   --set database.existingSecret=keasy-database
 #   --set authProxy.clientSecret=... --set authProxy.cookieSecret=...
 
@@ -106,13 +106,8 @@ server:
   # (`KEASY_AI_HOSTS`). Empty: no model can be connected, and Ask and the
   # Assistant are off.
   aiHosts: []
-  # -- (string) Sealing key of the AI model keys the server stores: 32 random
-  # bytes, base64 (`openssl rand -base64 32`). Losing it makes those keys
-  # unreadable. Ignored with `existingSecret`.
-  secretKey: ""
-  # -- (string) A Secret managed outside the chart, with the key under
-  # `secret-key` (and, with `bootstrapInSecret`, the bootstrap file under
-  # `bootstrap.json`).
+  # -- (string) A Secret managed outside the chart, holding the bootstrap file
+  # under `bootstrap.json` (with `bootstrapInSecret`).
   existingSecret: ""
   bootstrapInSecret: false
   # -- Secrets and connections declared in every workspace the first time it is
@@ -148,6 +143,37 @@ database:
   # -- (string) A Secret managed outside the chart, with the two URLs under
   # `url` and `migrator-url`.
   existingSecret: ""
+
+# -- The platform's secrets service (kanzo-ui `services/secrets`, OpenBao
+# Transit), which seals every AI model key under the workspace's own key. The
+# server logs in with its service account's token, projected for audience
+# `openbao`. Neither `enabled` nor `url`: no key can be stored or used, and a
+# model that takes none still runs.
+openbao:
+  # -- Run OpenBao with keasy (files/openbao/README.md). Its storage is an
+  # `openbao` database on the platform's Postgres, made by the operator like
+  # keasy's; back it up with keasy's, and keep the unseal key apart: a dump
+  # restored without OpenBao's holds ciphertext nothing opens.
+  enabled: false
+  # -- (string) An OpenBao of the deployment's instead, e.g.
+  # `http://secrets.secrets.svc:8200`, where the deployment registers
+  # `system:serviceaccount:<namespace>:<fullname>-server` as the server's workload.
+  url: ""
+  # -- (string) With `enabled`: the cluster's service-account issuer, reachable
+  # by OIDC discovery (`kubectl get --raw /.well-known/openid-configuration`).
+  issuer: ""
+  # -- (string) With `enabled`: a Secret with `database-url`
+  # (`postgres://openbao:…@<host>:5432/openbao`) and `unseal-key` (32 bytes,
+  # base64: `openssl rand -base64 32`), which unseals OpenBao at every start.
+  existingSecret: ""
+  # -- The id of the unseal key; a new one with a new id rotates it.
+  unsealKeyId: "1"
+  image:
+    registry: docker.io
+    repository: openbao/openbao
+    tag: 2.7.4
+  # -- (object) Requests and limits of the OpenBao container.
+  resources: {}
 
 # -- (list) Aliases the Ingress names a host for, `<alias>.<domain>`. Empty:
 # one wildcard host, `*.<domain>`, which serves an organization created in

@@ -102,3 +102,6 @@ row ai/refused                  = 502 ; "The AI provider refused"               
 (* The AI provider sent nothing within its deadline, before its answer or between two chunks of
    it; `after` says how long it was given, in milliseconds. *)
 row ai/silent                   = 504 ; "The AI provider did not answer in time"      ; after: number .
+(* The secrets service (OpenBao) did not answer, or the deployment names none: what needs a key -
+   storing one, or calling a model that takes one - waits, and nothing else does. *)
+row secrets/unavailable         = 503 ; "The secrets service is not answering"        ; - .

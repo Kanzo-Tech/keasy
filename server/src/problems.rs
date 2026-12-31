@@ -129,6 +129,9 @@ pub enum ServerCode {
     /// The AI provider sent nothing within its deadline, before its answer or between two chunks of it; `after` says how long it was given, in milliseconds.
     #[serde(rename = "ai/silent")]
     AiSilent,
+    /// The secrets service (OpenBao) did not answer, or the deployment names none: what needs a key - storing one, or calling a model that takes one - waits, and nothing else does.
+    #[serde(rename = "secrets/unavailable")]
+    SecretsUnavailable,
 }
 
 impl ServerCode {
@@ -178,6 +181,7 @@ impl ServerCode {
             Self::AiUnreachable => "ai/unreachable",
             Self::AiRefused => "ai/refused",
             Self::AiSilent => "ai/silent",
+            Self::SecretsUnavailable => "secrets/unavailable",
         }
     }
 
@@ -228,6 +232,7 @@ impl ServerCode {
             Self::AiUnreachable => "The AI provider could not be reached",
             Self::AiRefused => "The AI provider refused",
             Self::AiSilent => "The AI provider did not answer in time",
+            Self::SecretsUnavailable => "The secrets service is not answering",
         }
     }
 
@@ -278,6 +283,7 @@ impl ServerCode {
             Self::AiUnreachable => Some(502),
             Self::AiRefused => Some(502),
             Self::AiSilent => Some(504),
+            Self::SecretsUnavailable => Some(503),
         }
     }
 }

@@ -64,20 +64,6 @@ tests:
       - failedTemplate:
           errorPattern: "`database.url` and `database.migratorUrl`"
 
-  - it: requires the secret key
-    set:
-      server.secretKey: ""
-    asserts:
-      - failedTemplate:
-          errorPattern: "`server.secretKey`"
-
-  - it: refuses a secret key that is not 32 bytes
-    set:
-      server.secretKey: c2hvcnQ=
-    asserts:
-      - failedTemplate:
-          errorPattern: "must be 32 bytes"
-
   - it: refuses an alias that is not a DNS label
     set:
       organizations: [Acme_Inc]
@@ -111,3 +97,29 @@ tests:
       - equal:
           path: stringData.migrator-url
           value: postgres://keasy_migrator:migrator@postgres:5432/keasy
+
+  - it: runs its own OpenBao only with the issuer it trusts and the Secret that unseals it
+    set:
+      openbao.enabled: true
+      openbao.existingSecret: keasy-openbao
+    asserts:
+      - failedTemplate:
+          errorPattern: "`openbao.issuer`"
+
+  - it: refuses an OpenBao of its own without the Secret that unseals it
+    set:
+      openbao.enabled: true
+      openbao.issuer: https://oidc.example/cluster
+    asserts:
+      - failedTemplate:
+          errorPattern: "`openbao.existingSecret`"
+
+  - it: refuses its own OpenBao beside a deployment's
+    set:
+      openbao.enabled: true
+      openbao.url: http://secrets:8200
+      openbao.issuer: https://oidc.example/cluster
+      openbao.existingSecret: keasy-openbao
+    asserts:
+      - failedTemplate:
+          errorPattern: "set one"

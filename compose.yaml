@@ -67,9 +67,13 @@ services:
   # validates the bearer token the web forwards against the realm's keys, checks `aud` against
   # keasy-api, and admits the caller by the roles the token carries for that organization alone — or
   # as a guest, by a graph shared with them. A workspace is created the first time a member's token
-  # names its organization: Keycloak is the registry. It holds no client secret and no session; its
-  # secrets are the database's URL and the key that seals the AI model keys (provisional, see
-  # server/src/sealing.rs). Every storage credential is the platform's storage service's (kanzo-ui
+  # names its organization: Keycloak is the registry. It holds no client secret, no session and no
+  # key: its one secret is the database's URL. Every AI model key is sealed under the workspace's own
+  # key by the platform's secrets service (kanzo-ui services/secrets, OpenBao Transit), which the
+  # server logs in to with its workload token: KEASY_SECRETS_URL (http://secrets:8200 on the
+  # `kanzo-secrets` network) and KEASY_SECRETS_TOKEN_FILE. They are left unset until the kanzo-ui
+  # release keasy includes ships that service; until then no key can be stored, and a model that takes
+  # none (Ollama) still runs. Every storage credential is the platform's storage service's (kanzo-ui
   # services/storage), asked at http://storage:8090 on the `kanzo-storage` network, which this server
   # alone joins. Stateless, so an update rolls: the new server waits for its migrations.
   server:
@@ -80,11 +84,10 @@ services:
       KEASY_OIDC_INTERNAL_BASE_URL: http://keycloak:8080
       KEASY_OIDC_CLIENT_ID: keasy
       KEASY_STORAGE_URL: http://storage:8090
-      KEASY_SECRET_KEY_FILE: /run/secrets/keasy-secret-key
       # The hosts an external AI model may live on, comma-separated (`host` or `host:port`).
       # Empty: no external model can be set, and Ask runs in the browser.
       KEASY_AI_HOSTS: ${KEASY_AI_HOSTS:-}
-    secrets: [keasy-database-url, keasy-secret-key]
+    secrets: [keasy-database-url]
     networks: [default, storage]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/healthz/ready"]

@@ -176,6 +176,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -238,6 +248,16 @@
           },
           "404": {
             "description": "No such connection",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3603,7 +3623,8 @@
           "ai/connection-not-found",
           "ai/unreachable",
           "ai/refused",
-          "ai/silent"
+          "ai/silent",
+          "secrets/unavailable"
         ]
       },
       "SetRowsRequest": {

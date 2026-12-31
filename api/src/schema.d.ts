@@ -1115,7 +1115,7 @@ export interface components {
          *     `area/kind-x` as `AreaKindX`.
          * @enum {string}
          */
-        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "workspace/unaddressed" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
+        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "workspace/unaddressed" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent" | "secrets/unavailable";
         SetRowsRequest: {
             /** Format: int32 */
             rows: number;
@@ -1417,6 +1417,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     update_ai_connection: {
@@ -1455,6 +1464,15 @@ export interface operations {
             };
             /** @description No such connection */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

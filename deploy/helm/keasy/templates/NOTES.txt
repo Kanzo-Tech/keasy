@@ -18,4 +18,13 @@ No Ingress is enabled: route <alias>.{{ .Values.domain }} to the Service
 {{ include "orleap-common.lib.object.nameById" (dict "rootContext" . "collection" "services" "identifier" (ternary "auth-proxy" "web" (eq (toString .Values.authProxy.enabled) "true"))) }}, or set ingresses.main.enabled=true.
 {{- end }}
 
-The server's secretKey seals the stored AI model keys: losing it makes them unreadable.
+{{- if eq (toString .Values.openbao.enabled) "true" }}
+AI model keys are sealed by the chart's OpenBao ({{ include "keasy.secretsUrl" . }}), unsealed at every
+start by `unseal-key` in the Secret {{ .Values.openbao.existingSecret }}. Back up its `openbao` database
+with keasy's, and keep that key apart: without it the backup opens nothing.
+{{- else if .Values.openbao.url }}
+AI model keys are sealed by OpenBao at {{ .Values.openbao.url }}: register the service account
+system:serviceaccount:{{ include "orleap-common.lib.chart.namespace" . }}:{{ include "orleap-common.lib.chart.fullname" . }}-server as its server workload.
+{{- else }}
+No secrets service (openbao.url): AI model keys cannot be stored, and only models that take none run.
+{{- end }}

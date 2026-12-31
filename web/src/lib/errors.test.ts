@@ -43,6 +43,11 @@ describe("a failure, kept as JSON", () => {
     expect(descriptionOf("graph/unreadable")?.detail).toContain("build it again");
   });
 
+  it("says a model whose key the secrets service holds waits for it, and what still runs", () => {
+    expect(descriptionOf("secrets/unavailable")).toMatchObject({ title: "The model's key cannot be reached right now." });
+    expect(descriptionOf("secrets/unavailable")?.detail).toContain("needs no key still runs");
+  });
+
   it("is the server's body for a refusal, and has no page", () => {
     const err = new Problem("resource/in-use", "used by sink", { dependents: ["sink"] }, { status: 409, title: "Still in use" });
     expect(wireOf(err)).toEqual({ code: "resource/in-use", title: "Still in use", detail: "used by sink", data: { dependents: ["sink"] } });

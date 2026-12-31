@@ -24,7 +24,6 @@ import {
   NumberInputInput,
   NumberInputLabel,
   SectionBody,
-  SectionFooter,
   SectionRoot,
   Switch,
 } from "@kanzo-tech/ui";
@@ -177,11 +176,11 @@ function Rows({ stored }: { stored: number }) {
             <Shared rows={rows} />
           </AlertDescription>
         </Alert>
-        <SectionFooter className="justify-end px-0">
+        <div className="flex justify-end">
           <Button disabled={rows === stored} isLoading={set.isPending} onClick={() => set.mutate({ body: { rows } })} size="sm">
             Save
           </Button>
-        </SectionFooter>
+        </div>
       </div>
     </SettingsBlock>
   );

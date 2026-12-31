@@ -35,6 +35,11 @@ describe("getSidebarRoutes", () => {
     expect(generateBreadcrumbs("/settings/models").map((c) => c.name)).toEqual(["Dashboard", "Settings", "Models"]);
   });
 
+  it("names a graph's Access page and its share screen", () => {
+    expect(generateBreadcrumbs("/graphs/g1/access").at(-1)?.name).toBe("Access");
+    expect(generateBreadcrumbs("/graphs/g1/share").at(-1)?.name).toBe("Add people");
+  });
+
   it("names a stored model by what the screen does to it", () => {
     expect(generateBreadcrumbs("/organization/settings/models/abc").at(-1)?.name).toBe("Edit model");
     expect(generateBreadcrumbs("/organization/settings/models/new").at(-1)?.name).toBe("Add model");

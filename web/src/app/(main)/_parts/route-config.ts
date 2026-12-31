@@ -51,6 +51,8 @@ const ROUTES: Record<string, RouteDef> = {
 const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label?: (id: string) => CrumbLabel; immersive?: true }[] = [
   { pattern: /^\/graphs\/([^/]+)$/, name: WORDS.graph, label: (id) => ({ kind: "graph", id }) },
   { pattern: /^\/graphs\/[^/]+\/discover$/, name: WORDS.explore, immersive: true },
+  { pattern: /^\/graphs\/[^/]+\/access$/, name: "Access" },
+  { pattern: /^\/graphs\/[^/]+\/share$/, name: "Add people" },
   { pattern: /^\/connections\/([^/]+)$/, name: (name) => name },
   { pattern: /^\/organization\/settings\/models\/[^/]+$/, name: "Edit model" },
 ];

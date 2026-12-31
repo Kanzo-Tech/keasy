@@ -11,7 +11,6 @@ import {
   NativeSelect,
   NativeSelectOption,
   SectionBody,
-  SectionFooter,
   SectionRoot,
 } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
@@ -114,11 +113,11 @@ function SinkForm({ sink, workspace }: { sink?: Connection; workspace: string })
             )}
           </Field>
         </FieldGroup>
-        <SectionFooter className="justify-end px-0">
+        <div className="flex justify-end">
           <Button disabled={!url.trim() || url.trim() === sink?.target.url} isLoading={create.isPending || update.isPending} onClick={save} size="sm">
             Validate and save
           </Button>
-        </SectionFooter>
+        </div>
       </div>
     </SettingsBlock>
   );

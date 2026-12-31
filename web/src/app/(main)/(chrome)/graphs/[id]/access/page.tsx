@@ -54,14 +54,16 @@ export default function GraphAccessPage({ params }: { params: Promise<{ id: stri
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex justify-end">
-        <Pending issue="#226" />
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col">
       <ResourceTable
         columns={columns}
         create={{ label: "Add people", href: `/graphs/${id}/share`, icon: <UserPlus /> }}
-        filters={<DataTableFacetFilter column="because" label="Because" />}
+        filters={
+          <>
+            <DataTableFacetFilter column="because" label="Because" />
+            <Pending issue="#226" />
+          </>
+        }
         noun="people"
         rows={ACCESS}
       />

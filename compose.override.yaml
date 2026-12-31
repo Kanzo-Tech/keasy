@@ -4,8 +4,10 @@
 #
 # The platform comes from kanzo-ui at the release web/package.json names for @kanzo-tech/ui (infra-ci
 # holds the two equal), in its development shape: Keycloak on :8080 with two organizations (acme,
-# globex) and seeded people, and the edge (auth-proxy) on :3000 over plain HTTP — every
-# organization at <alias>.localhost:3000.
+# globex) and seeded people, the edge (auth-proxy) on :3000 over plain HTTP — every
+# organization at <alias>.localhost:3000 — the members service on :8091 with Keycloak's mail in
+# Mailpit (:8025), and OpenBao on :8200 with its development issuer, which writes the server's
+# workload token.
 #
 # `*.localhost` is loopback on the host and a network alias here, so one URL works from the browser
 # and from a container: the S3 endpoint a vended credential names is addressed that way.
@@ -15,12 +17,12 @@
 
 include:
   - path:
-      - https://github.com/Kanzo-Tech/ui.git#v0.63.0:services/compose.dev.yaml
+      - https://github.com/Kanzo-Tech/ui.git#v0.64.0:services/compose.dev.yaml
       # keasy's additions to the platform in development: its roles on the seeded groups.
       - infra/dev/platform.yaml
   - path:
-      - https://github.com/Kanzo-Tech/ui.git#v0.63.0:services/storage/compose.yaml
-      - https://github.com/Kanzo-Tech/ui.git#v0.63.0:services/storage/compose.dev.yaml
+      - https://github.com/Kanzo-Tech/ui.git#v0.64.0:services/storage/compose.yaml
+      - https://github.com/Kanzo-Tech/ui.git#v0.64.0:services/storage/compose.dev.yaml
     env_file: infra/dev/storage.env
 
 services:

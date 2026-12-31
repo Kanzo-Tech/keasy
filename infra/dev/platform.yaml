@@ -2,6 +2,13 @@
 # included (compose.override.yaml). Nothing here names a path: a file listed beside an included one
 # resolves its paths where that one lives.
 services:
+  # The members service manages keasy's people, and an Owner is who may change them (kanzo-ui's
+  # development values name its conformance client).
+  auth-members:
+    environment:
+      MEMBERS_APPLICATION: keasy
+      MEMBERS_MANAGER_ROLE: owner
+
   # keasy's roles on the groups the platform's development seed gives each organization — what an
   # organization admin does in the console. Two roles: owner and member; what a member may do with a
   # graph is the workspace's default access (Reader) or a grant, not a role. Merged into kanzo-ui's seed (services/auth/seed, SEED_DIR).

@@ -19,6 +19,8 @@ server:
     secrets: []
 database:
   existingSecret: keasy-database
+members:
+  url: http://auth-members.auth.svc:8091
 openbao:
   url: http://secrets.secrets.svc:8200
 organizations: [acme, globex]

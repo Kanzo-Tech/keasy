@@ -14,7 +14,7 @@ use keasy_server::configuration::{
 };
 use keasy_server::database::{Database, Tx, scratch};
 use keasy_server::domain::{
-    Actor, AwsRole, ExternalLocationView, Identity, PermissionsChange, Principal, Privilege,
+    Actor, AwsRole, ExternalLocationView, Grantee, Identity, PermissionsChange, Privilege,
     Provenance,
 };
 
@@ -377,7 +377,7 @@ impl TestApp {
                 &mut tx,
                 scratch::authorized(&view),
                 &[PermissionsChange {
-                    principal: Principal::Members,
+                    principal: Grantee::Members,
                     add: vec![Privilege::WriteFiles],
                     remove: vec![],
                 }],

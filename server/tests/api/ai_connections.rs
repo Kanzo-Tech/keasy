@@ -1,7 +1,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::helpers::{MEMBER, OWNER, spawn_app};
+use crate::helpers::{MEMBER, ORG, OWNER, Options, org_id, spawn_app, spawn_app_with};
 
 /// The key goes in and never comes out: not in a store's answer, not in a read,
 /// and no response schema has a field to carry one. A member learns only that
@@ -238,4 +238,80 @@ async fn an_admin_sets_the_rows_every_model_reads() {
         .send(Method::PUT, "/v1/ai/rows", &admin, json!({ "rows": 0 }))
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+/// The key is sealed by the secrets service under the workspace's own key: the
+/// row keeps the ciphertext it answered, never the key.
+#[tokio::test]
+async fn the_row_keeps_what_the_secrets_service_sealed_under_the_workspaces_key() {
+    let app = spawn_app().await;
+    let (status, _) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &app.token(OWNER),
+            json!({ "name": "OpenAI", "base_url": "https://api.openai.com/v1", "models": ["m"], "api_key": "sk-top-secret" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mut tx = app.tx("u-test").await;
+    let stored: String = sqlx::query_scalar("SELECT api_key FROM ai_connections")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    assert!(
+        stored.starts_with(&format!("vault:v1:ws-{}:", org_id(ORG))),
+        "{stored}"
+    );
+    assert!(!stored.contains("sk-top-secret"));
+}
+
+/// With the secrets service down only what needs a key waits: a key is not
+/// stored and the owner is told why, while a connection without one is stored,
+/// every connection is listed, and nothing else is refused.
+#[tokio::test]
+async fn without_the_secrets_service_only_what_needs_a_key_waits() {
+    let app = spawn_app_with(Options {
+        secrets_down: true,
+        ..Options::default()
+    })
+    .await;
+    let owner = app.token(OWNER);
+    let (status, body) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &owner,
+            json!({ "name": "OpenAI", "base_url": "https://api.openai.com/v1", "models": ["m"], "api_key": "sk-1" }),
+        )
+        .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::SERVICE_UNAVAILABLE, Some("secrets/unavailable"))
+    );
+    let (status, _) = app
+        .send(
+            Method::POST,
+            "/v1/ai/connections",
+            &owner,
+            json!({ "name": "Ollama", "base_url": "http://ollama:11434/v1", "models": ["qwen3"] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, read) = app
+        .send(
+            Method::GET,
+            "/v1/ai/connections",
+            &app.token(MEMBER),
+            json!(null),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let names: Vec<_> = read["connections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].clone())
+        .collect();
+    assert_eq!(names, [json!("Ollama")], "the refused key stored nothing");
 }

@@ -39,9 +39,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # needs no cmake or clang in the build image.
 jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 secrecy = { version = "0.10", features = ["serde"] }
-# The sealing of the AI model's key (src/sealing.rs): AES-256-GCM, a random nonce, a base64 key.
-aes-gcm = "0.10"
-getrandom = "0.2"
+# A secret goes to the secrets service as base64 (src/secrets.rs).
 base64 = "0.22"
 # rudof reads a graph's rules on PUT, so the server refuses exactly the shapes
 # graphs the browser's shacl-sql would: the same rudof, the same parser, the same

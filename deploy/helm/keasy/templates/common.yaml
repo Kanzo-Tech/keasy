@@ -6,6 +6,7 @@ generates them, the chart checks the values it cannot run without
 */ -}}
 {{- include "keasy.validate" . -}}
 {{- include "orleap-common.loader.init" . -}}
+{{- include "keasy.openbao" . -}}
 {{- include "keasy.server" . -}}
 {{- include "keasy.ingress" . -}}
 {{ include "orleap-common.loader.generate" . }}

@@ -84,6 +84,12 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
   "engine/unavailable": { title: "The in-browser engine would not start." },
   "storage/host-silent": { title: "keasy did not answer the data reader in time." },
   "module/unreachable": { title: "Part of the app could not be downloaded. Check the connection and retry." },
+  // The member who meets it is not the one who can fix it: what still works is the useful part.
+  "secrets/unavailable": {
+    title: "The model's key cannot be reached right now.",
+    detail:
+      "keasy keeps every model key in its secrets service, which is not answering. Ask and the assistant work again with this model once it is back; a model that needs no key still runs.",
+  },
   // The server's own title stands; keasy adds where to fix it.
   "probe/failed": { link: { label: "Go to Connections", href: "/connections" } },
   "store/undeclared": {

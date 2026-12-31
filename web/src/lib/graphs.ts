@@ -69,8 +69,8 @@ export interface Primary {
 }
 
 export interface Viewer {
-  /** The caller holds editor here: whether they could ever edit, run or stop a graph. */
-  editor: boolean;
+  /** The caller is a member here: whether they could ever edit, run or stop a graph. */
+  member: boolean;
   /** The caller's `sub`. */
   me: string | undefined;
   /** This tab runs the graph now. */
@@ -81,14 +81,15 @@ const NO_OUTPUT = `No ${lower(WORDS.output)} yet`;
 
 /**
  * The header's primary action for `graph`, as `viewer` sees it. What the role can never do is not
- * offered — a reader is shown Explore, disabled until there is output; what cannot be done now is
+ * offered — a guest is shown Explore, disabled until there is output; what cannot be done now is
  * offered disabled, with the reason.
  */
-export function primaryAction(graph: Graph, { editor, me, runsHere }: Viewer): Primary {
+export function primaryAction(graph: Graph, { member, me, runsHere }: Viewer): Primary {
   const explore: Primary = { kind: "explore", label: WORDS.explore };
   if (graph.status === "completed") return explore;
-  if (!editor) return { ...explore, blocked: NO_OUTPUT };
-  // Editing a draft manages the graph (its owner, an admin); running it operates it (any editor).
+  if (!member) return { ...explore, blocked: NO_OUTPUT };
+  // Editing a draft manages the graph and running it operates it: its Writers' both — its owner, a
+  // member it was shared with as Writer, a workspace owner (docs/design/permissions.md).
   const may = (action: "operate" | "manage", p: Primary): Primary => {
     const reason = blocked(graph, action, lower(WORDS.graph));
     return reason ? { ...p, blocked: reason } : p;
@@ -106,7 +107,7 @@ export function primaryAction(graph: Graph, { editor, me, runsHere }: Viewer): P
       if (runsHere) return graph.cancel_requested ? { ...stop, blocked: "Stopping…" } : stop;
       // The run is ours, and no tab of this page runs it: the tab that did reloaded or closed.
       if (me && graph.runner?.id === me) return { kind: "recover", label: `Mark failed and ${lower(WORDS.run)} again` };
-      if (!graph.can_stop) return { ...stop, blocked: "Only whoever runs it, its owner or an admin can stop it" };
+      if (!graph.can_stop) return { ...stop, blocked: "Only whoever runs it, its owner or a workspace owner can stop it" };
       return graph.cancel_requested ? { ...stop, blocked: "Stopping…" } : stop;
     }
   }

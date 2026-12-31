@@ -26,11 +26,11 @@ async fn a_token_the_realm_signed_is_accepted_and_read() {
     assert_eq!(claims.sub, "u-1");
     assert_eq!(
         claims.org_roles(ORG, CLIENT),
-        Some(["admin", "editor", "reader"].map(String::from).as_slice())
+        Some(["owner", "member"].map(String::from).as_slice())
     );
     assert_eq!(
         claims.org_roles("globex", CLIENT),
-        Some(["reader".to_string()].as_slice())
+        Some(["member".to_string()].as_slice())
     );
 }
 
@@ -299,7 +299,7 @@ async fn a_realm_that_accepts_and_never_answers_is_a_503_too() {
 #[tokio::test]
 async fn a_role_counts_only_inside_this_instances_organization() {
     let app = crate::helpers::spawn_app().await;
-    let globex_admin = app.token_in("u-1", "globex", crate::helpers::ADMIN);
+    let globex_admin = app.token_in("u-1", "globex", crate::helpers::OWNER);
     assert_eq!(
         app.answer(axum::http::Method::GET, "/v1/graphs", Some(&globex_admin))
             .await,

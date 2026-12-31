@@ -28,7 +28,7 @@ pub struct StorageTarget {
     pub url: String,
     #[serde(default)]
     pub direction: Direction,
-    /// A source an editor may write files into, as a Unity Catalog volume
+    /// A source a member may write files into, as a Unity Catalog volume
     /// granted WRITE VOLUME: where files brought from a computer land. Never
     /// a sink, whose writes are its graphs'.
     #[serde(default)]
@@ -46,14 +46,14 @@ pub struct ConnectionView {
     pub name: String,
     pub target: StorageTarget,
     /// Who owns it: its creator, or the workspace for what the instance
-    /// declares. Its owner or an admin manages it; the sink is an admin's.
+    /// declares. Its owner or a workspace owner manages it; the sink is a workspace owner's.
     pub owner: Actor,
     #[serde(flatten)]
     pub provenance: Provenance,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub validation: Option<ValidationReport>,
-    /// What the caller may do to it: test it (any editor; the sink, an admin),
-    /// and manage it (its owner or an admin; the sink, an admin).
+    /// What the caller may do to it: test it (any member; the sink, a workspace owner),
+    /// and manage it (its owner or a workspace owner; the sink, a workspace owner).
     pub can: Can,
 }
 

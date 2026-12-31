@@ -1,3 +1,4 @@
+pub mod access;
 pub mod ai;
 pub mod ai_connections;
 pub mod branding;
@@ -7,3 +8,4 @@ pub mod graphs;
 pub mod health_check;
 pub mod storage_credentials;
 pub mod version;
+pub mod workspace;

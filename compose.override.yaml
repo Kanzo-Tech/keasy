@@ -1,5 +1,5 @@
 # Development, on top of compose.yaml — Compose reads this file on its own, so `docker compose
-# logs web`, `docker compose restart acme-server` and the rest need no flags. Every value is a dev
+# logs web`, `docker compose restart server` and the rest need no flags. Every value is a dev
 # literal; a local .env overrides any variable.
 #
 # The platform comes from kanzo-ui at the release web/package.json names for @kanzo-tech/ui (infra-ci
@@ -35,9 +35,6 @@ services:
       # web; its node_modules stay the image's.
       - ./api:/app/api
       - /app/api/node_modules
-    environment:
-      # Development runs one organization's server, so every host reaches it.
-      KEASY_API_URL: http://acme-server:8080
     # The first answer is Next compiling the API route — minutes on a small machine after a clean
     # start, which would otherwise look like a stack that never came up. `make dev` waits for it.
     healthcheck:
@@ -45,41 +42,84 @@ services:
       retries: 30
       start_period: 600s
     depends_on:
-      acme-server:
+      server:
         condition: service_healthy
 
-  # acme's server, built from source and hot-reloaded: `server/src` is mounted and cargo-watch
-  # rebuilds on a change. Crates compile into the persistent `server-target` volume, so only the
-  # first `up` after `make clean` pays a cold compile.
-  acme-server:
-    extends:
-      file: compose.server.yaml
-      service: server
+  # keasy's database on the platform's Postgres (kanzo-ui's auth-postgres, Keycloak's server): its two
+  # roles and the database, created once, as a deployment's operator does (docs/design/multitenancy.md).
+  # Idempotent, so every `up` runs it. The passwords are the dev literals of infra/dev/secrets.
+  server-db:
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      PGHOST: auth-postgres
+      PGUSER: keycloak
+      PGPASSWORD: ${KC_DB_PASSWORD:-keycloak}
+      PGDATABASE: keycloak
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql -v ON_ERROR_STOP=1 <<'SQL'
+        DO $$$$ BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keasy_migrator') THEN
+            CREATE ROLE keasy_migrator LOGIN PASSWORD 'keasy-migrator';
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keasy_app') THEN
+            CREATE ROLE keasy_app LOGIN PASSWORD 'keasy-app' NOBYPASSRLS CONNECTION LIMIT 40;
+          END IF;
+        END $$$$;
+        ALTER ROLE keasy_app SET statement_timeout = '30s';
+        SELECT 'CREATE DATABASE keasy OWNER keasy_migrator'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keasy') \gexec
+        REVOKE CONNECT ON DATABASE keasy FROM PUBLIC;
+        GRANT CONNECT ON DATABASE keasy TO keasy_app;
+        SQL
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+
+  # The migrations, from source: the dev image compiles into the same `server-target` volume the
+  # server then reuses, so the first `up` after `make clean` compiles once.
+  server-migrate:
     build:
       context: ./server
       dockerfile: Dockerfile.dev
     pull_policy: build
-    # Published for curl only; the app reaches the API through the web's `/api/v1`.
+    command: ["cargo", "run", "--", "migrate"]
+    volumes:
+      - ./server/src:/src/server/src
+      - ./server/migrations:/src/server/migrations
+      - server-target:/src/server/target
+      - cargo-registry:/usr/local/cargo/registry
+    depends_on:
+      server-db:
+        condition: service_completed_successfully
+
+  # The server, built from source and hot-reloaded: `server/src` is mounted and cargo-watch rebuilds
+  # on a change. Crates compile into the persistent `server-target` volume, so only the first `up`
+  # after `make clean` pays a cold compile.
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile.dev
+    pull_policy: build
+    # Published for curl only (`curl localhost:8081/acme/v1/...`); the app reaches the API through
+    # the web's `/api/v1`.
     ports:
       - "8081:8080"
     volumes:
       - ./server/src:/src/server/src
-      - keasy-data:/var/lib/keasy
+      - ./server/migrations:/src/server/migrations
       - ./infra/dev/bootstrap.json:/etc/keasy/bootstrap.json:ro
       - server-target:/src/server/target
       - cargo-registry:/usr/local/cargo/registry
     environment:
       RUST_LOG: debug
-      KEASY_ORG_ALIAS: acme
-      KEASY_WORKSPACE_NAME: Acme Corporation
-      # A source per example (its data and its shapes) and the sink, in the API's own request format.
+      # A source per example (its data and its shapes) and the sink, in the API's own request format,
+      # declared in every workspace the first time it is provisioned.
       KEASY_BOOTSTRAP_FILE: /etc/keasy/bootstrap.json
       # The providers a developer tries: the public APIs, and a model served on the host.
       KEASY_AI_HOSTS: ${KEASY_AI_HOSTS:-api.anthropic.com,api.openai.com,api.mistral.ai,openrouter.ai,host.docker.internal,model-runner.docker.internal,ollama}
-    # The key that seals the AI model's key (src/sealing.rs).
-    secrets:
-      - source: acme-secret-key
-        target: secret-key
     healthcheck:
       retries: 30
       # The first `up` after `make clean` compiles every dependency.
@@ -206,11 +246,14 @@ secrets:
     file: ./infra/dev/secrets/keasy-oidc
   keasy-cookie:
     file: ./infra/dev/secrets/keasy-cookie
-  acme-secret-key:
-    file: ./infra/dev/secrets/acme-secret-key
+  keasy-secret-key:
+    file: ./infra/dev/secrets/keasy-secret-key
+  keasy-database-url:
+    file: ./infra/dev/secrets/keasy-database-url
+  keasy-migrator-url:
+    file: ./infra/dev/secrets/keasy-migrator-url
 
 volumes:
-  keasy-data:
   server-target:
   cargo-registry:
   s3-data:

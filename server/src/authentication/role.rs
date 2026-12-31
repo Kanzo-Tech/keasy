@@ -1,88 +1,104 @@
-//! Who may call a handler, read off the verified token.
+//! Who may call a handler, read off the verified token and the workspace the
+//! request addresses.
 //!
-//! Three roles, `reader ⊂ editor ⊂ admin`, and the hierarchy is not here: it is
-//! declared once as Keycloak composite roles (`compose.yaml`, `x-application`), and the token
-//! carries the expanded set, so an admin's token says admin, editor and reader.
-//! A route states the least role it admits by taking [`Reader`], [`Editor`]
-//! or [`Admin`]; what it may do to one object it asks as an action,
-//! [`Caller::may`](super::permission), never as a role. The work in a
-//! workspace is shared: every role reads all of it.
+//! Two roles in a workspace, **Owner ⊃ Member** (#222): who administers it and
+//! who belongs to it. They are this application's client roles, declared once as
+//! Keycloak composites (`compose.yaml`, `x-application`: `owner` holds `member`)
+//! and mapped by each organization onto its groups, so the token carries the
+//! expanded set inside the organization's entry. On a graph there are two more,
+//! **Writer ⊃ Reader** ([`GraphAccess`]), which keasy keeps (`graph_grants`); the
+//! workspace role gives a graph only two things: an Owner is Writer of every
+//! graph, and a Member holds the workspace's default access (Reader unless the
+//! Owner says otherwise). Someone with neither role is a guest: they reach only
+//! the read routes of a graph shared with them, and only as Reader (#238).
+//!
+//! A route states who it admits by taking [`Member`], [`Owner`] or [`Anyone`]
+//! (a member, or a guest); what it may do to one object it asks as an action,
+//! [`Caller::may`](super::permission), never as a role.
 
 use std::ops::Deref;
 
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
-
 use secrecy::SecretString;
+use uuid::Uuid;
 
 use super::middleware::AuthenticatedUser;
+use crate::database::{Database, DbResult, Tx};
 use crate::domain::Actor;
 use crate::error::{Refusal, ServerCode};
 
-/// A role this application declares on its Keycloak client.
+/// A role in a workspace, least first: an Owner is a Member too.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema, strum::EnumIter,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    strum::EnumIter,
+    strum::AsRefStr,
+    strum::EnumString,
 )]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Role {
-    Reader,
-    Editor,
-    Admin,
+    Member,
+    Owner,
 }
 
 impl Role {
-    pub const fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
-            Role::Reader => "reader",
-            Role::Editor => "editor",
-            Role::Admin => "admin",
+            Role::Member => "member",
+            Role::Owner => "owner",
         }
     }
 
-    const fn bit(self) -> u8 {
-        1 << self as u8
+    /// The widest of the roles a claim names, or `None` for no role here. The
+    /// token carries composites expanded, so `owner` arrives with `member`; a
+    /// name this application does not declare is ignored.
+    pub fn from_claim<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<Role> {
+        names.into_iter().filter_map(|n| n.parse().ok()).max()
     }
 }
 
-/// The roles a token carries in this workspace's organization: a set, never a
-/// rank. Names this application does not declare are ignored.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Roles(u8);
-
-impl Roles {
-    pub fn from_claim<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
-        use strum::IntoEnumIterator;
-        Roles(names.into_iter().fold(0, |set, name| {
-            Role::iter()
-                .find(|r| r.name() == name)
-                .map_or(set, |r| set | r.bit())
-        }))
-    }
-
-    pub fn contains(self, role: Role) -> bool {
-        self.0 & role.bit() != 0
-    }
-
-    pub fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-}
-
-impl std::fmt::Display for Roles {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        use strum::IntoEnumIterator;
-        let names: Vec<_> = Role::iter()
-            .filter(|r| self.contains(*r))
-            .map(Role::name)
-            .collect();
-        f.write_str(&names.join(","))
-    }
+/// A role on one graph, or the lack of one, least first: a Writer reads too.
+/// What a workspace gives its Members by default is one of these, `none`
+/// included; a grant is Reader or Writer.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    strum::AsRefStr,
+    strum::EnumString,
+)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum GraphAccess {
+    #[default]
+    None,
+    Reader,
+    Writer,
 }
 
 /// Why a handler refused its caller. Opaque on purpose.
 #[derive(Debug)]
 pub enum RbacError {
     AuthRequired,
+    Unaddressed,
     NoMembership,
     InsufficientRole,
 }
@@ -93,6 +109,10 @@ impl From<RbacError> for Refusal {
             RbacError::AuthRequired => {
                 Refusal::new(ServerCode::AuthSessionRequired, "Authentication required")
             }
+            RbacError::Unaddressed => Refusal::new(
+                ServerCode::WorkspaceUnaddressed,
+                "The request names no workspace",
+            ),
             RbacError::NoMembership => {
                 Refusal::new(ServerCode::RbacNoMembership, "No role in this workspace")
             }
@@ -115,16 +135,54 @@ impl From<&str> for AccessToken {
     }
 }
 
-/// Who is calling, and the roles they hold here.
+/// The workspace a request addresses: the Keycloak organization's id and alias.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkspaceRef {
+    pub id: Uuid,
+    pub alias: String,
+}
+
+/// What the workspace's Owner decides about everyone else in it.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspaceSettings {
+    /// What a Member holds on a graph nobody shared with them: Reader unless said (#225).
+    pub default_graph_access: GraphAccess,
+    /// Whether a Member who is not an Owner creates graphs (#232).
+    pub members_create_graphs: bool,
+    /// Whether a graph may be shared read-only with someone outside the workspace (#227).
+    pub outside_collaborators: bool,
+    /// Whether a Member may bring their own AI key.
+    pub personal_ai: bool,
+}
+
+impl Default for WorkspaceSettings {
+    fn default() -> Self {
+        Self {
+            default_graph_access: GraphAccess::Reader,
+            members_create_graphs: true,
+            outside_collaborators: true,
+            personal_ai: false,
+        }
+    }
+}
+
+/// Who is calling, in which workspace, and as what.
 #[derive(Clone, Debug)]
 pub struct Caller {
     /// The Keycloak `sub`.
     pub user_id: String,
     /// Their display name, kept with what they write. Never logged.
     pub name: String,
-    pub roles: Roles,
     /// The token they called with.
     pub token: AccessToken,
+    pub workspace: WorkspaceRef,
+    /// Their role in it, or `None` for a guest.
+    pub role: Option<Role>,
+    /// The workspace's settings, as this request found them.
+    pub settings: WorkspaceSettings,
 }
 
 impl Caller {
@@ -137,11 +195,10 @@ impl Caller {
     }
 
     pub fn holds(&self, role: Role) -> bool {
-        self.roles.contains(role)
+        self.role.is_some_and(|held| held >= role)
     }
 
-    /// For a minimum that depends on the request, not the route: a write
-    /// credential asks for more than a read one.
+    /// For a minimum that depends on the request, not the route.
     pub fn require(&self, role: Role) -> Result<(), Refusal> {
         if self.holds(role) {
             return Ok(());
@@ -149,30 +206,48 @@ impl Caller {
         tracing::info!(authz = "deny:insufficient-role", required = role.name());
         Err(RbacError::InsufficientRole.into())
     }
+
+    /// A transaction in the caller's workspace, on their behalf: the one door
+    /// to the database, so nothing is read or written without saying for whom.
+    pub async fn begin(&self, db: &Database) -> DbResult<Tx> {
+        db.begin(self.workspace.id, &self.user_id).await
+    }
 }
 
-/// The caller, admitted if they hold `min`.
-fn admit(parts: &Parts, min: Role) -> Result<Caller, Refusal> {
+/// The caller, admitted if they hold `min` — or, with `None`, a guest too.
+fn admit(parts: &Parts, min: Option<Role>) -> Result<Caller, Refusal> {
     let user = parts
         .extensions
         .get::<AuthenticatedUser>()
         .ok_or(RbacError::AuthRequired)?;
-    if user.roles.is_empty() {
+    let Some(here) = &user.workspace else {
+        return Err(if user.addressed {
+            RbacError::NoMembership
+        } else {
+            RbacError::Unaddressed
+        }
+        .into());
+    };
+    if here.role.is_none() && !(min.is_none() && here.guest) {
         tracing::info!(authz = "deny:no-membership");
         return Err(RbacError::NoMembership.into());
     }
     let caller = Caller {
         user_id: user.user_id.clone(),
         name: user.name.clone(),
-        roles: user.roles,
         token: user.token.clone(),
+        workspace: here.workspace.clone(),
+        role: here.role,
+        settings: here.settings,
     };
-    caller.require(min)?;
+    if let Some(min) = min {
+        caller.require(min)?;
+    }
     Ok(caller)
 }
 
-macro_rules! least_role {
-    ($(#[$doc:meta])* $name:ident, $role:expr) => {
+macro_rules! admits {
+    ($(#[$doc:meta])* $name:ident, $min:expr) => {
         $(#[$doc])*
         pub struct $name(pub Caller);
 
@@ -187,125 +262,58 @@ macro_rules! least_role {
             type Rejection = Refusal;
 
             async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Refusal> {
-                admit(parts, $role).map($name)
+                admit(parts, $min).map($name)
             }
         }
     };
 }
 
-least_role!(
-    /// Admits anyone with a role here: everything in a workspace is read by all of it.
-    Reader,
-    Role::Reader
+admits!(
+    /// Admits a member of the workspace, an Owner included.
+    Member,
+    Some(Role::Member)
 );
-least_role!(
-    /// Admits an editor or an admin: who builds graphs and connections.
-    Editor,
-    Role::Editor
+admits!(
+    /// Admits an Owner: who administers the workspace.
+    Owner,
+    Some(Role::Owner)
 );
-least_role!(
-    /// Admits an admin: who configures the workspace.
-    Admin,
-    Role::Admin
+admits!(
+    /// Admits a member, or a guest someone shared a graph with: the read routes
+    /// of a graph, and nothing else. What they may see is still each object's
+    /// to say ([`Caller::may`](super::permission)).
+    Anyone,
+    None
 );
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::Router;
-    use axum::body::Body;
-    use axum::http::Request;
-    use axum::http::StatusCode;
-    use axum::middleware::Next;
-    use axum::routing::get;
-    use tower::ServiceExt;
 
-    fn roles(names: &[&str]) -> Roles {
-        Roles::from_claim(names.iter().copied())
-    }
-
-    async fn read(_: Reader) -> &'static str {
-        "read"
-    }
-    async fn edit(_: Editor) -> &'static str {
-        "edit"
-    }
-    async fn administer(_: Admin) -> &'static str {
-        "administer"
-    }
-
-    /// The three extractors behind a stand-in for the bearer layer. `user =
-    /// false` is no token at all.
-    fn app(user: bool, held: Roles) -> Router {
-        Router::new()
-            .route("/reader", get(read))
-            .route("/editor", get(edit))
-            .route("/admin", get(administer))
-            .layer(axum::middleware::from_fn(
-                move |mut request: Request<Body>, next: Next| async move {
-                    if user {
-                        request.extensions_mut().insert(AuthenticatedUser {
-                            user_id: "u-1".to_string(),
-                            name: "Ana Duarte".to_string(),
-                            roles: held,
-                            token: AccessToken::from("t"),
-                        });
-                    }
-                    next.run(request).await
-                },
-            ))
-    }
-
-    async fn status(user: bool, held: Roles, path: &str) -> StatusCode {
-        app(user, held)
-            .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
-            .await
-            .unwrap()
-            .status()
+    #[test]
+    fn a_claim_reads_as_its_widest_role_declared_here() {
+        assert_eq!(
+            Role::from_claim(["member", "owner", "uma_authorization"]),
+            Some(Role::Owner)
+        );
+        assert_eq!(Role::from_claim(["member"]), Some(Role::Member));
+        assert_eq!(Role::from_claim(["admin", "editor", "reader"]), None);
     }
 
     #[test]
-    fn a_claim_reads_as_a_set_of_the_roles_declared_here() {
-        let set = roles(&["admin", "editor", "reader", "uma_authorization"]);
-        assert!(set.contains(Role::Admin) && set.contains(Role::Editor));
-        assert_eq!(set.to_string(), "reader,editor,admin");
-        assert!(roles(&["owner", "member"]).is_empty());
-    }
-
-    /// The token carries composites expanded, so admitting is presence, never
-    /// rank: a token naming only `admin` is admitted where an editor is not.
-    #[tokio::test]
-    async fn each_route_admits_who_holds_its_least_role() {
-        let reader = roles(&["reader"]);
-        let editor = roles(&["editor", "reader"]);
-        let admin = roles(&["admin", "editor", "reader"]);
-        for (held, admitted) in [
-            (reader, ["/reader"].as_slice()),
-            (editor, &["/reader", "/editor"]),
-            (admin, &["/reader", "/editor", "/admin"]),
-        ] {
-            for path in ["/reader", "/editor", "/admin"] {
-                let expected = if admitted.contains(&path) {
-                    StatusCode::OK
-                } else {
-                    StatusCode::FORBIDDEN
-                };
-                assert_eq!(status(true, held, path).await, expected, "{held} {path}");
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn no_role_here_is_admitted_nowhere_and_no_token_is_unauthorized() {
-        for path in ["/reader", "/editor", "/admin"] {
-            assert_eq!(
-                status(true, Roles::default(), path).await,
-                StatusCode::FORBIDDEN
-            );
-            assert_eq!(
-                status(false, Roles::default(), path).await,
-                StatusCode::UNAUTHORIZED
-            );
-        }
+    fn an_owner_holds_member_and_access_is_ordered() {
+        assert!(Role::Owner > Role::Member);
+        assert!(
+            GraphAccess::Writer > GraphAccess::Reader && GraphAccess::Reader > GraphAccess::None
+        );
+        assert_eq!(
+            serde_json::to_value(WorkspaceSettings::default()).unwrap(),
+            serde_json::json!({
+                "default_graph_access": "reader",
+                "members_create_graphs": true,
+                "outside_collaborators": true,
+                "personal_ai": false,
+            })
+        );
     }
 }

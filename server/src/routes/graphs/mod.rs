@@ -11,13 +11,13 @@ use serde::{Deserialize, Serialize};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::authentication::permission::Action;
+use crate::authentication::permission::{Action, Kind};
 use std::collections::BTreeMap;
 
-use crate::authentication::role::{Editor, Reader};
+use crate::authentication::role::{Anyone, Member};
 use crate::domain::{Graph, GraphFolder, GraphImport, GraphStatus, Recipe, ResourceName};
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::graphs::{any, persistence, present, transition};
+use crate::graphs::{any, persistence, present, readable, transition};
 use crate::startup::AppState;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -150,25 +150,28 @@ pub struct RunSignal {
     pub cancel_requested: bool,
 }
 
-#[utoipa::path(get, path = "/v1/graphs", tag = "Graphs", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/graphs", tag = "Graphs", security(("bearer" = ["guest"])),
     responses(
-        (status = 200, description = "Every graph in the workspace", body = Vec<Graph>),
+        (status = 200, description = "Every graph in the workspace the caller may read: all of them for an Owner, or for a Member while the workspace gives Members Reader; a guest's are those shared with them", body = Vec<Graph>),
     )
 )]
 pub async fn list_graphs(
-    caller: Reader,
+    caller: Anyone,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, Refusal> {
-    crate::graphs::sweep(&state.db).await?;
-    let conn = state.db.read().await;
-    let graphs = persistence::list(&conn)?
-        .into_iter()
-        .map(|graph| present(&conn, &caller, graph))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut tx = caller.begin(&state.db).await?;
+    crate::graphs::sweep(&mut tx).await?;
+    let mut graphs = Vec::new();
+    for graph in persistence::list(&mut tx).await? {
+        if caller.may(Action::Read, &graph) {
+            graphs.push(present(&mut tx, &caller, graph).await?);
+        }
+    }
+    tx.commit().await?;
     Ok(Json(graphs))
 }
 
-#[utoipa::path(post, path = "/v1/graphs", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/graphs", tag = "Graphs", security(("bearer" = ["member"])),
     request_body = CreateGraphRequest,
     responses(
         (status = 201, description = "The draft, created; `POST /v1/graphs/{id}/submit` makes it a graph to run", body = Graph),
@@ -179,13 +182,15 @@ pub async fn list_graphs(
 /// A graph begins as a draft, always: what it runs, where it lands. Submitting
 /// it makes it a graph to run; running it is asked for on its own.
 pub async fn create_graph(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Json(payload): Json<CreateGraphRequest>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let is_sink =
-        crate::connections::persistence::get(&*state.db.read().await, &payload.sink_connection)?
-            .is_some_and(|c| c.target.is_sink());
+    let may = caller.ensure_create(Kind::Graph)?;
+    let mut tx = caller.begin(&state.db).await?;
+    let is_sink = crate::connections::persistence::get(&mut tx, &payload.sink_connection)
+        .await?
+        .is_some_and(|c| c.target.is_sink());
     if !is_sink {
         return Err(Refusal::new(
             ServerCode::GraphInvalidDestination,
@@ -216,9 +221,10 @@ pub async fn create_graph(
     };
 
     if let Some(id) = &payload.conversation {
-        let conversation = crate::conversations::get(&*state.db.read().await, id)?
+        let conversation = crate::conversations::get(&mut tx, id)
+            .await?
             .ok_or_else(|| Refusal::invalid_field("conversation", "No such conversation"))?;
-        caller.ensure(Action::Manage, &conversation)?;
+        caller.check(Action::Manage, &conversation)?;
     }
 
     let graph = Graph {
@@ -232,13 +238,14 @@ pub async fn create_graph(
             caller.actor(),
         )
     };
-    persistence::insert(&*state.db.write().await, &graph)?;
+    persistence::insert(&mut tx, &may, &graph).await?;
 
-    let graph = present(&*state.db.read().await, &caller, graph)?;
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(graph)))
 }
 
-#[utoipa::path(get, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["guest"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 200, description = "Graph details", body = Graph),
@@ -246,48 +253,55 @@ pub async fn create_graph(
     )
 )]
 pub async fn get_graph(
-    caller: Reader,
+    caller: Anyone,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    crate::graphs::sweep(&state.db).await?;
-    let conn = state.db.read().await;
-    Ok(Json(present(&conn, &caller, any(&conn, &id)?)?))
+    let mut tx = caller.begin(&state.db).await?;
+    crate::graphs::sweep(&mut tx).await?;
+    let graph = readable(&mut tx, &caller, &id).await?;
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
+    Ok(Json(graph))
 }
 
-#[utoipa::path(patch, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(patch, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     request_body = DraftEdits,
     responses(
         (status = 200, description = "The draft, edited", body = Graph),
         (status = 400, description = "The name or folder is misspelled (`data.field`)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Neither its owner nor an admin (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not a Writer of this graph (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Graph not found", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Not a draft: `graph/not-draft`", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn edit_draft(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(edits): Json<DraftEdits>,
 ) -> Result<impl IntoResponse, Refusal> {
-    caller.ensure(Action::Manage, &any(&*state.db.read().await, &id)?)?;
-    let graph = transition(&state.db, &id, |graph| {
+    let mut tx = caller.begin(&state.db).await?;
+    let stored = any(&mut tx, &id).await?;
+    let may = caller.ensure(Action::Manage, &stored)?;
+    let graph = transition(&mut tx, &may, |graph| {
         graph.edit()?;
         edits.clone().apply(graph)
     })
     .await?;
-    Ok(Json(present(&*state.db.read().await, &caller, graph)?))
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
+    Ok(Json(graph))
 }
 
-#[utoipa::path(post, path = "/v1/graphs/{id}/submit", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/graphs/{id}/submit", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     request_body = DraftEdits,
     responses(
         (status = 200, description = "The draft is now a graph to run, idle, under the same id", body = Graph),
         (status = 400, description = "The name or folder is missing or misspelled (`data.field`)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Neither its owner nor an admin (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not a Writer of this graph (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Graph not found", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Not a draft (`graph/not-draft`), or another graph writes to that folder already (`graph/folder-taken`; the graph stays a draft, unchanged)", body = Problem, content_type = "application/problem+json"),
     )
@@ -296,22 +310,26 @@ pub async fn edit_draft(
 /// the promotion are one write, so a refusal leaves the draft as it was and a
 /// success leaves no draft behind. It waits `idle` until someone runs it.
 pub async fn submit_graph(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(edits): Json<DraftEdits>,
 ) -> Result<impl IntoResponse, Refusal> {
-    caller.ensure(Action::Manage, &any(&*state.db.read().await, &id)?)?;
-    let graph = transition(&state.db, &id, |graph| {
+    let mut tx = caller.begin(&state.db).await?;
+    let stored = any(&mut tx, &id).await?;
+    let may = caller.ensure(Action::Manage, &stored)?;
+    let graph = transition(&mut tx, &may, |graph| {
         graph.edit()?;
         edits.clone().apply(graph)?;
         Ok(graph.submit()?)
     })
     .await?;
-    Ok(Json(present(&*state.db.read().await, &caller, graph)?))
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
+    Ok(Json(graph))
 }
 
-#[utoipa::path(post, path = "/v1/graphs/{id}/run", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/graphs/{id}/run", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 200, description = "The graph runs, and the caller is its runner: the browser that asked runs the program and reports on it", body = Graph),
@@ -326,17 +344,21 @@ pub async fn submit_graph(
 /// stored status, so of two runs asked at once one starts and the other is
 /// `graph/already-running`. The run's lease starts now.
 pub async fn run_graph(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    crate::graphs::sweep(&state.db).await?;
-    caller.ensure(Action::Operate, &any(&*state.db.read().await, &id)?)?;
-    let graph = transition(&state.db, &id, |graph| Ok(graph.run(caller.actor())?)).await?;
-    Ok(Json(present(&*state.db.read().await, &caller, graph)?))
+    let mut tx = caller.begin(&state.db).await?;
+    crate::graphs::sweep(&mut tx).await?;
+    let stored = any(&mut tx, &id).await?;
+    let may = caller.ensure(Action::Operate, &stored)?;
+    let graph = transition(&mut tx, &may, |graph| Ok(graph.run(caller.actor())?)).await?;
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
+    Ok(Json(graph))
 }
 
-#[utoipa::path(post, path = "/v1/graphs/{id}/status", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/graphs/{id}/status", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     request_body = GraphStatusReport,
     responses(
@@ -352,7 +374,7 @@ pub async fn run_graph(
 /// `graph/abandoned`; an end records how the run ended, and dates it. The
 /// answer says whether someone asked the run to stop.
 pub async fn report_status(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(payload): Json<GraphStatusReport>,
@@ -361,14 +383,20 @@ pub async fn report_status(
     // Anything else — an end, a lease that lapsed, someone not the runner —
     // reads the graph and moves it, or says why not.
     let now = jiff::Timestamp::now();
+    let mut tx = caller.begin(&state.db).await?;
     if payload.status == GraphStatus::Running
         && let Some(cancel_requested) =
-            persistence::renew(&*state.db.write().await, &id, &caller.user_id, now)?
+            persistence::renew(&mut tx, &id, &caller.user_id, now).await?
     {
+        tx.commit().await?;
         return Ok(Json(RunSignal { cancel_requested }));
     }
-    crate::graphs::sweep(&state.db).await?;
-    let graph = transition(&state.db, &id, |graph| {
+    crate::graphs::sweep(&mut tx).await?;
+    // Only the runner's report is taken (`Graph::report`); reading the graph
+    // is what the runner is asked here, as anyone who may see it is.
+    let stored = any(&mut tx, &id).await?;
+    let may = caller.ensure(Action::Read, &stored)?;
+    let graph = transition(&mut tx, &may, |graph| {
         Ok(graph.report(
             &caller.user_id,
             payload.status.clone(),
@@ -376,16 +404,17 @@ pub async fn report_status(
         )?)
     })
     .await?;
+    tx.commit().await?;
     Ok(Json(RunSignal {
         cancel_requested: graph.cancel_requested,
     }))
 }
 
-#[utoipa::path(post, path = "/v1/graphs/{id}/stop", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/graphs/{id}/stop", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 200, description = "The run is asked to stop: its runner aborts on its next report and reports `cancelled`", body = Graph),
-        (status = 403, description = "Neither its runner, its owner nor an admin (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Neither its runner nor a Writer of this graph (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Graph not found", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Nothing runs (`graph/not-running`), or the run has ended (`graph/ended`)", body = Problem, content_type = "application/problem+json"),
     )
@@ -395,35 +424,42 @@ pub async fn report_status(
 /// next report and ends the run `cancelled`; if that browser is gone, the
 /// sweep ends it `graph/abandoned` once the lease lapses.
 pub async fn stop_graph(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    crate::graphs::sweep(&state.db).await?;
-    let graph = transition(&state.db, &id, |graph| Ok(graph.stop(&caller)?)).await?;
-    Ok(Json(present(&*state.db.read().await, &caller, graph)?))
+    let mut tx = caller.begin(&state.db).await?;
+    crate::graphs::sweep(&mut tx).await?;
+    // Who may stop is the graph's to say (`Graph::stop`): its runner, or a Writer.
+    let stored = readable(&mut tx, &caller, &id).await?;
+    let may = caller.ensure(Action::Read, &stored)?;
+    let graph = transition(&mut tx, &may, |graph| Ok(graph.stop(&caller)?)).await?;
+    let graph = present(&mut tx, &caller, graph).await?;
+    tx.commit().await?;
+    Ok(Json(graph))
 }
 
-#[utoipa::path(delete, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(delete, path = "/v1/graphs/{id}", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 204, description = "Graph deleted"),
-        (status = 403, description = "Neither its owner nor an admin (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not a Writer of this graph (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Graph not found", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Graph is still running", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn delete_graph(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    crate::graphs::sweep(&state.db).await?;
-    let graph = any(&*state.db.read().await, &id)?;
-    caller.ensure(Action::Manage, &graph)?;
+    let mut tx = caller.begin(&state.db).await?;
+    crate::graphs::sweep(&mut tx).await?;
+    let graph = any(&mut tx, &id).await?;
+    let may = caller.ensure(Action::Manage, &graph)?;
     graph.delete()?;
-
-    persistence::delete(&*state.db.write().await, &id)?;
+    persistence::delete(&mut tx, may).await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -19,17 +19,17 @@ URL at the release `web/package.json` names; nothing is checked out.
 Every dev value is a literal in `compose.yaml` and `compose.override.yaml`, and a local `.env`
 overrides any of them. Anything past `make dev` is plain
 `docker compose`, which reads the development files on its own: `docker compose logs -f web`,
-`docker compose restart acme-server`, `docker compose exec web sh`, `docker compose down`.
+`docker compose restart server`, `docker compose exec web sh`, `docker compose down`.
 
 | What | Where |
 |------|-------|
 | App (the edge, then the web; `/api/v1`) | [http://acme.localhost:3000](http://acme.localhost:3000) — one web, each organization at its subdomain |
 | Keycloak | [http://localhost:8080](http://localhost:8080) (admin `admin` / `admin`) |
-| API, for curl | `http://localhost:8081` |
+| API, for curl | `http://localhost:8081/acme/v1/...` — the workspace is the path's first segment |
 
 ### AI in development
 
-The models are the ones an admin connects in Settings → Models: any number of OpenAI-compatible
+The models are the ones a workspace owner connects in Settings → Models: any number of OpenAI-compatible
 endpoints, each with its key and the names of the models it offers, typed as the provider writes
 them. A local one (Ollama and the like) or a provider's; the question and the graph's context go to
 it through the server, which holds the key, and a workspace with none has no Ask and no Assistant,
@@ -44,21 +44,24 @@ your Anthropic key and a model such as `claude-sonnet-5-6`.
 ## Dev accounts
 
 The platform's seed users (kanzo-ui `services/auth/seed`), all with password `kanzo-dev-password`.
-This instance serves the `acme` organization. A role comes from the organization group
-the user is in, which the seed maps onto keasy's roles (`configs.keasy-roles` in `infra/dev/platform.yaml`):
+One server serves both seeded organizations, acme and globex; each workspace is created the first
+time one of its members signs in. A role comes from the organization group the user is in, which the
+seed maps onto keasy's roles (`configs.keasy-roles` in `infra/dev/platform.yaml`):
 
-| User | acme (this instance) | globex | What it shows |
-|------|----------------------|--------|---------------|
-| `ana` | admin (*Admins*) | reader (*Readers*) | everything; the switcher between two organizations |
-| `bruno` | editor (*Data team*) | — | builds graphs and connections; changes what he made |
-| `eva` | reader (*Analysts*) | — | reads graphs, outputs and connections; creates nothing |
-| `fede` | member, no group | — | signed in, no role here: the forbidden page |
-| `carla` | — | admin (*Platform*) | a member of another organization only: no role here |
+| User | acme | globex | What it shows |
+|------|------|--------|---------------|
+| `ana` | owner (*Admins*) | member (*Readers*) | everything; the switcher between two organizations |
+| `bruno` | member (*Data team*) | — | builds graphs and connections; reads the rest, runs what is shared with him |
+| `eva` | member (*Analysts*) | — | the same as bruno, from another group |
+| `fede` | in acme, no group | — | signed in, no role here: the forbidden page |
+| `carla` | — | owner (*Platform*) | an owner of another organization only; a guest in acme once a graph is shared with her |
 | `dan` | — | — | no organization at all |
 
-Roles nest: reader ⊂ editor ⊂ admin, composites in keasy's declaration (`compose.yaml`,
-`x-application`), so a token carries the expanded set. Prod has no seed: people are invited into their organization from Keycloak,
-and its admin maps keasy's roles onto the organization's groups.
+Two roles, member ⊂ owner, composites in keasy's declaration (`compose.yaml`, `x-application`), so a
+token carries the expanded set. What a member may do with one graph is the workspace's default access
+(Reader) or a grant ([permissions](docs/design/permissions.md#a-graphs-access)). Prod has no seed:
+people are invited into their organization from Keycloak, and its admin maps keasy's roles onto the
+organization's groups.
 
 ## Dev data
 
@@ -145,7 +148,7 @@ graph TD
     Web -->|"/v1 + bearer token"| Server["Server (Rust/Axum)"]
     Web -->|"JWKS"| Keycloak
     Server -->|"JWKS"| Keycloak
-    Server --> SQLite[("SQLite")]
+    Server --> KeasyDB[("PostgreSQL: keasy, RLS per workspace")]
     Server -->|"location + person's token"| Storage["Storage service (kanzo-ui)"]
     Storage -->|"STS / SAS / downscoped token"| Cloud[("Organization's storage")]
     Keycloak --> PostgreSQL[("PostgreSQL")]
@@ -158,19 +161,21 @@ access token on every request. The **web** holds no secret and no session: it ve
 (`@kanzo-tech/auth/next`) and hands the person to the page. **One web serves every organization** —
 Keycloak's Organizations model, one `keasy` client for all of them: the organization is the host's
 subdomain (`<alias>.<KEASY_BASE_DOMAIN>`), and the token carries every membership (which is what the
-workspace switcher lists) and names `keasy-api` in `aud`. The **server** is per organization, and so
-is its data: it is a resource server that validates the bearer token against the realm's JWKS
-(`iss`, `aud`, `exp`, `azp`, signature), reads the roles its own organization grants, and holds no
-client secret, no session and no cookie. The web forwards `/api/v1` with the same token to the
-server of the organization the request addresses (`KEASY_API_URL`, with `{tenant}` standing for its
-alias), and refuses one the token does not name.
+workspace switcher lists) and names `keasy-api` in `aud`. **One server serves every organization**
+too: it is a resource server that validates the bearer token against the realm's JWKS (`iss`, `aud`,
+`exp`, `azp`, signature), reads the roles the addressed organization grants, and holds no client
+secret, no session and no cookie. The web forwards `/api/v1` with the same token to the server under
+the organization's alias (`KEASY_API_URL`, `http://server:8080/{tenant}`), and the server keeps every
+workspace in one Postgres database, each row under its workspace and Row-Level Security under that
+([multitenancy](docs/design/multitenancy.md)).
 
 Mappings run in the browser (DuckDB-WASM + `@fossil-lang/*`), and so does source
 introspection; the server hosts connections, graphs and the catalog, asks the storage service for credentials scoped to one prefix,
 and never reads a data file. Every graph names a sink as its destination. The work
-is shared: everyone in the workspace reads every graph, every editor runs it, and its
-owner or an admin changes it (roles `reader ⊂ editor ⊂ admin`, from the Keycloak
-organization the instance serves; the matrix is `docs/design/permissions.md`).
+is shared to read: every member reads every graph by default, and its owner, a workspace owner or
+someone it is shared with as Writer runs and changes it; a graph can be shown to someone outside the
+organization, to read (roles `member ⊂ owner`, from the addressed Keycloak organization; the matrix is
+`docs/design/permissions.md`).
 
 A **connection** is a storage location by name — a source or the one sink, `s3://`,
 `abfss://` or `gs://` — and nothing that opens it: keasy stores no key. Every credential
@@ -189,10 +194,9 @@ file holding exactly what kanzo-ui's theme generator exports (`branding:` with
 boot and served publicly at `GET /v1/branding`. Without it every shipped theme is
 offered. Example: `infra/dev/branding.example.yml`.
 
-The server refuses a database whose schema is not the one it ships — there are no
-migrations: a schema change is the database dropped and created again, so wipe the volume
-(`make clean`, or `docker compose down -v`) and start the stack again. The latest such
-change is a connection without a credential (the `credentials` table is gone).
+The schema is `server/migrations/`, applied by `keasy-server migrate` (compose's `server-migrate`,
+the chart's init container) before a release's server starts; a server refuses a database that lacks
+one of its migrations.
 
 ## Development
 
@@ -210,9 +214,9 @@ own. The platform's release is the tag in the `include:` of `compose.override.ya
 `@kanzo-tech/ui` version `web/package.json` names; infra-ci fails when the two differ;
 the Rust toolchain is pinned once, in `server/rust-toolchain.toml`. Images are published to GHCR by
 `.github/workflows/images.yml` on `v*` tags, after the server and web CI pass. They are deployed to
-Kubernetes by the Helm chart in [`deploy/helm/keasy`](deploy/helm/keasy/README.md): the web, the edge and one
-server per organization, on the platform's Keycloak; what a deployment needs to know beyond it is in
-[`docs/design/permissions.md`](docs/design/permissions.md#when-a-deployment-exists)
+Kubernetes by the Helm chart in [`deploy/helm/keasy`](deploy/helm/keasy/README.md): the web, the edge and the
+server, on the platform's Keycloak and a Postgres database; what a deployment needs to know beyond it
+is in [`docs/design/multitenancy.md`](docs/design/multitenancy.md#the-database)
 and [`docs/design/assistant.md`](docs/design/assistant.md).
 
 ## Demos
@@ -268,11 +272,11 @@ make api   # UPDATE_EXPECT=1 cargo test --test api openapi, then pnpm generate
 ```
 api/                @keasy/api: the committed spec, its generated types and the client
 e2e/                @keasy/e2e: one Playwright test per failure scenario, the smoke over the dev seeds, its fixtures, and the `faults` profile's servers
-compose.yaml        keasy as it runs anywhere: the web, its sessions, its declaration in the realm
-compose.server.yaml one organization's server, which compose.override.yaml extends
-compose.override.yaml  development: the platform in its dev shape, builds, the S3 store, the faults
+compose.yaml        keasy as it runs anywhere: the web, the server and its migrations, its sessions, its declaration in the realm
+compose.override.yaml  development: the platform in its dev shape, keasy's database on it, builds, the S3 store, the faults
 infra/dev/          development's organization, secrets, roles, S3 and storage-service config, seed examples
 server/             Rust API (Dockerfile = release, Dockerfile.dev = cargo-watch)
+  migrations/       the Postgres schema, one file per migration, applied by `keasy-server migrate`
   src/main.rs       configures from the environment and serves
   src/startup.rs    Application, AppState, the router and the spec it publishes
   src/routes/       one file per resource: handlers with their bodies

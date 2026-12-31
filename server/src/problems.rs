@@ -18,6 +18,9 @@ pub enum ServerCode {
     AuthSessionRequired,
     #[serde(rename = "auth/keys-unavailable")]
     AuthKeysUnavailable,
+    /// The request names no workspace: its path does not start with one.
+    #[serde(rename = "workspace/unaddressed")]
+    WorkspaceUnaddressed,
     #[serde(rename = "rbac/no-membership")]
     RbacNoMembership,
     #[serde(rename = "rbac/insufficient-role")]
@@ -114,7 +117,7 @@ pub enum ServerCode {
     /// No connection serves the model asked for: none is connected, or the one picked was removed. Nothing is relayed.
     #[serde(rename = "ai/not-configured")]
     AiNotConfigured,
-    /// No AI connection has that id: an admin edits or removes one that was removed.
+    /// No AI connection has that id: a workspace owner edits or removes one that was removed.
     #[serde(rename = "ai/connection-not-found")]
     AiConnectionNotFound,
     /// The workspace's AI provider could not be reached: a wrong URL, or it is down.
@@ -134,6 +137,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => "auth/session-required",
             Self::AuthKeysUnavailable => "auth/keys-unavailable",
+            Self::WorkspaceUnaddressed => "workspace/unaddressed",
             Self::RbacNoMembership => "rbac/no-membership",
             Self::RbacInsufficientRole => "rbac/insufficient-role",
             Self::RbacForbidden => "rbac/forbidden",
@@ -183,6 +187,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => "Sign in required",
             Self::AuthKeysUnavailable => "The identity provider is unreachable",
+            Self::WorkspaceUnaddressed => "No workspace addressed",
             Self::RbacNoMembership => "Not a member of this workspace",
             Self::RbacInsufficientRole => "Your role does not allow this",
             Self::RbacForbidden => "Not allowed",
@@ -232,6 +237,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => Some(401),
             Self::AuthKeysUnavailable => Some(503),
+            Self::WorkspaceUnaddressed => Some(404),
             Self::RbacNoMembership => Some(403),
             Self::RbacInsufficientRole => Some(403),
             Self::RbacForbidden => Some(403),

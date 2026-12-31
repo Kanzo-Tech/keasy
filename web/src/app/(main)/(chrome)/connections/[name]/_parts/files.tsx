@@ -42,7 +42,7 @@ const NONE: File[] = [];
 const FRESH_MS = 4000;
 
 /**
- * A connection's files, a folder at a time. An editor uploads to one that accepts uploads — the one
+ * A connection's files, a folder at a time. A member uploads to one that accepts uploads — the one
  * place files from a computer come in: *Upload*, or files dropped on the table, into the folder open.
  */
 export function FilesTab({ connection }: { connection: Connection }) {
@@ -137,7 +137,7 @@ function FilesLoading() {
 function Files({ connection, folder }: { connection: Connection; folder: string }) {
   const router = useRouter();
   const { name } = connection;
-  const accepts = useSession().can("editor") && connection.target.uploads === true;
+  const accepts = useSession().can("member") && connection.target.uploads === true;
   const listing = settled(
     $api.useSuspenseQuery("get", "/v1/connections/{name}/files", {
       params: { path: { name }, query: folder ? { prefix: folder.slice(0, -1) } : {} },

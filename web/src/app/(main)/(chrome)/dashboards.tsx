@@ -32,7 +32,7 @@ import { $api, http, type Schemas } from "@/lib/api/client";
 import { storageConnections } from "@/lib/connections";
 import { host } from "@/lib/fossil/host";
 import { readFiles } from "@/lib/rdf/run";
-import { folderSlug } from "@/app/(main)/(chrome)/(editor)/graphs/new/_parts/folder";
+import { folderSlug } from "@/app/(main)/(chrome)/(member)/graphs/new/_parts/folder";
 import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-graph-runner";
 import { settled } from "@/lib/api/settled";
 import { builtFrom, EXAMPLES, exampleRoot, sourcesOf, type Example } from "@/lib/examples";
@@ -64,7 +64,7 @@ function greeting(hour = new Date().getHours()) {
  */
 export function Dashboard() {
   const { session, can } = useSession();
-  const editor = can("editor");
+  const member = can("member");
   const first = (session?.user.name ?? "").split(/\s+/)[0];
   return (
     <SectionRoot className="overflow-y-auto">
@@ -78,7 +78,7 @@ export function Dashboard() {
             {first ? `, ${first}` : ""}
           </SectionTitle>
         </SectionTitleGroup>
-        {editor && (
+        {member && (
           <SectionActions>
             <Button asChild size="sm" variant="outline">
               <Link href="/graphs/new/import">

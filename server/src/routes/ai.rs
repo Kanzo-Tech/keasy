@@ -31,7 +31,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::ai_connections::{self, AiConnection};
-use crate::authentication::role::Reader;
+use crate::authentication::role::Member;
 use crate::error::{Problem, Refusal, ServerCode};
 use crate::startup::{AppState, REQUEST_DEADLINE};
 
@@ -111,7 +111,7 @@ impl ChatCompletionRequest {
     }
 }
 
-#[utoipa::path(post, path = "/v1/ai/chat/completions", tag = "AI", security(("bearer" = ["reader"])),
+#[utoipa::path(post, path = "/v1/ai/chat/completions", tag = "AI", security(("bearer" = ["member"])),
     request_body = ChatCompletionRequest,
     responses(
         (status = 200, description = "The provider's answer as it streams: OpenAI chat completion chunks (`text/event-stream`), ended by an error event carrying `ai/silent` if the provider goes quiet mid-answer; or one completion (`application/json`)"),
@@ -124,7 +124,7 @@ impl ChatCompletionRequest {
 /// The answer streams back as the provider sends it, byte for byte; a reader
 /// who leaves drops the stream, and with it the call to the provider.
 pub async fn chat_completions(
-    caller: Reader,
+    caller: Member,
     State(state): State<AppState>,
     Json(request): Json<ChatCompletionRequest>,
 ) -> Result<Response, Refusal> {
@@ -135,8 +135,8 @@ pub async fn chat_completions(
         )
     };
     let (id, model) = request.model.split_once(':').ok_or_else(unserved)?;
-    let db = &state.db;
-    let stored = ai_connections::get(&*db.read().await, db.secret_key(), id)?
+    let stored = ai_connections::get(&mut caller.begin(&state.db).await?, &state.secret_key, id)
+        .await?
         .filter(|c| c.models.iter().any(|m| m == model))
         .ok_or_else(unserved)?;
     // Stored before the deployment's list changed: called only while it is still allowed.

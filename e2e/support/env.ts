@@ -4,7 +4,7 @@ import { playwright, type HarnessEnvironment } from "@kanzo-tech/testing";
 import { enterPassword, enterUsername } from "./auth/sign-in";
 
 /** The account behind each saved session (`auth.setup.ts`), by its file. */
-const ACCOUNT_OF: Record<string, string> = { "admin.json": "ana", "editor.json": "bruno", "reader.json": "eva" };
+const ACCOUNT_OF: Record<string, string> = { "owner.json": "ana", "member.json": "bruno" };
 
 /**
  * The fixture every suite builds on: `env`, the `@kanzo-tech/testing` environment over the test's

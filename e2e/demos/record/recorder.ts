@@ -136,7 +136,7 @@ export function demo<T>(name: string, description: string, { arrange, steps, sub
     for (const theme of themes()) {
       const context = await browser.newContext({
         baseURL,
-        storageState: ".auth/editor.json",
+        storageState: ".auth/member.json",
         viewport: SIZE,
         deviceScaleFactor: 1,
         colorScheme: theme,

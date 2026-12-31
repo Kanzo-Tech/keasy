@@ -15,6 +15,21 @@ jobs:
   rust:
     name: server (fmt + clippy + test)
     runs-on: ubuntu-latest
+    # The tests make a database each on this server, migrated as keasy_migrator and opened as
+    # keasy_app, the roles a deployment has (server/src/database.rs, `scratch`).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KEASY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
 

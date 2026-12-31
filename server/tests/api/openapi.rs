@@ -72,6 +72,6 @@ fn the_published_roles_are_the_registered_ones() {
     assert_eq!(schema("Role")["enum"], serde_json::Value::from(registered));
     assert_eq!(
         schema("Role")["enum"],
-        serde_json::json!(["reader", "editor", "admin"])
+        serde_json::json!(["member", "owner"])
     );
 }

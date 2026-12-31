@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use crate::helpers::{ADMIN, READER, spawn_app};
+use crate::helpers::{MEMBER, OWNER, spawn_app};
 
 /// The last call a fake provider saw: its `Authorization` and body.
 type Seen = Arc<Mutex<Option<(Option<String>, Value)>>>;
@@ -36,7 +36,7 @@ async fn a_model_no_connection_serves_is_ai_not_configured() {
             .send(
                 Method::POST,
                 "/v1/ai/chat/completions",
-                &app.token(READER),
+                &app.token(MEMBER),
                 json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
             )
             .await;
@@ -56,14 +56,14 @@ async fn a_readers_call_goes_to_the_connection_it_names_with_its_key() {
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "Local", "base_url": url, "models": ["qwen3:32b"], "api_key": "sk-test-workspace" }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     let id = made["id"].as_str().unwrap();
 
-    let reader = app.token(READER);
+    let reader = app.token(MEMBER);
     let ask = |model: String| {
         app.send(
             Method::POST,
@@ -127,7 +127,7 @@ async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models()
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "Claude", "base_url": url, "api_key": "sk-ant-test", "models": ["claude-sonnet-5-6"] }),
         )
         .await;
@@ -136,7 +136,7 @@ async fn a_typed_model_is_saved_and_asked_without_listing_the_endpoints_models()
         .send(
             Method::POST,
             "/v1/ai/chat/completions",
-            &app.token(READER),
+            &app.token(MEMBER),
             json!({ "model": format!("{}:claude-sonnet-5-6", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
@@ -153,7 +153,7 @@ async fn a_provider_no_one_answers_at_is_ai_unreachable() {
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "Gone", "base_url": "http://127.0.0.1:1/v1", "models": ["m"] }),
         )
         .await;
@@ -161,7 +161,7 @@ async fn a_provider_no_one_answers_at_is_ai_unreachable() {
         .send(
             Method::POST,
             "/v1/ai/chat/completions",
-            &app.token(READER),
+            &app.token(MEMBER),
             json!({ "model": format!("{}:m", made["id"].as_str().unwrap()), "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;

@@ -3,7 +3,8 @@
 # resolves its paths where that one lives.
 services:
   # keasy's roles on the groups the platform's development seed gives each organization — what an
-  # organization admin does in the console. Merged into kanzo-ui's seed (services/auth/seed, SEED_DIR).
+  # organization admin does in the console. Two roles: owner and member; what a member may do with a
+  # graph is the workspace's default access (Reader) or a grant, not a role. Merged into kanzo-ui's seed (services/auth/seed, SEED_DIR).
   auth-seed:
     configs:
       - source: keasy-roles
@@ -16,15 +17,15 @@ configs:
         "organizations": {
           "acme": {
             "groups": {
-              "Admins": { "keasy": ["admin"] },
-              "Data team": { "keasy": ["editor"] },
-              "Analysts": { "keasy": ["reader"] }
+              "Admins": { "keasy": ["owner"] },
+              "Data team": { "keasy": ["member"] },
+              "Analysts": { "keasy": ["member"] }
             }
           },
           "globex": {
             "groups": {
-              "Platform": { "keasy": ["admin"] },
-              "Readers": { "keasy": ["reader"] }
+              "Platform": { "keasy": ["owner"] },
+              "Readers": { "keasy": ["member"] }
             }
           }
         }

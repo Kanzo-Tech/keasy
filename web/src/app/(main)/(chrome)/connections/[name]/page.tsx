@@ -54,7 +54,7 @@ export default function ConnectionPage({ params }: { params: Promise<{ name: str
 function ConnectionView({ name }: { name: string }) {
   const path = { params: { path: { name } } };
   const router = useRouter();
-  const editor = useSession().can("editor");
+  const member = useSession().can("member");
   const tab = useSearchParams().get("tab") === "files" ? "files" : "overview";
   const connection = settled($api.useSuspenseQuery("get", "/v1/connections/{name}", path));
   const storage = connection.target;
@@ -89,8 +89,8 @@ function ConnectionView({ name }: { name: string }) {
           </SectionDescription>
         </SectionTitleGroup>
         <SectionActions>
-          {/* Testing operates a connection: any editor's, seeded ones included. */}
-          {editor && (
+          {/* Testing operates a connection: any member's, seeded ones included. */}
+          {member && (
             <Blocked reason={blocked(connection, "operate", "connection")}>
               <Button
                 disabled={!connection.can.operate}
@@ -103,7 +103,7 @@ function ConnectionView({ name }: { name: string }) {
               </Button>
             </Blocked>
           )}
-          {editor && source && (
+          {member && source && (
             <Button asChild size="sm">
               <Link href={`/graphs/new/import?connection=${encodeURIComponent(name)}`}>
                 <FileInput />
@@ -114,8 +114,8 @@ function ConnectionView({ name }: { name: string }) {
         </SectionActions>
       </SectionHeader>
       <SectionBody className="flex min-h-0 flex-col" scale="page">
-        {/* What lies under a source is listed for an editor, who may be vended a credential to read it. */}
-        {editor && source ? (
+        {/* What lies under a source is listed for a member, who may be vended a credential to read it. */}
+        {member && source ? (
           <Tabs
             className="flex min-h-0 flex-1 flex-col"
             onValueChange={(d) => router.replace(d.value === "files" ? filesHref(name) : `/connections/${encodeURIComponent(name)}`)}

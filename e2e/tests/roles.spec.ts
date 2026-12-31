@@ -2,28 +2,10 @@ import { expect, test } from "../support/fixtures";
 
 import { signIn } from "../support/auth/sign-in";
 import { ConnectionsPage } from "../support/app";
-import { api, createGraph, expectRefusal, SOURCE } from "../support/stack/api";
+import { api, createGraph } from "../support/stack/api";
 
 /** A connection the instance declares (infra/dev/bootstrap.json): the workspace owns it, no person. */
 const SEEDED = "Demos";
-
-test.describe("a reader", () => {
-  test.use({ storageState: ".auth/reader.json" });
-
-  test("sees the shared graphs but is offered no New graph", async ({ page }) => {
-    await page.goto("/graphs");
-    await expect(page.getByPlaceholder("Search graphs...").or(page.getByRole("heading", { name: "No graphs yet" }))).toBeVisible();
-    await expect(page.getByRole("link", { name: "New graph" })).toHaveCount(0);
-  });
-
-  test("is refused a source's files", async ({ page, env }) => {
-    // What lies under a source is used, not read: a reader reads curated outputs.
-    await expectRefusal(api(page).GET("/v1/connections/{name}/files", { params: { path: { name: SOURCE } } }), 403, "rbac/insufficient-role");
-
-    const connections = await ConnectionsPage.open(page, env);
-    expect(await connections.hasActions(SOURCE), "a reader's rows offer no menu").toBe(false);
-  });
-});
 
 test.describe("a member with no role", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -34,12 +16,12 @@ test.describe("a member with no role", () => {
   });
 });
 
-test("an editor asking for the workspace's storage is sent to preferences", async ({ page }) => {
+test("a member asking for the workspace's storage is sent to preferences", async ({ page }) => {
   await page.goto("/settings/storage");
   await expect(page).toHaveURL(/\/settings\/preferences$/);
 });
 
-test("an editor tests a seeded connection, and is shown why they may not delete it", async ({ page, env }) => {
+test("a member tests a seeded connection, and is shown why they may not delete it", async ({ page, env }) => {
   const read = async () => (await api(page).GET("/v1/connections/{name}", { params: { path: { name: SEEDED } } })).data!;
   const before = await read();
   expect(before.owner.id).toBe("workspace");
@@ -49,36 +31,46 @@ test("an editor tests a seeded connection, and is shown why they may not delete 
   expect(await menu.offered("Test")).toEqual({ enabled: true, reason: "" });
   const remove = await menu.offered("Delete");
   expect(remove.enabled).toBe(false);
-  expect(remove.reason).toMatch(/workspace owns this connection: only an admin can change it/);
+  expect(remove.reason).toMatch(/workspace owns this connection: only a workspace owner can change it/);
 
   await menu.choose("Test");
   await expect(page.getByText(/^Validation (passed|failed)$/)).toBeVisible();
   // Testing operates the connection: the report names who asked, and nobody updated it.
   const after = await read();
-  expect(after.validation?.by?.name, "the report names the editor").toBeTruthy();
+  expect(after.validation?.by?.name, "the report names the member").toBeTruthy();
   expect(after.updated_by ?? null).toEqual(before.updated_by ?? null);
 });
 
-test("an editor runs again a graph someone else owns, without taking it", async ({ page, browser, baseURL }) => {
+test("a member runs a graph someone else owns once it is shared with them as Writer, without taking it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   test.setTimeout(240_000);
-  // The admin's graph, run once by them through the API and stopped, so it waits to run again.
-  const admin = await browser.newContext({ storageState: ".auth/admin.json", baseURL });
-  const adminPage = await admin.newPage();
-  const id = await createGraph(adminPage, { name: "e2e someone else's" });
-  const owner = (await api(adminPage).GET("/v1/graphs/{id}", { params: { path: { id } } })).data!.owner.id;
-  await admin.close();
+  // Who this member is: the owner of a draft of their own.
+  const draft = await createGraph(page, { draft: true, name: "e2e mine" });
+  const me = (await api(page).GET("/v1/graphs/{id}", { params: { path: { id: draft } } })).data!.owner.id;
+  // The workspace owner's graph, which this member reads by the workspace's default and no more.
+  const owner = await browser.newContext({ storageState: ".auth/owner.json", baseURL });
+  const ownerPage = await owner.newPage();
+  const id = await createGraph(ownerPage, { name: "e2e someone else's" });
+  const ownerId = (await api(ownerPage).GET("/v1/graphs/{id}", { params: { path: { id } } })).data!.owner.id;
 
   await page.goto(`/graphs/${id}`);
-  // Running operates a graph: the editor's Run is enabled. Deleting manages it: disabled, with why.
-  await page.getByRole("button", { name: /More graph actions/ }).click();
-  await expect(page.getByRole("menuitem", { name: /^Delete/ })).toBeDisabled();
-  await expect(page.getByRole("menuitem", { name: /^Delete/ })).toContainText("or an admin can change this graph");
-  await page.keyboard.press("Escape");
+  // Reading it is not running it: Run is disabled.
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
 
+  await api(ownerPage).PUT("/v1/graphs/{id}/grants/{sub}", {
+    params: { path: { id, sub: me } },
+    body: { role: "writer", name: "Bruno" },
+  });
+  await owner.close();
+
+  await page.reload();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   // A run watched to its end opens what it wrote.
   await expect(page).toHaveURL(new RegExp(`/graphs/${id}/discover`), { timeout: 180_000 });
   const ran = (await api(page).GET("/v1/graphs/{id}", { params: { path: { id } } })).data!;
-  expect(ran.owner.id, "running it does not take it").toBe(owner);
-  expect(ran.runner?.id).not.toBe(owner);
+  expect(ran.owner.id, "running it does not take it").toBe(ownerId);
+  expect(ran.runner?.id).toBe(me);
 });

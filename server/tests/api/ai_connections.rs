@@ -1,7 +1,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::helpers::{ADMIN, EDITOR, READER, spawn_app};
+use crate::helpers::{MEMBER, OWNER, spawn_app};
 
 /// The key goes in and never comes out: not in a store's answer, not in a read,
 /// and no response schema has a field to carry one. A member learns only that
@@ -13,7 +13,7 @@ async fn no_response_carries_the_key() {
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "OpenAI", "base_url": "https://api.openai.com/v1", "models": ["gpt-4o-mini"], "api_key": "sk-top-secret" }),
         )
         .await;
@@ -22,7 +22,7 @@ async fn no_response_carries_the_key() {
         .send(
             Method::GET,
             "/v1/ai/connections",
-            &app.token(READER),
+            &app.token(MEMBER),
             json!(null),
         )
         .await;
@@ -49,7 +49,7 @@ async fn no_response_carries_the_key() {
 #[tokio::test]
 async fn an_admin_connects_endpoints_every_member_reads_and_each_is_removed_alone() {
     let app = spawn_app().await;
-    let (admin, reader) = (app.token(ADMIN), app.token(READER));
+    let (admin, reader) = (app.token(OWNER), app.token(MEMBER));
     let (_, none) = app
         .send(Method::GET, "/v1/ai/connections", &reader, json!(null))
         .await;
@@ -125,7 +125,7 @@ async fn an_admin_connects_endpoints_every_member_reads_and_each_is_removed_alon
 #[tokio::test]
 async fn leaving_the_key_out_keeps_it_and_an_empty_one_removes_it() {
     let app = spawn_app().await;
-    let admin = app.token(ADMIN);
+    let admin = app.token(OWNER);
     let (_, made) = app
         .send(Method::POST, "/v1/ai/connections", &admin, json!({ "name": "A", "base_url": "https://a.example/v1", "models": ["m1"], "api_key": "sk-1" }))
         .await;
@@ -149,13 +149,13 @@ async fn leaving_the_key_out_keeps_it_and_an_empty_one_removes_it() {
 #[tokio::test]
 async fn only_a_name_an_http_root_and_a_model_are_taken_and_only_from_an_admin() {
     let app = spawn_app().await;
-    let admin = app.token(ADMIN);
+    let admin = app.token(OWNER);
     let ok = json!({ "name": "A", "base_url": "https://a.example/v1", "models": ["m"] });
     let (status, _) = app
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(EDITOR),
+            &app.token(MEMBER),
             ok.clone(),
         )
         .await;
@@ -203,7 +203,7 @@ async fn a_host_the_deployment_does_not_list_is_refused_by_name() {
         .send(
             Method::POST,
             "/v1/ai/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "metadata", "base_url": "http://169.254.169.254/latest", "models": ["m"] }),
         )
         .await;
@@ -220,7 +220,7 @@ async fn a_host_the_deployment_does_not_list_is_refused_by_name() {
 #[tokio::test]
 async fn an_admin_sets_the_rows_every_model_reads() {
     let app = spawn_app().await;
-    let admin = app.token(ADMIN);
+    let admin = app.token(OWNER);
     let (status, _) = app
         .send(Method::PUT, "/v1/ai/rows", &admin, json!({ "rows": 40 }))
         .await;
@@ -229,7 +229,7 @@ async fn an_admin_sets_the_rows_every_model_reads() {
         .send(
             Method::GET,
             "/v1/ai/connections",
-            &app.token(READER),
+            &app.token(MEMBER),
             json!(null),
         )
         .await;

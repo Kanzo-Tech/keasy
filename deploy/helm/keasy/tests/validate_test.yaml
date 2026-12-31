@@ -16,7 +16,7 @@ tests:
       - containsDocument:
           kind: Deployment
           apiVersion: apps/v1
-          name: t-keasy-server-acme
+          name: t-keasy-server
           any: true
       - containsDocument:
           kind: Deployment
@@ -48,8 +48,8 @@ tests:
 
   - it: sets no AI host unless one is listed
     documentSelector:
-      path: spec.selector.matchLabels["app.kubernetes.io/component"]
-      value: server-acme
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -57,16 +57,30 @@ tests:
             name: KEASY_AI_HOSTS
           any: true
 
+  - it: requires the database's two URLs
+    set:
+      database.migratorUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`database.url` and `database.migratorUrl`"
+
+  - it: requires the secret key
+    set:
+      server.secretKey: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "`server.secretKey`"
+
   - it: refuses a secret key that is not 32 bytes
     set:
-      organizations.acme.secretKey: c2hvcnQ=
+      server.secretKey: c2hvcnQ=
     asserts:
       - failedTemplate:
           errorPattern: "must be 32 bytes"
 
   - it: refuses an alias that is not a DNS label
     set:
-      organizations.Acme_Inc.secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+      organizations: [Acme_Inc]
     asserts:
       - failedTemplate:
           errorPattern: "must be a DNS label"
@@ -86,3 +100,14 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "16, 24 or 32"
+
+  - it: renders the database's Secret from the two URLs
+    documentSelector:
+      path: metadata.name
+      value: t-keasy-database
+    asserts:
+      - isKind:
+          of: Secret
+      - equal:
+          path: stringData.migrator-url
+          value: postgres://keasy_migrator:migrator@postgres:5432/keasy

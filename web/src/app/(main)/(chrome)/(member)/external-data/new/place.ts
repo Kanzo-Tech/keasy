@@ -40,7 +40,12 @@ export function parsePlace(text: string): Place | null {
   const path = decodeURIComponent(url.pathname);
   const provider = SCHEMES[scheme];
   if (provider === "azure") {
-    return { provider, account: url.hostname.split(".")[0] ?? "", bucket: decodeURIComponent(url.username), prefix: clean(path) };
+    return {
+      provider,
+      account: url.hostname.split(".")[0] ?? "",
+      bucket: decodeURIComponent(url.username),
+      prefix: clean(path),
+    };
   }
   if (provider) return { provider, account: "", bucket: url.hostname, prefix: clean(path) };
   if (scheme !== "https" && scheme !== "http") return null;
@@ -48,22 +53,48 @@ export function parsePlace(text: string): Place | null {
   const host = url.hostname.toLowerCase();
   const segments = path.split("/").filter(Boolean);
   const s3Host = host.match(/^(.+)\.s3[.-]?(?:[a-z0-9-]+\.)?amazonaws\.com$/);
-  if (s3Host) return { provider: "s3", account: "", bucket: s3Host[1]!, prefix: clean(path) };
+  if (s3Host)
+    return {
+      provider: "s3",
+      account: "",
+      bucket: s3Host[1]!,
+      prefix: clean(path),
+    };
   if (host === "console.aws.amazon.com" || /^[a-z0-9-]+\.console\.aws\.amazon\.com$/.test(host)) {
     const at = segments.indexOf("buckets");
     if (at < 0 || !segments[at + 1]) return null;
-    return { provider: "s3", account: "", bucket: segments[at + 1]!, prefix: clean(url.searchParams.get("prefix") ?? "") };
+    return {
+      provider: "s3",
+      account: "",
+      bucket: segments[at + 1]!,
+      prefix: clean(url.searchParams.get("prefix") ?? ""),
+    };
   }
   const azureHost = host.match(/^([a-z0-9]+)\.(?:blob|dfs)\.core\.windows\.net$/);
   if (azureHost && segments[0]) {
-    return { provider: "azure", account: azureHost[1]!, bucket: segments[0], prefix: segments.slice(1).join("/") };
+    return {
+      provider: "azure",
+      account: azureHost[1]!,
+      bucket: segments[0],
+      prefix: segments.slice(1).join("/"),
+    };
   }
   if (host === "storage.googleapis.com" || host === "storage.cloud.google.com") {
     if (!segments[0]) return null;
-    return { provider: "gcs", account: "", bucket: segments[0], prefix: segments.slice(1).join("/") };
+    return {
+      provider: "gcs",
+      account: "",
+      bucket: segments[0],
+      prefix: segments.slice(1).join("/"),
+    };
   }
   if (host === "console.cloud.google.com" && segments[0] === "storage" && segments[1] === "browser" && segments[2]) {
-    return { provider: "gcs", account: "", bucket: segments[2], prefix: segments.slice(3).join("/") };
+    return {
+      provider: "gcs",
+      account: "",
+      bucket: segments[2],
+      prefix: segments.slice(3).join("/"),
+    };
   }
   return null;
 }

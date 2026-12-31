@@ -31,8 +31,8 @@ const ROUTES: Record<string, RouteDef> = {
   "/graphs":                        { name: WORDS.graphs, icon: Network, sidebar: true },
   "/graphs/new":                    { name: `New ${lower(WORDS.graph)}`, immersive: true },
   "/graphs/new/import":             { name: `Import RDF` },
-  "/connections":                 { name: "Connections", icon: Database, sidebar: true },
-  "/connections/new":             { name: "New connection" },
+  "/external-data":               { name: "External data", icon: Database, sidebar: true },
+  "/external-data/new":           { name: "New external location" },
   // Settings (not in main sidebar — reached via the user menu); its sections are `lib/settings.ts`'s.
   "/settings":                    { name: "Settings", icon: Settings },
   "/settings/models/new":         { name: "Add model" },
@@ -46,14 +46,14 @@ const ROUTES: Record<string, RouteDef> = {
 /**
  * Routes with a dynamic segment: the name shown until the label resolves, and
  * what to resolve it from. Static routes win, so `/graphs/new` is not a graph.
- * A connection is keyed by its name, so the segment is it.
+ * An external location is keyed by its name, so the segment is it.
  */
 const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label?: (id: string) => CrumbLabel; immersive?: true }[] = [
   { pattern: /^\/graphs\/([^/]+)$/, name: WORDS.graph, label: (id) => ({ kind: "graph", id }) },
   { pattern: /^\/graphs\/[^/]+\/discover$/, name: WORDS.explore, immersive: true },
   { pattern: /^\/graphs\/[^/]+\/access$/, name: "Access" },
   { pattern: /^\/graphs\/[^/]+\/share$/, name: "Add people" },
-  { pattern: /^\/connections\/([^/]+)$/, name: (name) => name },
+  { pattern: /^\/external-data\/([^/]+)$/, name: (name) => name },
   { pattern: /^\/organization\/settings\/models\/[^/]+$/, name: "Edit model" },
 ];
 

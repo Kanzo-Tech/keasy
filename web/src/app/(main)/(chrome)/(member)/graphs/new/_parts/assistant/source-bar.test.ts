@@ -17,7 +17,7 @@ vi.mock("@/components/command-palette", () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const connection = { name: "nobel", url: "s3://lake/nobel/", direction: "source", uploads: false } as const;
+const connection = { name: "nobel", url: "s3://lake/nobel/", uploads: false } as const;
 const file = (path: string, size: number): SourceFile => ({
   id: `nobel:${path}`,
   name: path.split("/").pop()!,
@@ -70,7 +70,7 @@ function mount(selected: string[], onPick = vi.fn(), onDrop = vi.fn(), vocabular
 const settle = () => act(async () => {});
 const option = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((i) => i.textContent?.includes(text))!;
 
-describe("Add from a connection first above the field, then each picked file as an attachment", () => {
+describe("Add from external data first above the field, then each picked file as an attachment", () => {
   it("draws each picked file as an attachment; past three, the rest of a connection is one", () => {
     expect(mount([]).host.querySelectorAll('[data-slot="attachment"]')).toHaveLength(0);
     const ids = ["a.csv", "b.csv", "c.csv", "d.csv", "e.csv"].map((p) => `nobel:${p}`);
@@ -85,7 +85,7 @@ describe("Add from a connection first above the field, then each picked file as 
 
   it("is a page of ⌘K with every file of every connection, every folder's included, checked when picked", async () => {
     const { host, onPick } = mount(["nobel:awards.csv"]);
-    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from external data")!.click());
     expect(palette.openPalette).toHaveBeenCalledWith("add-from-a-connection");
     await settle();
     const files = [...document.querySelectorAll('[role="option"]')];
@@ -109,7 +109,7 @@ describe("Add from a connection first above the field, then each picked file as 
   it("with no file in any connection, is the field alone, saying so: no list and no foot", async () => {
     list.mockResolvedValueOnce([]);
     const { host } = mount([]);
-    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from a connection")!.click());
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add from external data")!.click());
     await settle();
     // The field is ⌘K's, drawn by the shell: its placeholder says there are none.
     expect(document.body.textContent).not.toContain("No results found.");

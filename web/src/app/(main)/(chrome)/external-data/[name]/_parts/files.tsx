@@ -28,24 +28,23 @@ import {
   useDataTable,
 } from "@kanzo-tech/ui/table";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
-import { useSession } from "@kanzo-tech/auth";
 import { Boundary, Loading } from "@/components/boundary";
 import { $api, invalidate } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
-import type { Connection } from "@/lib/connections";
+import type { ExternalLocation } from "@/lib/connections";
 import { toastError } from "@/lib/errors";
 import { counted } from "@/lib/ui/format";
-import { filesHref, folderOf, type Listed, listedIn, MAX_UPLOAD, upload } from "@/lib/uploads";
+import { filesHref, folderOf, type Listed, listedIn, MAX_UPLOAD, upload, uploadables } from "@/lib/uploads";
 
 /** A drop is answered with only what it dropped: the root never holds files of its own. */
 const NONE: File[] = [];
 const FRESH_MS = 4000;
 
 /**
- * A connection's files, a folder at a time. A member uploads to one that accepts uploads — the one
+ * A location's files, a folder at a time. Whoever holds WRITE FILES on it uploads — the one
  * place files from a computer come in: *Upload*, or files dropped on the table, into the folder open.
  */
-export function FilesTab({ connection }: { connection: Connection }) {
+export function FilesTab({ connection }: { connection: ExternalLocation }) {
   const folder = folderOf(useSearchParams().get("folder"));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -134,12 +133,12 @@ function FilesLoading() {
   );
 }
 
-function Files({ connection, folder }: { connection: Connection; folder: string }) {
+function Files({ connection, folder }: { connection: ExternalLocation; folder: string }) {
   const router = useRouter();
   const { name } = connection;
-  const accepts = useSession().can("member") && connection.target.uploads === true;
+  const accepts = uploadables([connection]).length === 1;
   const listing = settled(
-    $api.useSuspenseQuery("get", "/v1/connections/{name}/files", {
+    $api.useSuspenseQuery("get", "/v1/external-locations/{name}/files", {
       params: { path: { name }, query: folder ? { prefix: folder.slice(0, -1) } : {} },
     }),
   );
@@ -158,7 +157,7 @@ function Files({ connection, folder }: { connection: Connection; folder: string 
       const results = await upload(name, folder, files);
       const failed = files.filter((_, i) => results[i]?.status === "rejected");
       const landed = files.filter((f) => !failed.includes(f));
-      await invalidate("/v1/connections/{name}/files");
+      await invalidate("/v1/external-locations/{name}/files");
       setFresh(new Set(landed.map((f) => `${folder}${f.name}`)));
       if (failed.length === 0) {
         toast.update(id, { type: "success", title: files.length === 1 ? `${files[0]!.name} uploaded` : `${all} uploaded`, duration: 5000 });

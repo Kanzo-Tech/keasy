@@ -16,9 +16,10 @@ import {
 import { Boundary, Loading } from "@/components/boundary";
 import { FormSkeleton } from "@/components/skeletons";
 import { ValidationBadge } from "@/components/validation-badge";
-import { $api, connectionsQuery } from "@/lib/api/client";
+import { $api, locationsQuery, managedStorageQuery, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
-import type { Connection } from "@/lib/connections";
+import type { ExternalLocation } from "@/lib/connections";
+import { ProblemView } from "@/components/problem-view";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Pending, SettingsBlock, SettingsTitle } from "@/components/settings-frame";
 import { useBranding } from "@/lib/branding-context";
@@ -26,7 +27,8 @@ import { useBranding } from "@/lib/branding-context";
 /**
  * **Settings › General** — how the workspace is named and reached, where its graphs are written, and
  * its look. Managed storage is Unity Catalog's managed location with the workspace as the catalog: a
- * path inside a read-and-write external location (the design's *Storage: el modelo de Databricks*).
+ * path inside a read-and-write external location (the design's *Storage: el modelo de Databricks*),
+ * picked from External data rather than typed, as a URL no location covers reaches nothing.
  * The look is a block here rather than a section of its own: two fields do not make a page.
  * What would reverse it: branding that grows past them.
  */
@@ -35,7 +37,11 @@ export default function GeneralPage() {
   const name = branding.name;
   return (
     <SectionRoot>
-      <SettingsTitle actions={<Pending issue="#229" />} description={`How ${name} is named and reached, and where its graphs are written.`} title="General" />
+      <SettingsTitle
+        actions={<Pending issue="#229" />}
+        description={`How ${name} is named and reached, and where its graphs are written.`}
+        title="General"
+      />
       <SectionBody className="gap-8 overflow-auto" scale="page">
         <SettingsBlock description={`How ${name} is named and reached.`} title="Workspace">
           <FieldGroup columns={2}>
@@ -46,7 +52,9 @@ export default function GeneralPage() {
             <Field>
               <FieldLabel>Alias</FieldLabel>
               <Input className="font-mono" defaultValue={branding.organization} readOnly />
-              <FieldDescription>Its identifier in Keycloak and the start of its address, so it does not change.</FieldDescription>
+              <FieldDescription>
+                Its identifier in Keycloak and the start of its address, so it does not change.
+              </FieldDescription>
             </Field>
           </FieldGroup>
         </SettingsBlock>
@@ -54,14 +62,17 @@ export default function GeneralPage() {
         <Boundary
           fallback={
             <Loading>
-              <FormSkeleton fields={1} />
+              <FormSkeleton fields={2} />
             </Loading>
           }
         >
           <ManagedStorage workspace={name} />
         </Boundary>
 
-        <SettingsBlock description={`${name}'s look for everyone in it: the mark, and the themes members may pick from.`} title="Branding">
+        <SettingsBlock
+          description={`${name}'s look for everyone in it: the mark, and the themes members may pick from.`}
+          title="Branding"
+        >
           <FieldGroup columns={2}>
             <Field>
               <FieldLabel>Logo URL</FieldLabel>
@@ -81,41 +92,87 @@ export default function GeneralPage() {
   );
 }
 
-/** Where graph outputs land: the sink, the one connection graphs are written to. */
+/**
+ * Where graph outputs land: Unity Catalog's managed location, a read-write external location and a
+ * path inside it. Graphs made from now on land under it; those made before keep where they landed.
+ */
 function ManagedStorage({ workspace }: { workspace: string }) {
-  const sink = settled(useSuspenseQuery(connectionsQuery)).find((c) => c.target.direction === "sink");
-  return <SinkForm key={sink?.name ?? "new"} sink={sink} workspace={workspace} />;
+  const managed = settled(useSuspenseQuery(managedStorageQuery));
+  const writable = settled(
+    useSuspenseQuery({
+      ...locationsQuery,
+      select: (all) => all.filter((l) => !l.read_only),
+    }),
+  );
+  return <ManagedForm key={JSON.stringify(managed)} locations={writable} managed={managed} workspace={workspace} />;
 }
 
-function SinkForm({ sink, workspace }: { sink?: Connection; workspace: string }) {
-  const [url, setUrl] = useState(sink?.target.url ?? "");
-  const meta = { success: "Managed storage validated and saved", failure: "Managed storage was not saved", invalidates: ["/v1/connections"] } as const;
-  const create = $api.useMutation("post", "/v1/connections", { meta });
-  const update = $api.useMutation("patch", "/v1/connections/{name}", { meta });
-  const target = { url: url.trim(), direction: "sink" as const };
-  const save = () =>
-    sink ? update.mutate({ params: { path: { name: sink.name } }, body: { target } }) : create.mutate({ body: { name: "Sinks", target } });
+function ManagedForm({
+  managed,
+  locations,
+  workspace,
+}: {
+  managed: Schemas["ManagedStorage"] | null;
+  locations: ExternalLocation[];
+  workspace: string;
+}) {
+  const [location, setLocation] = useState(managed?.external_location ?? "");
+  const [path, setPath] = useState(managed?.path ?? "");
+  const put = $api.useMutation("put", "/v1/managed-storage", {
+    meta: {
+      success: "Managed storage saved",
+      failure: "Managed storage was not saved",
+      invalidates: ["/v1/managed-storage", "/v1/external-locations"],
+    },
+  });
+  const chosen = locations.find((l) => l.name === location);
+  const trimmed = path.trim().replace(/^\/+|\/+$/g, "");
+  const changed = location !== (managed?.external_location ?? "") || trimmed !== (managed?.path ?? "");
 
   return (
     <SettingsBlock
-      description={`Where ${workspace}'s graphs are written, one folder per graph, in your organization's storage. Saving writes a test object there, .keasy-validate.`}
+      description={`Where ${workspace}'s graphs are written, one folder per graph: a path in a read-and-write external location. Graphs made before a change stay where they are.`}
       title="Managed storage"
     >
       <div className="flex flex-col gap-4">
         <FieldGroup columns={2}>
           <Field required>
-            <FieldLabel>Base URL</FieldLabel>
-            <Input className="font-mono" onChange={(e) => setUrl(e.target.value)} placeholder="s3://my-bucket/outputs" value={url} />
-            {sink && (
+            <FieldLabel>External location</FieldLabel>
+            <NativeSelect onChange={(e) => setLocation(e.target.value)} value={location}>
+              <NativeSelectOption disabled value="">
+                {locations.length ? "Pick a location" : "No read-and-write location yet"}
+              </NativeSelectOption>
+              {locations.map((l) => (
+                <NativeSelectOption key={l.name} value={l.name}>
+                  {l.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {chosen && (
               <FieldDescription className="flex items-center gap-2">
-                Last check <ValidationBadge report={sink.validation} />
+                <span className="truncate font-mono">{chosen.url}</span> <ValidationBadge report={chosen.validation} />
               </FieldDescription>
             )}
           </Field>
+          <Field>
+            <FieldLabel>Path</FieldLabel>
+            <Input className="font-mono" onChange={(e) => setPath(e.target.value)} placeholder="graphs" value={path} />
+            <FieldDescription>A folder inside the location; empty for its root.</FieldDescription>
+          </Field>
         </FieldGroup>
+        {put.error ? <ProblemView error={put.error} /> : null}
         <div className="flex justify-end">
-          <Button disabled={!url.trim() || url.trim() === sink?.target.url} isLoading={create.isPending || update.isPending} onClick={save} size="sm">
-            Validate and save
+          <Button
+            disabled={!location || !changed}
+            isLoading={put.isPending}
+            onClick={() =>
+              put.mutate({
+                body: { external_location: location, path: trimmed },
+              })
+            }
+            size="sm"
+          >
+            Save
           </Button>
         </div>
       </div>

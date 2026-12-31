@@ -150,7 +150,7 @@ export async function filesOf(
 export async function everyFile(client: QueryClient, sources: readonly StorageConnection[], formats: readonly Format[]) {
   const listed = await Promise.allSettled(
     sources.map(async (c) => {
-      const { files } = await client.fetchQuery($api.queryOptions("get", "/v1/connections/{name}/files", { params: { path: { name: c.name } } }));
+      const { files } = await client.fetchQuery($api.queryOptions("get", "/v1/external-locations/{name}/files", { params: { path: { name: c.name } } }));
       return filesOf(c, files, formats);
     }),
   );

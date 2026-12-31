@@ -1,26 +1,32 @@
 import { writer } from "@fossil-lang/storage";
 
 import type { Schemas } from "@/lib/api/client";
-import { type Connection, reference } from "@/lib/connections";
+import { type ExternalLocation, reference } from "@/lib/connections";
 import { ClientError } from "@/lib/errors";
 import { host } from "@/lib/fossil/host";
 
 /**
- * Uploads: a source connection that accepts them is where files from a person's computer are put,
- * from its Files tab, straight from the browser to the store under a credential vended to write it.
+ * Uploads: an external location the caller holds WRITE FILES on is where files from a person's
+ * computer are put, from its Files tab, straight from the browser to the store under a credential
+ * vended to write it. The managed storage is not one: graphs write there, people do not.
  */
 
 export const MAX_UPLOAD = 5 * 1024 ** 3;
 
-/** The connections files can be uploaded to. */
-export function uploadables(connections: readonly Connection[]): Connection[] {
-  return connections.filter((c) => c.target.direction === "source" && c.target.uploads);
+/** The locations files can be uploaded to. */
+export function uploadables(locations: readonly ExternalLocation[]): ExternalLocation[] {
+  return locations.filter((l) => l.can.write_files && !l.read_only && !l.managed);
 }
 
-/** A connection's Files tab, open on `folder`. */
-export function filesHref(connection: string, folder = ""): string {
+/** A location's page. */
+export function locationHref(location: string): string {
+  return `/external-data/${encodeURIComponent(location)}`;
+}
+
+/** A location's Files tab, open on `folder`. */
+export function filesHref(location: string, folder = ""): string {
   const query = new URLSearchParams({ tab: "files", ...(folder ? { folder } : {}) });
-  return `/connections/${encodeURIComponent(connection)}?${query}`;
+  return `${locationHref(location)}?${query}`;
 }
 
 /** A folder as a path is written: no leading `/`, one trailing `/`, or empty for the top. */
@@ -41,14 +47,14 @@ export interface Listed {
 
 /** What lies directly in `folder` of `connection`, folders first, from its files listed under `folder`. */
 export function listedIn(
-  connection: { name: string; target: { url: string } },
+  connection: { name: string; url: string },
   files: readonly Schemas["FileEntry"][],
   folder: string,
 ): Listed[] {
   const folders = new Map<string, Listed>();
   const listed: Listed[] = [];
   for (const file of files) {
-    const path = reference({ name: connection.name, url: connection.target.url }, file.path).slice(connection.name.length + 2);
+    const path = reference(connection, file.path).slice(connection.name.length + 2);
     if (!path.startsWith(folder)) continue;
     const rest = path.slice(folder.length);
     const slash = rest.indexOf("/");

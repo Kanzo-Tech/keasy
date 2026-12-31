@@ -11,7 +11,6 @@ export type Can = Schemas["Can"];
 export interface Permitted {
   can: Can;
   owner: Schemas["Actor"];
-  target?: { direction?: string };
   /** A graph's: the caller's access to it, the workspace's default or a grant. */
   access?: Schemas["GraphAccess"];
 }
@@ -22,7 +21,6 @@ export interface Permitted {
  */
 export function blocked(object: Permitted, action: keyof Can, noun: string): string | undefined {
   if (object.can[action]) return undefined;
-  if (object.target?.direction === "sink") return "Only a workspace owner can test or change the sink";
   // A graph is run and changed by its Writers: never a role alone, but who it is shared with.
   if (object.access !== undefined && action !== "use") {
     return `Only its owner (${object.owner.name}), a workspace owner or someone it is shared with as Writer can change or run this ${noun}`;

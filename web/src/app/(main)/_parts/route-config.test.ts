@@ -8,8 +8,8 @@ describe("generateBreadcrumbs", () => {
     expect(crumbs[2].label).toEqual({ kind: "graph", id: "0b5d6c1e-1111-4222-8333-444455556666" });
   });
 
-  it("names a connection by its name, as it is written", () => {
-    expect(generateBreadcrumbs("/connections/LDBC%20SNB").at(-1)).toMatchObject({ name: "LDBC SNB", path: "/connections/LDBC%20SNB" });
+  it("names an external location by its name, as it is written", () => {
+    expect(generateBreadcrumbs("/external-data/LDBC%20SNB").at(-1)).toMatchObject({ name: "LDBC SNB", path: "/external-data/LDBC%20SNB" });
   });
 
   it("lets a static route win over a dynamic one", () => {
@@ -27,7 +27,7 @@ describe("generateBreadcrumbs", () => {
 
 describe("getSidebarRoutes", () => {
   it("draws the same sidebar for every role", () => {
-    expect(getSidebarRoutes().map((r) => r.path)).toEqual(["/", "/graphs", "/connections"]);
+    expect(getSidebarRoutes().map((r) => r.path)).toEqual(["/", "/graphs", "/external-data"]);
   });
 
   it("names every settings section, under the context it is in", () => {

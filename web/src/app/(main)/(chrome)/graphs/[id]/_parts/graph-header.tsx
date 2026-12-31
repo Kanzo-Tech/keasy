@@ -104,7 +104,7 @@ export function GraphHeader({ id }: { id: string }) {
   const copy = () => {
     const name = `${graph.name ?? graph.id.slice(0, 8)} copy`;
     duplicate.mutate({
-      body: { name, script: graph.script ?? "", documents: graph.documents, sink_connection: graph.sink_connection, folder: freshFolder(name) },
+      body: { name, script: graph.script ?? "", documents: graph.documents, folder: freshFolder(name) },
     });
   };
 

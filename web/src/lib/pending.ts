@@ -105,34 +105,3 @@ export interface PersonalModel {
 export const PERSONAL_MODELS: PersonalModel[] = [
   { id: "mine", name: "My Claude", provider: "anthropic", models: ["claude-opus-5-6"], created_at: "2026-12-20T09:00:00Z" },
 ];
-
-/** `GET /v1/credentials` (the storage thread's contract): a cloud identity, no path and no key. */
-export interface Credential {
-  name: string;
-  cloud: "aws" | "azure" | "gcp";
-  aws?: { role_arn: string; external_id: string };
-  azure?: { tenant_id: string; client_id: string };
-  gcp?: { service_account: string };
-  used_by: number;
-  validation: "passed" | "failed";
-  created_by: Actor;
-  created_at: string;
-}
-
-export const CREDENTIALS: Credential[] = [
-  { name: "acme-aws", cloud: "aws", aws: { role_arn: "arn:aws:iam::123456789012:role/keasy-acme", external_id: "acme-7Q2f9" }, used_by: 3, validation: "passed", created_by: ana, created_at: "2026-09-01T09:00:00Z" },
-  { name: "acme-azure", cloud: "azure", azure: { tenant_id: "8f2c1a7e-0b1d-4b1d-9c3e-2f6a8d4b1d00", client_id: "7f3c9d20-4e5a-41b2-8c7d-0a9be21ae21a" }, used_by: 1, validation: "failed", created_by: bruno, created_at: "2026-12-10T09:00:00Z" },
-  { name: "acme-gcp", cloud: "gcp", gcp: { service_account: "keasy@acme-data.iam.gserviceaccount.com" }, used_by: 0, validation: "passed", created_by: ana, created_at: "2026-12-20T09:00:00Z" },
-];
-
-/** `GET /v1/storage-identity`: who keasy is in each cloud, for a trust policy. */
-export const STORAGE_IDENTITY = {
-  aws: { principal_arn: "arn:aws:iam::999900001111:role/keasy-storage" },
-  azure: { issuer: "https://id.keasy.app", subject: "workspace:acme", audience: "api://AzureADTokenExchange" },
-  gcp: { service_account: "keasy-storage@keasy-prod.iam.gserviceaccount.com" },
-};
-
-/** `GET /v1/managed-storage`, and the read-and-write external locations it may name. */
-export const MANAGED_STORAGE = { external_location: "acme-keasy", path: "graphs/", url: "s3://acme-lake/keasy/graphs/" };
-export const WRITABLE_LOCATIONS = [{ name: "acme-keasy", url: "s3://acme-lake/keasy/" }];
-

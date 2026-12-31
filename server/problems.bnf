@@ -60,26 +60,28 @@ row graph/abandoned             = -   ; "The run was abandoned"                 
    to run it again. Stored as the graph's problem; reported by the runner, never raised by the
    server. *)
 row graph/interrupted           = -   ; "The run was interrupted"                     ; - .
-row graph/invalid-destination   = 400 ; "Not a valid destination"                     ; - .
+(* A graph is created under the workspace's managed storage, and the workspace has none set. *)
+row graph/no-managed-storage    = 409 ; "The workspace has no managed storage"        ; - .
 row graph/no-destination        = 400 ; "No destination"                              ; - .
-(* Another graph that is not a draft writes to that folder of the sink; `field` is `folder`. *)
+(* Another graph that is not a draft writes to that folder of the managed storage; `field` is `folder`. *)
 row graph/folder-taken          = 409 ; "Another graph writes to that folder"         ; field: string .
 row conversation/not-found      = 404 ; "Conversation not found"                      ; - .
 (* A graph was built from the conversation: it is that graph's record, and is not saved over. *)
 row conversation/built          = 409 ; "A graph was built from this conversation"    ; - .
-row connection/not-found        = 404 ; "Connection not found"                        ; - .
-(* A connection of that name exists already, or a second sink. *)
+row location/not-found          = 404 ; "External location not found"                 ; - .
+row credential/not-found        = 404 ; "Storage credential not found"                ; - .
+(* A row of that name exists already. *)
 row resource/already-exists     = 409 ; "It exists already"                           ; - .
 (* Still used: `dependents` names what uses it. *)
 row resource/in-use             = 409 ; "Still in use"                                ; - .
-(* A storage connection's location lies within another's, or holds one: `dependents` names them.
-   Locations never overlap, so a prefix has one owner. *)
-row connection/overlaps         = 409 ; "The location overlaps another"               ; - .
-(* A connection was probed and did not pass. *)
+(* An external location's URL lies within another's, or holds one: `dependents` names them.
+   Locations never overlap (Unity Catalog's rule), so a prefix has one set of grants. *)
+row location/overlaps           = 409 ; "The location overlaps another"               ; - .
+(* An external location or a storage credential was tested and did not pass. *)
 row probe/failed                = 422 ; "Validation failed"                           ; - .
-(* A location none of the deployment's storage locations holds: the storage service opens only
-   what the organization granted, and its admin declares where that is. *)
-row store/undeclared            = 400 ; "Not in this deployment's storage"            ; field?: string .
+(* A URL the location's credential cannot open: in another cloud than the credential's, a whole
+   bucket, or a path that climbs. *)
+row store/undeclared            = 400 ; "Not a path the credential reaches"           ; field?: string .
 (* The store answered and refused: to vend, or to list. *)
 row store/refused               = 502 ; "The store refused"                           ; - .
 (* The store, or the storage service in front of it, did not answer within its deadline; `after`

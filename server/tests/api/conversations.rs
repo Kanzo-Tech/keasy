@@ -97,7 +97,7 @@ async fn a_graph_keeps_the_conversation_it_was_built_from() {
     let app = spawn_app().await;
     let mine = app.token_for("u-1", MEMBER);
     let theirs = app.token_for("u-2", MEMBER);
-    app.connection("sink", keasy_server::domain::Direction::Sink, "u-1")
+    app.connection("sink", crate::helpers::Direction::Sink, "u-1")
         .await;
     let id = "7a2c9e10-4b3d-4f8e-9c1a-2d3e4f5a6b70";
     app.send(
@@ -109,8 +109,7 @@ async fn a_graph_keeps_the_conversation_it_was_built_from() {
     .await;
 
     let create = |token: &str, conversation: &str| {
-        let body =
-            json!({ "script": "x", "sink_connection": "sink", "conversation": conversation });
+        let body = json!({ "script": "x", "conversation": conversation });
         let token = token.to_string();
         let app = &app;
         async move { app.send(Method::POST, "/v1/graphs", &token, body).await }

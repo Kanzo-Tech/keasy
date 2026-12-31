@@ -29,7 +29,6 @@ import { useMutation } from "@tanstack/react-query";
 import { engine } from "@kanzo-tech/mosaic/engine";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { $api, http, type Schemas } from "@/lib/api/client";
-import { storageConnections } from "@/lib/connections";
 import { host } from "@/lib/fossil/host";
 import { readFiles } from "@/lib/rdf/run";
 import { folderSlug } from "@/app/(main)/(chrome)/(member)/graphs/new/_parts/folder";
@@ -395,20 +394,16 @@ function useBuild(example: Example) {
 
 /**
  * An example built in one click: its program (`mapping.fossil`, beside its data), made a graph that
- * lands in the workspace's sink, and run here — the studio's Create and the graph's Run, in a row —
+ * lands in the workspace's managed storage, and run here — the studio's Create and the graph's Run, in a row —
  * then explored.
  */
 async function buildExample(example: Example) {
   const signal = new AbortController().signal;
   const [file] = await readFiles([`${exampleRoot(example)}mapping.fossil`], { host, engine: await engine({ signal }), signal });
   const script = new TextDecoder().decode(file!.bytes);
-  const { data: listed } = await http.GET("/v1/connections");
-  const sink = storageConnections(listed!).find((c) => c.direction === "sink");
-  if (!sink) throw new Error("This workspace has nowhere for a graph to land yet.");
   const name = `Demo · ${example.title}`;
-  const { data: draft } = await http.POST("/v1/graphs", {
-    body: { script, documents: {}, name, folder: folderSlug(name), sink_connection: sink.name },
-  });
+  // It lands in the managed storage; a workspace with none is refused, `graph/no-managed-storage`.
+  const { data: draft } = await http.POST("/v1/graphs", { body: { script, documents: {}, name, folder: folderSlug(name) } });
   await http.POST("/v1/graphs/{id}/submit", { params: { path: { id: draft!.id } }, body: {} });
   const { data: started } = await http.POST("/v1/graphs/{id}/run", { params: { path: { id: draft!.id } } });
   // The run is the wait the person sees as "Building…": Discover opens on the graph it made.

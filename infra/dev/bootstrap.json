@@ -1,16 +1,25 @@
 {
-  "connections": [
+  "credentials": [
     {
-      "name": "Demos",
-      "target": { "url": "s3://keasy-dev/demos/", "direction": "source" }
-    },
+      "name": "keasy-dev",
+      "aws": {
+        "role_arn": "arn:aws:iam::000000000000:role/keasy-vended",
+        "region": "us-east-1",
+        "sts_endpoint": "http://s3:9000",
+        "s3_endpoint": "http://s3.localhost:9000"
+      },
+      "comment": "The dev store, SeaweedFS, through its own STS"
+    }
+  ],
+  "external_locations": [
+    { "name": "Demos", "url": "s3://keasy-dev/demos/", "credential": "keasy-dev", "read_only": true },
     {
       "name": "Uploads",
-      "target": { "url": "s3://keasy-dev/uploads/", "direction": "source", "uploads": true }
+      "url": "s3://keasy-dev/uploads/",
+      "credential": "keasy-dev",
+      "grants": [{ "principal": { "kind": "members" }, "add": ["write_files"] }]
     },
-    {
-      "name": "Sinks",
-      "target": { "url": "s3://keasy-dev/output/", "direction": "sink" }
-    }
-  ]
+    { "name": "Sinks", "url": "s3://keasy-dev/output/", "credential": "keasy-dev" }
+  ],
+  "managed_storage": { "external_location": "Sinks", "path": "" }
 }

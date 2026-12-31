@@ -74,7 +74,10 @@ up and run, and nothing of Keycloak's is reachable from `keasy_app`.
 The database holds no key it can open. An AI connection's key is sealed by the platform's secrets
 service — kanzo-ui `services/secrets`, OpenBao Transit — under the workspace's own key `ws-<id>`, and
 `ai_connections.api_key` keeps the ciphertext it answers (`vault:v<n>:…`, a `CHECK` refuses anything
-else). The server opens it for each call to the model and keeps it nowhere (`server/src/secrets.rs`).
+else). A member's own connection (`personal_ai_connections`, `/v1/me/ai/connections`, while the
+Owner turns `personal_ai` on) is sealed under the person's key `user-<sub>` instead, and its row is
+seen by that person alone. The server opens it for each call to the model and keeps it nowhere
+(`server/src/secrets.rs`).
 It logs in with its workload token — a file read again at each login: the compose volume's
 `server.jwt`, a Kubernetes service account's token projected for audience `openbao` — at
 `KEASY_SECRETS_URL`. Without the service, storing a key and calling a model that takes one answer

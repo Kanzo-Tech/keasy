@@ -13,7 +13,18 @@ use keasy_server::configuration::{
     AiHosts, ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
 use keasy_server::database::{Database, Tx, scratch};
-use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
+use keasy_server::domain::{
+    Actor, AwsRole, ExternalLocationView, Grantee, Identity, PermissionsChange, Privilege,
+    Provenance,
+};
+
+/// What a test's location is for: a source programs read, or the managed
+/// storage graphs land under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Source,
+    Sink,
+}
 use keasy_server::secrets;
 use keasy_server::startup::Application;
 
@@ -213,12 +224,7 @@ impl TestApp {
         static FOLDERS: AtomicUsize = AtomicUsize::new(0);
         let folder = format!("out-{}", FOLDERS.fetch_add(1, Ordering::Relaxed));
         let (status, draft) = self
-            .send(
-                Method::POST,
-                "/v1/graphs",
-                token,
-                json!({ "script": "x", "sink_connection": "sink" }),
-            )
+            .send(Method::POST, "/v1/graphs", token, json!({ "script": "x" }))
             .await;
         assert_eq!(status, StatusCode::CREATED, "{draft}");
         let id = draft["id"].as_str().unwrap();
@@ -312,44 +318,88 @@ impl TestApp {
         (status, body["code"].as_str().map(str::to_owned))
     }
 
-    /// A stored storage connection, unprobed.
+    /// A stored external location `name` at `s3://b/{name}/`, untested, over
+    /// the credential `cred` (stored first if missing): a source reads for the
+    /// workspace's Members, as a new location does; the managed one is also
+    /// made the managed storage.
     pub async fn connection(&self, name: &str, direction: Direction, by: &str) {
         self.store(name, direction, false, by).await;
     }
 
-    /// A stored source that accepts uploads, unprobed.
+    /// A stored location whose files the workspace's Members also write.
     pub async fn uploads(&self, name: &str, by: &str) {
         self.store(name, Direction::Source, true, by).await;
     }
 
     async fn store(&self, name: &str, direction: Direction, uploads: bool, by: &str) {
-        let target = StorageTarget {
-            url: format!("s3://b/{name}/"),
-            direction,
-            uploads,
-        };
-        let view = ConnectionView {
+        let mut tx = self.tx(by).await;
+        if keasy_server::credentials::persistence::get(&mut tx, "cred")
+            .await
+            .unwrap()
+            .is_none()
+        {
+            keasy_server::credentials::persistence::insert(
+                &mut tx,
+                &scratch::authorized(Kind::Credential),
+                "cred",
+                &Identity::Aws(AwsRole {
+                    role_arn: "arn:aws:iam::1:role/keasy".into(),
+                    external_id: "x".into(),
+                    region: "us-east-1".into(),
+                    sts_endpoint: None,
+                    s3_endpoint: None,
+                }),
+                None,
+                &actor(by),
+            )
+            .await
+            .unwrap();
+        }
+        let view = ExternalLocationView {
             name: name.into(),
-            target,
+            url: format!("s3://b/{name}/"),
+            credential: "cred".into(),
+            read_only: false,
+            managed: false,
+            comment: None,
             owner: actor(by).as_owner(),
             provenance: Provenance::created(actor(by)),
             validation: None,
             can: Default::default(),
+            granted: Default::default(),
         };
-        let kind = if direction == Direction::Sink {
-            Kind::Sink
-        } else {
-            Kind::Source
-        };
-        let mut tx = self.tx(by).await;
-        keasy_server::connections::persistence::insert(
+        keasy_server::external_locations::persistence::insert(
             &mut tx,
-            &scratch::authorized(kind),
+            &scratch::authorized(Kind::ExternalLocation),
             &view,
             &actor(by),
         )
         .await
         .unwrap();
+        if uploads {
+            keasy_server::external_locations::grants::change(
+                &mut tx,
+                scratch::authorized(&view),
+                &[PermissionsChange {
+                    principal: Grantee::Members,
+                    add: vec![Privilege::WriteFiles],
+                    remove: vec![],
+                }],
+                &actor(by),
+            )
+            .await
+            .unwrap();
+        }
+        if direction == Direction::Sink {
+            keasy_server::external_locations::managed::put(
+                &mut tx,
+                scratch::authorized(keasy_server::workspaces::Settings),
+                name,
+                "",
+            )
+            .await
+            .unwrap();
+        }
         tx.commit().await.unwrap();
     }
 
@@ -388,19 +438,21 @@ fn actor(sub: &str) -> Actor {
 /// Nothing listens here: a probe through it fails at once.
 pub const DEAD: &str = "http://127.0.0.1:1";
 
-/// What the storage service was asked: a location, an access, and the token
-/// the person called keasy with.
+/// What the storage service was asked: a location, an access, the token the
+/// person called keasy with, and the credential's role.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     pub location: String,
     pub access: String,
     pub token: String,
+    pub role: String,
 }
 
-/// A storage service, as kanzo-ui's answers: the deployment declares
-/// `s3://b/`, and a location in it is vended as session credentials for the
-/// key `AK` on `s3` — the store's own; anything else is `storage/path`. No
-/// token is a 401, as the service's own reader of tokens answers.
+/// A storage service, as kanzo-ui's answers: the role the credential names
+/// reaches `s3://b/`, and a location in it is vended as session credentials
+/// for the key `AK` on `s3` — the store's own; anything else is
+/// `storage/path`. No token is a 401, as the service's own reader of tokens
+/// answers.
 pub struct FakeStorage {
     pub url: String,
     pub asked: Arc<Mutex<Vec<Asked>>>,
@@ -427,6 +479,10 @@ pub async fn fake_storage(s3: &str) -> FakeStorage {
                 location: location.clone(),
                 access: body["access"].as_str().unwrap_or_default().to_string(),
                 token: token.to_string(),
+                role: body["credential"]["aws"]["roleArn"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
             });
             if !location.starts_with("s3://b/") || location == "s3://b/" {
                 return (

@@ -180,7 +180,7 @@ function AssistantOn({
   );
   const drop = useCallback((ids: readonly string[]) => setFiles((prev) => new Map([...prev].filter(([id]) => !ids.includes(id)))), []);
   const list = useCallback((node: SourceBranch) => listChildren(node, formats), [formats]);
-  const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
+  const sources = connections;
 
   // `useChat` keeps the first transport; the model and the files go with each request, in the AI
   // SDK's per-request `body` and the message's own parts.

@@ -19,14 +19,16 @@ export interface EditorName {
 }
 
 /**
- * The one header of every screen that makes something — New graph, Import RDF, New connection:
- * back, the name, and the screen's actions at the end. Only kanzo-ui parts, as they come; what
+ * The one header of every screen that makes something — New graph, Import RDF, New connection,
+ * Settings' Add model and Invite: back, the name, and the screen's actions at the end. The name is
+ * editable when the thing made has one; a screen that names nothing (an invitation) gives the
+ * header's words instead. Only kanzo-ui parts, as they come; what
  * differs between the screens is the arguments and the actions they pass.
  *
  * What would reverse it: a screen whose header needs more than back, a name and actions — then it
  * gets its own, rather than this one growing an option for it.
  */
-export function EditorHeader({ back, name, children }: { back: { href: string; label: string }; name: EditorName; children: ReactNode }) {
+export function EditorHeader({ back, name, children }: { back: { href: string; label: string }; name: EditorName | string; children: ReactNode }) {
   return (
     <ShellHeader className="h-14 min-w-0 flex-row items-center gap-2 px-3">
       <Button aria-label={back.label} asChild size="icon-sm" variant="ghost">
@@ -34,6 +36,9 @@ export function EditorHeader({ back, name, children }: { back: { href: string; l
           <ArrowLeft />
         </Link>
       </Button>
+      {typeof name === "string" ? (
+        <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">{name}</span>
+      ) : (
       <Field className="min-w-0 flex-1 items-center gap-2" invalid={!!name.error} orientation="horizontal">
       <Editable
         edit={name.edit}
@@ -53,6 +58,7 @@ export function EditorHeader({ back, name, children }: { back: { href: string; l
       </Editable>
       {name.error && <FieldError className="min-w-0 shrink truncate text-xs" title={name.error}>{name.error}</FieldError>}
       </Field>
+      )}
       <div className="ms-auto flex items-center gap-1.5">{children}</div>
     </ShellHeader>
   );

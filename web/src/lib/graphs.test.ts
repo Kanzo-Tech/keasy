@@ -9,7 +9,7 @@ const graph = (over: Partial<Schemas["Graph"]>): Schemas["Graph"] =>
     created_at: "",
     created_by: { id: "u-1", name: "Ana" },
     owner: { id: "u-1", name: "Ana" },
-    sink_connection: "sink",
+    location: "sink",
     can: { use: true, operate: true, manage: true },
     access: "writer",
     can_stop: false,
@@ -63,8 +63,8 @@ describe("the header's primary action", () => {
 });
 
 describe("the graph that already writes to a folder", () => {
-  const held = graph({ id: "g1", status: "completed", sink_connection: "lake", folder: "nobel" });
-  const draft = graph({ id: "g2", status: "draft", sink_connection: "lake", folder: "nobel" });
+  const held = graph({ id: "g1", status: "completed", location: "lake", folder: "nobel" });
+  const draft = graph({ id: "g2", status: "draft", location: "lake", folder: "nobel" });
 
   it("is a graph past draft in the same sink and folder, never the graph itself", () => {
     expect(folderHolder([draft, held], "lake", "nobel")?.id).toBe("g1");

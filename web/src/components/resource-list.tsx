@@ -33,12 +33,12 @@ export interface ResourceListProps<T, D, E, K extends QueryKey> {
   columns: ColumnDef<T>[];
   /** What the list says when it has no rows. */
   empty: { icon: ReactNode; title: string; description: ReactNode };
-  /** The create action, offered when set: its words and where it goes. */
-  create?: { label: string; href: string };
+  /** The create action, offered when set: its words, where it goes, and its icon if not *Plus*. */
+  create?: { label: string; href: string; icon?: ReactNode };
   /** Other ways to create, each a button of its own beside *Create*: its words, where it goes, its icon. */
   also?: { label: string; href: string; icon: ReactNode }[];
-  /** Where a row opens. */
-  href: (row: T) => string;
+  /** Where a row opens; a row of a list without one opens nothing, and its menu is the way in. */
+  href?: (row: T) => string;
   /** What the rows are, plural, for the search box over their `name`. */
   noun: string;
   /** Filters beside the search. */
@@ -56,7 +56,7 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
     <Boundary
       fallback={
         <Loading>
-          <ListTable {...props} loading rows={[]} />
+          <ResourceTable {...props} loading rows={[]} />
         </Loading>
       }
     >
@@ -96,14 +96,21 @@ function Rows<T, D, E, K extends QueryKey>(props: ResourceListProps<T, D, E, K>)
       </EmptyRoot>
     );
   }
-  return <ListTable {...props} rows={rows} />;
+  return <ResourceTable {...props} rows={rows} />;
 }
+
+/** What `ResourceTable` reads: the list's props without its query. */
+export type ResourceTableProps<T> = Omit<ResourceListProps<T, unknown, unknown, QueryKey>, "query" | "empty"> & {
+  rows: T[];
+  loading?: boolean;
+};
 
 /**
  * The list's table with its toolbar: the rows, or — while they load — kanzo-ui's loading rows under
- * the same header and toolbar, so nothing moves when they arrive.
+ * the same header and toolbar, so nothing moves when they arrive. A page whose rows are not one query
+ * (Settings' lists, a graph's access) gives them here and keeps the same table.
  */
-function ListTable<T, D, E, K extends QueryKey>({
+export function ResourceTable<T>({
   columns,
   create,
   also = [],
@@ -112,7 +119,7 @@ function ListTable<T, D, E, K extends QueryKey>({
   filters,
   rows,
   loading,
-}: ResourceListProps<T, D, E, K> & { rows: T[]; loading?: boolean }) {
+}: ResourceTableProps<T>) {
   const router = useRouter();
   // TanStack's page reset is queued as a microtask from inside render, so a reset that lands before
   // this component first commits is a state update React refuses (a facet filter's row model is what
@@ -144,7 +151,7 @@ function ListTable<T, D, E, K extends QueryKey>({
           {create && (
             <Button asChild size="sm">
               <Link href={create.href}>
-                <Plus />
+                {create.icon ?? <Plus />}
                 {create.label}
               </Link>
             </Button>
@@ -156,7 +163,7 @@ function ListTable<T, D, E, K extends QueryKey>({
         empty={`No ${noun} match this filter.`}
         loading={loading}
         maxHeight={PAGE_TABLE.maxHeight}
-        onRowClick={(row) => router.push(href(row))}
+        onRowClick={href && ((row) => router.push(href(row)))}
         stickyHeader
       />
       <DataTablePagination />

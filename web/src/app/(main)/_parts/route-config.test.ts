@@ -8,8 +8,8 @@ describe("generateBreadcrumbs", () => {
     expect(crumbs[2].label).toEqual({ kind: "graph", id: "0b5d6c1e-1111-4222-8333-444455556666" });
   });
 
-  it("names a connection by its name, as it is written", () => {
-    expect(generateBreadcrumbs("/connections/LDBC%20SNB").at(-1)).toMatchObject({ name: "LDBC SNB", path: "/connections/LDBC%20SNB" });
+  it("names an external location by its name, as it is written", () => {
+    expect(generateBreadcrumbs("/external-data/LDBC%20SNB").at(-1)).toMatchObject({ name: "LDBC SNB", path: "/external-data/LDBC%20SNB" });
   });
 
   it("lets a static route win over a dynamic one", () => {
@@ -27,15 +27,21 @@ describe("generateBreadcrumbs", () => {
 
 describe("getSidebarRoutes", () => {
   it("draws the same sidebar for every role", () => {
-    expect(getSidebarRoutes().map((r) => r.path)).toEqual(["/", "/graphs", "/connections"]);
+    expect(getSidebarRoutes().map((r) => r.path)).toEqual(["/", "/graphs", "/external-data"]);
   });
 
-  it("names the admin's settings", () => {
-    expect(generateBreadcrumbs("/settings/storage").at(-1)?.name).toBe("Workspace storage");
-    expect(generateBreadcrumbs("/settings/members").at(-1)?.name).toBe("Members");
+  it("names every settings section, under the context it is in", () => {
+    expect(generateBreadcrumbs("/organization/settings/members").map((c) => c.name)).toEqual(["Dashboard", "Workspace settings", "Members"]);
+    expect(generateBreadcrumbs("/settings/models").map((c) => c.name)).toEqual(["Dashboard", "Settings", "Models"]);
   });
 
-  it("names the model settings", () => {
-    expect(generateBreadcrumbs("/settings/ai").at(-1)?.name).toBe("Models");
+  it("names a graph's Access page and its share screen", () => {
+    expect(generateBreadcrumbs("/graphs/g1/access").at(-1)?.name).toBe("Access");
+    expect(generateBreadcrumbs("/graphs/g1/share").at(-1)?.name).toBe("Add people");
+  });
+
+  it("names a stored model by what the screen does to it", () => {
+    expect(generateBreadcrumbs("/organization/settings/models/abc").at(-1)?.name).toBe("Edit model");
+    expect(generateBreadcrumbs("/organization/settings/models/new").at(-1)?.name).toBe("Add model");
   });
 });

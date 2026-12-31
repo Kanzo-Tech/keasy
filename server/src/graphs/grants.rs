@@ -5,7 +5,7 @@
 //!
 //! *What would reverse the shape:* grants to a group (`Research may read
 //! this`), which the token carries by id. Then the person column becomes a
-//! principal — a person or a group — as storage's `Principal` already is.
+//! principal — a person or a group — as storage's `Grantee` already is.
 
 use serde::Serialize;
 use sqlx::Row;
@@ -168,10 +168,10 @@ mod tests {
         let db = scratch::open().await;
         let acme = scratch::workspace(&db, "acme").await;
         let mut tx = scratch::tx(&db, acme, "u-1").await;
-        crate::connections::persistence::tests::seed_sink(&mut tx, "sink").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
         let graph = Graph::new(
             Some("Quijote".into()),
-            "sink".into(),
+            ("sink".into(), String::new()),
             None,
             crate::domain::Recipe::Program("x".into()),
             ana(),
@@ -242,10 +242,10 @@ mod tests {
         let db = scratch::open().await;
         let acme = scratch::workspace(&db, "acme").await;
         let mut tx = scratch::tx(&db, acme, "u-1").await;
-        crate::connections::persistence::tests::seed_sink(&mut tx, "sink").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
         let graph = Graph::new(
             None,
-            "sink".into(),
+            ("sink".into(), String::new()),
             None,
             crate::domain::Recipe::Program("x".into()),
             ana(),

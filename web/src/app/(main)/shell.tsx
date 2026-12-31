@@ -55,6 +55,7 @@ import { $api } from "@/lib/api/client";
 import { useBranding } from "@/lib/branding-context";
 import { displayRole, ROLE_LABEL, switchable, type Role } from "@/lib/auth/roles";
 import { initials } from "@/lib/ui/format";
+import { workspaceUrl } from "@/lib/workspace-url";
 import { generateBreadcrumbs, getSidebarRoutes, sidebarIntent } from "@/app/(main)/_parts/route-config";
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
@@ -62,15 +63,6 @@ import { CommandPalette, openPalette } from "@/components/command-palette";
 import { SessionEnded } from "@/components/session-ended";
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-
-// Each workspace is its own subdomain instance, named for its organization: `<current>.<base>` → `<slug>.<base>`.
-function workspaceUrl(slug: string, current: string) {
-  const { protocol, host } = window.location;
-  const [hostname, port] = host.split(":");
-  const prefix = current ? `${current}.` : "";
-  const base = prefix && hostname.startsWith(prefix) ? hostname.slice(prefix.length) : hostname;
-  return `${protocol}//${slug}.${base}${port ? `:${port}` : ""}`;
-}
 
 /**
  * The app frame, arranged as the kanzo-ui `app-shell` showcase: workspace switcher, nav and user
@@ -338,7 +330,7 @@ function WorkspaceSwitcher({ role, collapsed, isMobile }: { role: Role | null; c
     setSwitching(titleCase(slug));
     await queryClient.resetQueries();
     // The edge signs the person in on the other organization's host, without a form while the identity provider's session lasts.
-    window.location.assign(`${workspaceUrl(slug, current)}/`);
+    window.location.assign(workspaceUrl(slug, current));
   }
 
   return (

@@ -5,7 +5,7 @@
  */
 export { picked, saveDashboard, saveRules } from "./api";
 export { AskPanel } from "./ask";
-export { ConnectionsPage, type Offered, RowMenu } from "./connections";
+export { ExternalDataPage, type Offered, RowMenu } from "./external-data";
 export { DiscoverPage, type Panel, type View } from "./discover";
 export { Rule, RuleFinding, RulesBadge } from "./rules";
 export { GraphSearch } from "./search";

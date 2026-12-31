@@ -122,11 +122,11 @@ async function filesUnder(node: SourceBranch, list: SourceBarProps["list"]): Pro
 
 export type AddFilesProps = Pick<SourceBarProps, "connections" | "list" | "selected" | "onPick">;
 
-/** The ⌘K page *Add from a connection* is: the same page Import RDF opens, over the files fossil reads. */
+/** The ⌘K page *Add from external data* is: the same page Import RDF opens, over the files fossil reads. */
 const PAGE = "add-from-a-connection";
 
 /**
- * **Add from a connection**: a page of ⌘K with every file the workspace's sources hold that fossil
+ * **Add from external data**: a page of ⌘K with every file the workspace's sources hold that fossil
  * reads — data and vocabularies — in one search, grouped by connection, each checked when picked. The
  * page stays open as files are picked; **Done** closes it. What is picked is what the person
  * pressed: no file joins another unasked, a vocabulary included.
@@ -145,13 +145,13 @@ export function AddFiles({ connections, list, selected, onPick }: AddFilesProps)
       {/* The + first in the row above the field, as Zed's, named by its tooltip: the field says the rest. */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <InputGroupButton aria-label="Add from a connection" onClick={() => openPalette(PAGE)} size="icon-sm" variant="ghost">
+          <InputGroupButton aria-label="Add from external data" onClick={() => openPalette(PAGE)} size="icon-sm" variant="ghost">
             <Plus />
           </InputGroupButton>
         </TooltipTrigger>
-        <TooltipContent>Add from a connection</TooltipContent>
+        <TooltipContent>Add from external data</TooltipContent>
       </Tooltip>
-      <PalettePage id={PAGE} title="Add from a connection">
+      <PalettePage id={PAGE} title="Add from external data">
         {/* What is typed is the page's, not the list's: typed while the connections are listed, it
             searches them when they arrive. */}
         <Suspense fallback={<Listing onText={setText} text={text} />}>
@@ -227,7 +227,7 @@ function Files({ connections, list, selected, onPick, text, onText }: AddFilesPr
       selectionBehavior="preserve"
       value={[...selected]}
     >
-      <PaletteInput placeholder={files.length === 0 ? "No files in your connections yet" : SEARCH} />
+      <PaletteInput placeholder={files.length === 0 ? "No files in your external data yet" : SEARCH} />
       {!bare && (
         <>
           <CommandContent>

@@ -30,11 +30,11 @@ interface Entry {
 
 const BYTES = new Intl.NumberFormat("en", { notation: "compact", style: "unit", unit: "byte", unitDisplay: "narrow" });
 
-/** The ⌘K page *Add from a connection* is. */
+/** The ⌘K page *Add from external data* is. */
 const PAGE = "add-from-a-connection";
 
 /**
- * *Add from a connection*, the one door files come in through: a page of ⌘K with every RDF file the
+ * *Add from external data*, the one door files come in through: a page of ⌘K with every RDF file the
  * workspace's sources hold, in one search, not a tree to walk. Picking a file adds it, or takes it
  * away again; the page stays open so several are picked at once. Files from the computer are
  * uploaded to a connection first, in its Files tab.
@@ -59,9 +59,9 @@ export function AddData({
     <>
       <Button onClick={() => openPalette(PAGE)} size="sm" variant={picked.length === 0 ? "default" : "outline"}>
         <Plus />
-        Add from a connection
+        Add from external data
       </Button>
-      <PalettePage id={PAGE} title="Add from a connection">
+      <PalettePage id={PAGE} title="Add from external data">
         <Suspense
           fallback={
             <div className="grid h-40 place-items-center">
@@ -88,7 +88,7 @@ function Files({
   initial: string;
 }) {
   const listings = useSuspenseQueries({
-    queries: sources.map((c) => $api.queryOptions("get", "/v1/connections/{name}/files", { params: { path: { name: c.name } } })),
+    queries: sources.map((c) => $api.queryOptions("get", "/v1/external-locations/{name}/files", { params: { path: { name: c.name } } })),
   });
   const entries = useMemo(
     () =>
@@ -118,7 +118,7 @@ function Files({
       }}
     >
       <PaletteInput
-        placeholder={entries.length > 0 ? "Search RDF files in every connection…" : "No RDF files in your connections yet"}
+        placeholder={entries.length > 0 ? "Search RDF files in every location…" : "No RDF files in your external data yet"}
       />
       {entries.length > 0 && (
         <CommandContent>

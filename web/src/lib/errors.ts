@@ -91,7 +91,8 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
       "keasy keeps every model key in its secrets service, which is not answering. Ask and the assistant work again with this model once it is back; a model that needs no key still runs.",
   },
   // The server's own title stands; keasy adds where to fix it.
-  "probe/failed": { link: { label: "Go to Connections", href: "/connections" } },
+  "probe/failed": { link: { label: "Go to External data", href: "/external-data" } },
+  "graph/no-managed-storage": { link: { label: "Set the managed storage", href: "/organization/settings/general" } },
   "store/undeclared": {
     title: "That location is not in your organization's storage",
     detail:
@@ -102,8 +103,8 @@ const registry: Partial<Record<RefusalCode | ClientCode | Code, Copy>> = {
     detail: (data) => {
       const location = (data as { location?: unknown } | undefined)?.location;
       return typeof location === "string"
-        ? `Nothing was found at ${location}. Check the path and the connection it is read through.`
-        : "A file the program reads was not found. Check the path and the connection it is read through.";
+        ? `Nothing was found at ${location}. Check the path and the location it is read through.`
+        : "A file the program reads was not found. Check the path and the location it is read through.";
     },
   },
 };

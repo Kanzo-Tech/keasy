@@ -1,5 +1,5 @@
 //! Where every credential comes from, and the few operations keasy performs
-//! with one: list a source, and probe a connection.
+//! with one: list an external location, and test one.
 //!
 //! Keasy holds no key of the organization's. A credential is the platform's
 //! storage service's (kanzo-ui `services/storage`): asked for one location
@@ -29,7 +29,7 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 
 use crate::authentication::role::AccessToken;
-use crate::domain::{Access, StorageLocation, Store, VendedCredential};
+use crate::domain::{Access, Identity, StorageIdentity, StorageLocation, Store, VendedCredential};
 use crate::error::{Refusal, ServerCode};
 use crate::startup::REQUEST_DEADLINE;
 
@@ -83,7 +83,7 @@ fn retry() -> RetryConfig {
 #[derive(Debug)]
 pub enum StoreFailure {
     Refused(String),
-    /// The location is in none of the deployment's storage locations.
+    /// The location is not one its credential can open.
     Undeclared(String),
     /// `who` did not answer within `after`.
     Silent {
@@ -188,8 +188,12 @@ pub async fn bounded<T>(
         }))
 }
 
-/// The platform's storage service: `POST {url}/v1/credentials` `{location,
-/// access}`, the person's token in `x-forwarded-access-token`.
+/// The platform's storage service (kanzo-ui `services/storage`):
+/// `POST {url}/v1/credentials` `{location, access, credential}`,
+/// `POST {url}/v1/validate` `{credential}` and
+/// `GET {url}/v1/identity`, the person's token in `x-forwarded-access-token`.
+/// It keeps nothing about a workspace: the credential is this server's data,
+/// sent with each ask.
 #[derive(Clone)]
 pub struct StorageService {
     url: Arc<str>,
@@ -211,6 +215,34 @@ struct Refused {
     detail: Option<String>,
 }
 
+/// What opens an external location: its URL, and its storage credential's
+/// identity.
+#[derive(Debug, Clone)]
+pub struct Reach {
+    pub location: StorageLocation,
+    pub identity: Identity,
+}
+
+impl Reach {
+    /// The same credential, one path further down: a graph's output under the
+    /// managed storage, a folder under a location.
+    pub fn at(&self, location: StorageLocation) -> Self {
+        Self {
+            location,
+            identity: self.identity.clone(),
+        }
+    }
+}
+
+/// One person's ask of the storage service, after this server decided they
+/// may: the service verifies their token and names them in the cloud's audit
+/// log, and decides nothing else.
+#[derive(Clone, Copy)]
+pub struct Asker<'a> {
+    pub service: &'a StorageService,
+    pub token: &'a AccessToken,
+}
+
 impl StorageService {
     pub fn new(url: impl Into<String>) -> Self {
         let url: String = url.into();
@@ -224,27 +256,16 @@ impl StorageService {
         }
     }
 
-    /// A credential for `access` on `location` and nothing outside it, for the
-    /// person `token` names. Whether they may is this server's to have decided
-    /// already; the service decides only that the location is one the
-    /// deployment declared, and that the person belongs to its organization.
-    pub async fn vend(
+    async fn send(
         &self,
-        location: &StorageLocation,
-        access: Access,
+        request: reqwest::RequestBuilder,
         token: &AccessToken,
-    ) -> Result<VendedCredential, StoreFailure> {
-        let sent = self
-            .http
-            .post(format!("{}/v1/credentials", self.url))
+    ) -> Result<reqwest::Response, StoreFailure> {
+        let response = match request
             .header("x-forwarded-access-token", token.0.expose_secret())
-            .json(&serde_json::json!({
-                "location": location.to_string(),
-                "access": match access { Access::Read => "read", Access::Write => "write" },
-            }))
             .send()
-            .await;
-        let response = match sent {
+            .await
+        {
             Ok(response) => response,
             Err(e) if e.is_timeout() => {
                 return Err(StoreFailure::Silent {
@@ -256,14 +277,7 @@ impl StorageService {
         };
         let status = response.status();
         if status.is_success() {
-            let answer: Answer = response.json().await.map_err(|e| {
-                format!("the storage service answered what is not a credential: {e}")
-            })?;
-            return answer
-                .storage_credentials
-                .into_iter()
-                .next()
-                .ok_or_else(|| "the storage service answered no credential".into());
+            return Ok(response);
         }
         let refused: Refused = response.json().await.unwrap_or(Refused {
             code: None,
@@ -276,6 +290,66 @@ impl StorageService {
             Some("storage/path") => StoreFailure::Undeclared(detail),
             _ => StoreFailure::Refused(detail),
         })
+    }
+}
+
+impl Asker<'_> {
+    /// A credential for `access` on `reach`'s location and nothing outside it,
+    /// opened as its storage credential. Whether the person may is this
+    /// server's to have decided already.
+    pub async fn vend(
+        &self,
+        reach: &Reach,
+        access: Access,
+    ) -> Result<VendedCredential, StoreFailure> {
+        let service = self.service;
+        let request = service
+            .http
+            .post(format!("{}/v1/credentials", service.url))
+            .json(&serde_json::json!({
+                "location": reach.location.to_string(),
+                "access": match access { Access::Read => "read", Access::Write => "write" },
+                "credential": reach.identity.for_storage_service(),
+            }));
+        let answer: Answer = service
+            .send(request, self.token)
+            .await?
+            .json()
+            .await
+            .map_err(|e| format!("the storage service answered what is not a credential: {e}"))?;
+        answer
+            .storage_credentials
+            .into_iter()
+            .next()
+            .ok_or_else(|| "the storage service answered no credential".into())
+    }
+
+    /// Whether keasy can act as `identity` at all: Unity Catalog's Validate,
+    /// before any path.
+    pub async fn validate(&self, identity: &Identity) -> Result<(), StoreFailure> {
+        let service = self.service;
+        let request = service
+            .http
+            .post(format!("{}/v1/validate", service.url))
+            .json(&serde_json::json!({
+                "credential": identity.for_storage_service(),
+            }));
+        service.send(request, self.token).await.map(drop)
+    }
+
+    /// keasy's identity in each cloud it has one in: what a workspace's cloud
+    /// is told to trust.
+    pub async fn identity(&self) -> Result<StorageIdentity, StoreFailure> {
+        let service = self.service;
+        let request = service.http.get(format!("{}/v1/identity", service.url));
+        service
+            .send(request, self.token)
+            .await?
+            .json()
+            .await
+            .map_err(|e| {
+                format!("the storage service answered what is not an identity: {e}").into()
+            })
     }
 }
 
@@ -362,19 +436,18 @@ impl CloudStore {
     }
 }
 
-/// The first `limit` objects under `under` within `location`, within
+/// The first `limit` objects under `under` within `reach`, within
 /// [`STORE_DEADLINE`], and whether there were more: listed with a read
-/// credential on `location` the storage service vends to the person `token`
-/// names.
+/// credential on it the storage service vends to the person who asks.
 pub async fn list_files(
-    service: &StorageService,
-    token: &AccessToken,
-    location: &StorageLocation,
+    asker: Asker<'_>,
+    reach: &Reach,
     under: &ObjectPath,
     limit: usize,
 ) -> Result<(Vec<ObjectMeta>, bool), StoreFailure> {
+    let location = &reach.location;
     bounded(STORE_DEADLINE, async {
-        let credential = service.vend(location, Access::Read, token).await?;
+        let credential = asker.vend(reach, Access::Read).await?;
         let store = store(&credential, location)?;
         let prefix: ObjectPath = location.path().parts().chain(under.parts()).collect();
         let mut entries = Vec::new();

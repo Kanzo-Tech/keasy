@@ -34,6 +34,44 @@ export function useAiSettings(): AiSettings {
   return settled($api.useSuspenseQuery("get", "/v1/ai/connections", undefined, { staleTime: STALE_MS }));
 }
 
+/**
+ * The models a member may ask, theirs first: their own connections (`/v1/me/ai/connections`) while the
+ * Owner lets members bring a key (`personal_ai`), then the workspace's. The relay looks a `modelId` up
+ * the same way — the caller's own first, then the workspace's — so the order here is the one it keeps.
+ * `mine` names the caller's own, for the picker to tell them apart.
+ */
+export function useOffered(): { connections: AiConnection[]; mine: ReadonlySet<string> } {
+  const { connections } = useAiSettings();
+  const own = settled($api.useSuspenseQuery("get", "/v1/me/ai/connections", undefined, { staleTime: STALE_MS })).connections;
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace", undefined, { staleTime: STALE_MS })).settings.personal_ai;
+  return useMemo(
+    () => (allowed ? { connections: [...own, ...connections], mine: new Set(own.map((c) => c.id)) } : { connections, mine: new Set() }),
+    [allowed, own, connections],
+  );
+}
+
+/**
+ * Where a connection's models run, as Settings names it: Anthropic's API, OpenAI's, or any other
+ * OpenAI-compatible server — Ollama, vLLM, a gateway —, which the design calls *Local*. Read from the
+ * endpoint, since the server stores the endpoint and not a provider: one fact, not two that could
+ * disagree. What would reverse it: a provider whose calls differ from the OpenAI shape, which would
+ * need the server to know it by name.
+ */
+export type AiProvider = "anthropic" | "openai" | "local";
+
+export const AI_PROVIDERS: Record<AiProvider, { label: string; base_url: string; detail: string; models: string }> = {
+  anthropic: { label: "Anthropic", base_url: "https://api.anthropic.com/v1", detail: "Claude, through Anthropic's API", models: "claude-sonnet-5-6" },
+  openai: { label: "OpenAI", base_url: "https://api.openai.com/v1", detail: "GPT, through OpenAI's API", models: "gpt-5" },
+  local: { label: "Local", base_url: "", detail: "Your own server: Ollama, vLLM or any OpenAI-compatible API", models: "llama-4-scout" },
+};
+
+export function providerOf(baseUrl: string): AiProvider {
+  const host = URL.canParse(baseUrl) ? new URL(baseUrl).hostname : "";
+  if (host === "api.anthropic.com") return "anthropic";
+  if (host === "api.openai.com") return "openai";
+  return "local";
+}
+
 /** A model as the relay names it: its connection, then the name the endpoint gives it. */
 export const modelId = (connection: AiConnection, model: string) => `${connection.id}:${model}`;
 
@@ -60,7 +98,7 @@ export interface Picked {
 
 /** The picked model, or `null` while the workspace offers none. */
 export function usePicked(): Picked | null {
-  const { connections } = useAiSettings();
+  const { connections } = useOffered();
   const last = useSyncExternalStore(subscribe, stored, () => null);
   const offered = connections.flatMap((connection) => connection.models.map((model) => ({ id: modelId(connection, model), connection })));
   return offered.find((o) => o.id === last) ?? offered[0] ?? null;

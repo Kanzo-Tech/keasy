@@ -30,7 +30,7 @@ import {
 } from "@kanzo-tech/ui";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import type { Diagnostic, Format } from "@fossil-lang/types";
-import { $api, http, type Schemas } from "@/lib/api/client";
+import { $api, http, locationsQuery, managedStorageQuery, type Schemas } from "@/lib/api/client";
 import { Boundary, Loading } from "@/components/boundary";
 import { GraphOutput } from "@/components/graph-output";
 import { ProblemView } from "@/components/problem-view";
@@ -87,8 +87,9 @@ export function GraphStudioPage() {
 }
 
 function Loaded() {
-  const all = settled($api.useSuspenseQuery("get", "/v1/connections"));
+  const all = settled(useSuspenseQuery(locationsQuery));
   const connections = useMemo(() => storageConnections(all), [all]);
+  const managed = settled(useSuspenseQuery(managedStorageQuery));
   const formats = settled(useSuspenseQuery(checker.formatsQuery));
   const params = useSearchParams();
   const draft = params.get("draft");
@@ -104,14 +105,16 @@ function Loaded() {
   }
   const key = `${params.get("new") ?? ""}:${left}`;
   return draft ? (
-    <StoredDraft connections={connections} formats={formats} id={draft} />
+    <StoredDraft connections={connections} formats={formats} id={draft} managed={managed} />
   ) : (
-    <Opened connections={connections} formats={formats} key={key} />
+    <Opened connections={connections} formats={formats} key={key} managed={managed} />
   );
 }
 
 interface Workspace {
   connections: readonly StorageConnection[];
+  /** Where graphs land, or `null` while the workspace has nowhere. */
+  managed: Schemas["ManagedStorage"] | null;
   formats: readonly Format[];
 }
 
@@ -164,6 +167,7 @@ function Gone() {
 
 function Studio({
   connections,
+  managed,
   formats,
   draft,
   conversation,
@@ -207,7 +211,7 @@ function Studio({
 
   useEffect(() => {
     if (!draft) return;
-    store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.sink_connection, draft.folder ?? null);
+    store.restoreDraft({ script: draft.script ?? "", documents: draft.documents ?? {} }, draft.name ?? "", draft.folder ?? null);
     setSavedAs(snapshot(useGraphEditorStore.getState()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
@@ -225,18 +229,9 @@ function Studio({
     window.history.replaceState(null, "", url);
   }, [asked, conversation.id]);
 
-  // Every graph lands in a sink. With one in the workspace there is nothing to
-  // choose, so it is chosen.
-  const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
-  const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
-  const files = useCallback(() => everyFile(queryClient, sources, formats), [queryClient, sources, formats]);
-  useEffect(() => {
-    if (sinks.length === 1 && !useGraphEditorStore.getState().sinkConnectionId) {
-      store.setSinkConnectionId(sinks[0].name);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sinks]);
-  const destination = store.sinkConnectionId;
+  const files = useCallback(() => everyFile(queryClient, connections, formats), [queryClient, connections, formats]);
+  // Every graph lands in the managed storage: a draft is made there, and a stored draft is where it was made.
+  const destination = draft?.location ?? managed?.external_location ?? null;
   // A folder another graph holds is said before Build, from the graphs already listed
   // (`folderHolder`); Build's own refusal (409, `data.field` "folder") still decides a race.
   // Never the graph this screen made: once built, it is the one writing there.
@@ -275,7 +270,7 @@ function Studio({
           : nameError
             ? { reason: `Fix the ${lower(WORDS.graph)}'s name: ${nameError}`, show: () => setNaming(true) }
             : !destination
-              ? { reason: "Pick where the graph lands, in the status bar." }
+              ? { reason: "This workspace has nowhere for graphs to land yet: a workspace owner sets it in Settings › General." }
               : folderError
                 ? { reason: `Rename the ${lower(WORDS.graph)}: its folder ${folderError}`, show: () => setNaming(true) }
                 : null;
@@ -294,10 +289,7 @@ function Studio({
     if (id) {
       await http.PATCH("/v1/graphs/{id}", { params: { path: { id } }, body });
     } else {
-      if (!s.sinkConnectionId) throw new Error("Pick a destination before saving");
-      const { data: created } = await http.POST("/v1/graphs", {
-        body: { ...body, sink_connection: s.sinkConnectionId },
-      });
+      const { data: created } = await http.POST("/v1/graphs", { body });
       draftIdRef.current = created!.id;
     }
     setSavedAs(written);
@@ -355,7 +347,7 @@ function Studio({
   const buildGraph = async () => {
     if (blocker) return blocker.show?.();
     askedRef.current = true;
-    build({ name, folder, sink: destination ?? undefined, draft: submitDraft });
+    build({ name, folder, draft: submitDraft });
   };
 
   // A refusal of the name or the folder is said beside the name; the draft takes the edits again.
@@ -543,13 +535,7 @@ function Studio({
         />
         <span className="truncate">{statusOf({ building, built, saving: draftMutation.isPending, unsaved: dirty })}</span>
         <span className="ms-auto" />
-        <GraphOutput
-          folder={folder}
-          invalid={!!folderError}
-          onSink={(sink) => store.setSinkConnectionId(sink)}
-          sink={destination}
-          sinks={sinks}
-        />
+        <GraphOutput folder={folder} invalid={!!folderError} managed={managed} />
         {/* Pressing the open panel's icon again collapses the dock. */}
         <ShellDockSwitcher aria-label="Panels" onValueChange={setDock} value={dock}>
           <ShellDockItem icon={Sparkles} label="Assistant (⌘I)" value="assistant" />

@@ -18,13 +18,13 @@ export interface Sources {
 }
 
 /**
- * What `node` holds, from one listing of its folder (`/v1/connections/{name}/files`), kept after: the
+ * What `node` holds, from one listing of its folder (`/v1/external-locations/{name}/files`), kept after: the
  * one way a branch is listed, the studio's tree opening it and the assistant's menus alike.
  */
 export async function listChildren(node: SourceBranch, formats: readonly Format[]): Promise<SourceNode[]> {
   const { connection, under } = node;
   const { files } = await queryClient.fetchQuery(
-    $api.queryOptions("get", "/v1/connections/{name}/files", {
+    $api.queryOptions("get", "/v1/external-locations/{name}/files", {
       params: { path: { name: connection.name }, ...(under && { query: { prefix: under } }) },
     }),
   );
@@ -32,7 +32,7 @@ export async function listChildren(node: SourceBranch, formats: readonly Format[
 }
 
 /**
- * The tree over `connections`, each branch listed (`/v1/connections/{name}/files`) the first time it
+ * The tree over `connections`, each branch listed (`/v1/external-locations/{name}/files`) the first time it
  * is opened, as Ark's lazy tree loads it, and kept listed after. A listing that fails is that
  * branch's `problem`.
  */

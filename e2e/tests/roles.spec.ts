@@ -1,10 +1,10 @@
 import { expect, test } from "../support/fixtures";
 
 import { signIn } from "../support/auth/sign-in";
-import { ConnectionsPage } from "../support/app";
+import { ExternalDataPage } from "../support/app";
 import { api, createGraph } from "../support/stack/api";
 
-/** A connection the instance declares (infra/dev/bootstrap.json): the workspace owns it, no person. */
+/** A location the instance declares (infra/dev/bootstrap.json), read only: the workspace owns it, no person. */
 const SEEDED = "Demos";
 
 test.describe("a member with no role", () => {
@@ -16,29 +16,32 @@ test.describe("a member with no role", () => {
   });
 });
 
-test("a member asking for the workspace's storage is sent to preferences", async ({ page }) => {
-  await page.goto("/settings/storage");
+test("someone who is not an Owner, asking for the workspace's settings, is sent to their own", async ({ page }) => {
+  await page.goto("/organization/settings/general");
   await expect(page).toHaveURL(/\/settings\/preferences$/);
 });
 
-test("a member tests a seeded connection, and is shown why they may not delete it", async ({ page, env }) => {
-  const read = async () => (await api(page).GET("/v1/connections/{name}", { params: { path: { name: SEEDED } } })).data!;
+test("a member is shown why they may not test or delete a seeded location; an Owner tests it", async ({ page, env, browser, baseURL }) => {
+  const read = async (as = page) => (await api(as).GET("/v1/external-locations/{name}", { params: { path: { name: SEEDED } } })).data!;
   const before = await read();
   expect(before.owner.id).toBe("workspace");
-  expect(before.can).toEqual({ use: true, operate: true, manage: false });
+  expect(before.can).toEqual({ read_files: true, write_files: false, manage: false });
 
-  const menu = await (await ConnectionsPage.open(page, env)).actions(SEEDED);
-  expect(await menu.offered("Test")).toEqual({ enabled: true, reason: "" });
-  const remove = await menu.offered("Delete");
-  expect(remove.enabled).toBe(false);
-  expect(remove.reason).toMatch(/workspace owns this connection: only a workspace owner can change it/);
+  const menu = await (await ExternalDataPage.open(page, env)).actions(SEEDED);
+  for (const action of ["Test", "Delete"]) {
+    const offered = await menu.offered(action);
+    expect(offered.enabled, action).toBe(false);
+    expect(offered.reason).toMatch(/workspace owns this location: only a workspace owner can change it/);
+  }
 
-  await menu.choose("Test");
-  await expect(page.getByText(/^Validation (passed|failed)$/)).toBeVisible();
-  // Testing operates the connection: the report names who asked, and nobody updated it.
-  const after = await read();
-  expect(after.validation?.by?.name, "the report names the member").toBeTruthy();
+  const owner = await browser.newContext({ storageState: ".auth/owner.json", baseURL });
+  const ownerPage = await owner.newPage();
+  await api(ownerPage).POST("/v1/external-locations/{name}/test", { params: { path: { name: SEEDED } } });
+  // Testing does not change the location: the report names who asked, and nobody updated it.
+  const after = await read(ownerPage);
+  expect(after.validation?.by?.name, "the report names the Owner").toBeTruthy();
   expect(after.updated_by ?? null).toEqual(before.updated_by ?? null);
+  await owner.close();
 });
 
 test("a member runs a graph someone else owns once it is shared with them as Writer, without taking it", async ({

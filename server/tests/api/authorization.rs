@@ -7,8 +7,8 @@
 //! a graph is changed by its owner, a writer or a workspace owner — is
 //! `permissions.rs`.
 
+use crate::helpers::Direction;
 use axum::http::{Method, StatusCode};
-use keasy_server::domain::Direction;
 
 use crate::helpers::{MEMBER, ORG, OWNER, spawn_app};
 

@@ -52,6 +52,15 @@ oidc:
   # -- keasy's OIDC client, declared in the realm by kanzo-ui's auth-realm.
   clientId: keasy
 
+# -- The platform's members service (kanzo-ui `services/auth/members`), which
+# the web forwards Members, invitations and sharing to, with the person's token.
+# The deployment runs it with `MEMBERS_APPLICATION=keasy` and
+# `MEMBERS_MANAGER_ROLE=owner`.
+members:
+  # -- (string) Its base, without `/v1`, e.g. `http://auth-members.auth.svc:8091`.
+  # Empty: those pages answer 404.
+  url: ""
+
 # -- Edge in front of the web (oauth2-proxy, kanzo-ui's `auth-proxy`): it signs
 # the person in as keasy's client, keeps the session and forwards the access
 # token to the web. One proxy serves every organization.
@@ -110,9 +119,10 @@ server:
   # under `bootstrap.json` (with `bootstrapInSecret`).
   existingSecret: ""
   bootstrapInSecret: false
-  # -- Secrets and connections declared in every workspace the first time it is
-  # created (KEASY_BOOTSTRAP_FILE), as in infra/dev/bootstrap.json:
-  # `{secrets: [{name, spec: {kind: s3, ...}}], connections: [...]}`.
+  # -- Storage credentials, external locations and the managed storage declared
+  # in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as
+  # in infra/dev/bootstrap.json:
+  # `{credentials: [...], external_locations: [...], managed_storage: {...}}`.
   bootstrap: {}
   # -- The look: what goes under `branding:` in KEASY_BRANDING_FILE
   # (infra/dev/branding.example.yml: logo, theme_css, families). An invalid one
@@ -243,6 +253,7 @@ workloads:
           KEASY_OIDC_ISSUER_URL: '{{ include "keasy.issuerUrl" . }}'
           KEASY_OIDC_JWKS_URL: '{{ include "keasy.internalRealmUrl" . }}/protocol/openid-connect/certs'
           KEASY_OIDC_CLIENT_ID: '{{ .Values.oidc.clientId }}'
+          KEASY_MEMBERS_URL: '{{ .Values.members.url }}'
         # Next answers on the port as soon as it is up. Its API forward
         # refuses a request without an organization's host with a 4xx, so an
         # HTTP probe would fail on a healthy web: the library's default

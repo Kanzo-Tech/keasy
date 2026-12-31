@@ -32,11 +32,12 @@ import {
 } from "@kanzo-tech/ui";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
-import { $api, type Schemas } from "@/lib/api/client";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { $api, locationsQuery, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { builtFrom, EXAMPLES } from "@/lib/examples";
 import { STATUS } from "@/lib/graphs";
-import { filesHref, uploadables } from "@/lib/uploads";
+import { filesHref, locationHref, uploadables } from "@/lib/uploads";
 import { lower, WORDS } from "@/lib/vocabulary";
 
 interface PaletteState {
@@ -84,7 +85,7 @@ export function CommandPalette({ hotkey }: { hotkey: boolean }) {
         onOpenChange={(d) => (d.open ? openPalette() : closePalette())}
         open={open}
       >
-        <CommandDialogContent description="Jump to a graph, a connection or a page, or make something" title="Search">
+        <CommandDialogContent description="Jump to a graph, an external location or a page, or make something" title="Search">
           <div
             className="contents"
             onKeyDownCapture={(e) => {
@@ -160,11 +161,13 @@ interface Entry {
 const graphHref = (g: Schemas["Graph"]) => (g.status === "completed" ? `/graphs/${g.id}/discover` : `/graphs/${g.id}`);
 
 function useEntries(): Entry[] {
-  const member = useSession().can("member");
+  const { can } = useSession();
+  const member = can("member");
+  const owner = can("owner");
   const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
-  const connections = settled($api.useSuspenseQuery("get", "/v1/connections"));
+  const locations = settled(useSuspenseQuery(locationsQuery));
   return useMemo(() => {
-    const uploads = uploadables(connections);
+    const uploads = uploadables(locations);
     // One entry a name: the newest graph of that name is the one meant.
     const seen = new Set<string>();
     const latest = graphs.filter((g) => {
@@ -195,12 +198,12 @@ function useEntries(): Entry[] {
           keywords: `${example.connection} ${example.blurb}`,
         };
       }),
-      ...connections.map<Entry>((c) => ({
-        value: `connection:${c.name}`,
-        label: `@${c.name}`,
-        detail: c.target.direction === "source" ? "Source" : WORDS.output,
-        group: "Connections",
-        to: { href: `/connections/${encodeURIComponent(c.name)}` },
+      ...locations.map<Entry>((l) => ({
+        value: `location:${l.name}`,
+        label: `@${l.name}`,
+        detail: l.managed ? WORDS.output : undefined,
+        group: "External data",
+        to: { href: locationHref(l.name) },
         icon: Database,
       })),
       ...(member
@@ -215,15 +218,17 @@ function useEntries(): Entry[] {
               to: uploads.length === 1 ? { href: filesHref(uploads[0]!.name) } : { page: UPLOAD_FILES },
               icon: Upload,
             },
-            { value: "new:connection", label: "New connection", group: "Create", to: { href: "/connections/new" }, icon: Plus },
           ]
+        : []),
+      ...(owner
+        ? [{ value: "new:location", label: "New external location", group: "Create", to: { href: "/external-data/new" }, icon: Plus }]
         : []),
       go("Dashboard", "/", House),
       go(WORDS.graphs, "/graphs", Network),
-      go("Connections", "/connections", Database),
+      go("External data", "/external-data", Database),
       go("Settings", "/settings", Settings),
     ];
-  }, [graphs, connections, member]);
+  }, [graphs, locations, member, owner]);
 }
 
 function Palette({ close }: { close: () => void }) {
@@ -253,7 +258,7 @@ function Palette({ close }: { close: () => void }) {
         router.push(picked.to.href);
       }}
     >
-      <CommandInput placeholder="Search graphs, connections, pages…" />
+      <CommandInput placeholder="Search graphs, external data, pages…" />
       <CommandContent>
         <CommandEmpty>No results found.</CommandEmpty>
         <CommandList>
@@ -283,7 +288,7 @@ function Palette({ close }: { close: () => void }) {
   );
 }
 
-/** *Upload files*: the connections that accept them; files are uploaded in the one picked, in its Files tab. */
+/** *Upload files*: the locations that accept them; files are uploaded in the one picked, in its Files tab. */
 function UploadFiles() {
   return (
     <PalettePage id={UPLOAD_FILES} title="Upload files">
@@ -300,16 +305,15 @@ function UploadFiles() {
   );
 }
 
-const TURN_ON = { value: "turn-on", label: "Turn on uploads in a connection", href: "/connections" };
+const TURN_ON = { value: "turn-on", label: "Give Members write access to a location", href: "/external-data" };
 
 function UploadTargets() {
   const router = useRouter();
   const owner = useSession().can("owner");
-  const connections = settled($api.useSuspenseQuery("get", "/v1/connections"));
+  const locations = settled(useSuspenseQuery(locationsQuery));
   const targets = useMemo(
-    () =>
-      uploadables(connections).map((c) => ({ value: c.name, label: `@${c.name}`, href: filesHref(c.name), url: c.target.url })),
-    [connections],
+    () => uploadables(locations).map((l) => ({ value: l.name, label: `@${l.name}`, href: filesHref(l.name), url: l.url })),
+    [locations],
   );
   const [text, setText] = useState("");
   const found = useMemo(() => {
@@ -331,7 +335,7 @@ function UploadTargets() {
         router.push(picked.href);
       }}
     >
-      <PaletteInput placeholder={targets.length > 0 || found.length > 0 ? "Upload to…" : "No connection accepts uploads yet"} />
+      <PaletteInput placeholder={targets.length > 0 || found.length > 0 ? "Upload to…" : "No location accepts uploads yet"} />
       {(targets.length > 0 || found.length > 0) && (
         <CommandContent>
           <CommandEmpty>No results found.</CommandEmpty>

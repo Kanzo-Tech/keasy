@@ -1,12 +1,5 @@
-import {
-  Archive,
-  Database,
-  House,
-  Network,
-  Settings,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { Database, House, Network, Settings, type LucideIcon } from "lucide-react";
+import { SETTINGS } from "@/lib/settings";
 import { lower, WORDS } from "@/lib/vocabulary";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -38,26 +31,31 @@ const ROUTES: Record<string, RouteDef> = {
   "/graphs":                        { name: WORDS.graphs, icon: Network, sidebar: true },
   "/graphs/new":                    { name: `New ${lower(WORDS.graph)}`, immersive: true },
   "/graphs/new/import":             { name: `Import RDF` },
-  "/connections":                 { name: "Connections", icon: Database, sidebar: true },
-  "/connections/new":             { name: "New connection" },
-  // Settings (not in main sidebar — reached via the user menu)
+  "/external-data":               { name: "External data", icon: Database, sidebar: true },
+  "/external-data/new":           { name: "New external location" },
+  // Settings (not in main sidebar — reached via the user menu); its sections are `lib/settings.ts`'s.
   "/settings":                    { name: "Settings", icon: Settings },
-  "/settings/preferences":        { name: "Preferences" },
-  "/settings/security":           { name: "Security" },
-  "/settings/ai":                 { name: "Models" },
-  "/settings/storage":            { name: "Workspace storage", icon: Archive },
-  "/settings/members":            { name: "Members", icon: Users },
+  "/settings/models/new":         { name: "Add your model" },
+  "/organization/settings":       { name: "Workspace settings", icon: Settings },
+  "/organization/settings/models/new":       { name: "Add model" },
+  "/organization/settings/members/invite":   { name: "Invite" },
+  "/organization/settings/credentials/new":  { name: "New credential" },
+  ...Object.fromEntries(SETTINGS.map((s) => [s.href, { name: s.label }])),
 };
 
 /**
  * Routes with a dynamic segment: the name shown until the label resolves, and
  * what to resolve it from. Static routes win, so `/graphs/new` is not a graph.
- * A connection is keyed by its name, so the segment is it.
+ * An external location is keyed by its name, so the segment is it.
  */
 const DYNAMIC: { pattern: RegExp; name: string | ((id: string) => string); label?: (id: string) => CrumbLabel; immersive?: true }[] = [
   { pattern: /^\/graphs\/([^/]+)$/, name: WORDS.graph, label: (id) => ({ kind: "graph", id }) },
   { pattern: /^\/graphs\/[^/]+\/discover$/, name: WORDS.explore, immersive: true },
-  { pattern: /^\/connections\/([^/]+)$/, name: (name) => name },
+  { pattern: /^\/graphs\/[^/]+\/access$/, name: "Access" },
+  { pattern: /^\/graphs\/[^/]+\/share$/, name: "Add people" },
+  { pattern: /^\/external-data\/([^/]+)$/, name: (name) => name },
+  { pattern: /^\/organization\/settings\/models\/[^/]+$/, name: "Edit model" },
+  { pattern: /^\/settings\/models\/[^/]+$/, name: "Edit model" },
 ];
 
 // ── Derived ──────────────────────────────────────────────────────────────────

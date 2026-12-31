@@ -1,33 +1,36 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
+use crate::helpers::Direction;
 use crate::helpers::{MEMBER, OWNER, spawn_app};
-use keasy_server::domain::Direction;
 
-/// A graph needs a destination, and it must be the sink.
+/// A graph lands under the managed storage, and a workspace with none set
+/// refuses it.
 #[tokio::test]
-async fn a_graph_goes_to_the_sink_or_is_refused() {
+async fn a_graph_goes_to_the_managed_storage_or_is_refused() {
     let app = spawn_app().await;
     let member = app.token(MEMBER);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
 
-    let create = |sink: Option<&str>| {
-        let mut body = json!({ "script": "x" });
-        if let Some(sink) = sink {
-            body["sink_connection"] = json!(sink);
-        }
-        app.send(Method::POST, "/v1/graphs", &member, body)
+    let create = || {
+        app.send(
+            Method::POST,
+            "/v1/graphs",
+            &member,
+            json!({ "script": "x" }),
+        )
     };
-
-    assert_eq!(create(None).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-    let (status, body) = create(Some("source")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["code"], "graph/invalid-destination");
-    assert_eq!(create(Some("gone")).await.0, StatusCode::BAD_REQUEST);
-    let (status, graph) = create(Some("sink")).await;
-    assert_eq!(status, StatusCode::CREATED);
-    assert_eq!(graph["sink_connection"], json!("sink"));
+    let (status, graph) = create().await;
+    assert_eq!(status, StatusCode::CREATED, "{graph}");
+    assert_eq!(graph["location"], json!("sink"));
+    app.execute("UPDATE workspaces SET managed_location = NULL", &[])
+        .await;
+    let (status, body) = create().await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("graph/no-managed-storage"))
+    );
 }
 
 /// The work in a workspace is shared to read: every member lists and reads a
@@ -44,12 +47,7 @@ async fn a_graph_is_read_by_every_member_and_changed_by_its_writers() {
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     assert_eq!(
         (&graph["can"], &graph["access"]),
@@ -157,7 +155,7 @@ async fn a_graph_writes_to_a_folder_of_its_own() {
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let draft = |folder: Option<&str>| {
-        let mut body = json!({ "script": "x", "sink_connection": "sink" });
+        let mut body = json!({ "script": "x" });
         if let Some(folder) = folder {
             body["folder"] = json!(folder);
         }
@@ -259,12 +257,7 @@ async fn a_graph_keeps_one_dashboard() {
     let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     let path = format!("/v1/graphs/{}/dashboard", graph["id"].as_str().unwrap());
 
@@ -323,12 +316,7 @@ async fn a_graph_keeps_one_shapes_graph_of_rules() {
     let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     let path = format!("/v1/graphs/{}/rules", graph["id"].as_str().unwrap());
 
@@ -503,7 +491,7 @@ async fn a_misspelled_name_is_refused_on_its_field() {
                 Method::POST,
                 "/v1/graphs",
                 &member,
-                json!({ "script": "x", "sink_connection": "sink", "name": name }),
+                json!({ "script": "x", "name": name }),
             )
             .await;
         assert_eq!(
@@ -526,7 +514,7 @@ async fn a_misspelled_name_is_refused_on_its_field() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink", "name": "People" }),
+            json!({ "script": "x", "name": "People" }),
         )
         .await;
     assert_eq!(draft["name"], "People");
@@ -553,7 +541,7 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink" }),
+            json!({ "script": "x" }),
         )
         .await;
     let id = draft["id"].as_str().unwrap().to_string();
@@ -629,12 +617,11 @@ async fn submitting_onto_a_taken_folder_leaves_the_draft() {
     let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let create = |body: serde_json::Value| app.send(Method::POST, "/v1/graphs", &member, body);
-    let (_, held) =
-        create(json!({ "script": "x", "sink_connection": "sink", "folder": "people" })).await;
+    let (_, held) = create(json!({ "script": "x", "folder": "people" })).await;
     let held = format!("/v1/graphs/{}/submit", held["id"].as_str().unwrap());
     app.send(Method::POST, &held, &member, json!({})).await;
     let (_, draft) = create(json!({
-        "script": "x", "sink_connection": "sink", "name": "Mine",
+        "script": "x", "name": "Mine",
     }))
     .await;
     let path = format!("/v1/graphs/{}", draft["id"].as_str().unwrap());
@@ -723,7 +710,7 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
             Method::POST,
             "/v1/graphs",
             &mine,
-            json!({ "script": "x", "sink_connection": "sink", "folder": "f" }),
+            json!({ "script": "x", "folder": "f" }),
         )
         .await;
     assert_eq!(
@@ -935,21 +922,15 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
         json!({ "files": ["@cpi/data/graph.ttl", "@cpi/more.nt"], "names": { "Phase": "Stage" } });
 
     for (body, field) in [
-        (json!({ "sink_connection": "sink" }), "script"),
+        (json!({}), "script"),
+        (json!({ "script": "x", "import": import }), "script"),
+        (json!({ "import": { "files": [] } }), "import"),
         (
-            json!({ "script": "x", "import": import, "sink_connection": "sink" }),
-            "script",
-        ),
-        (
-            json!({ "import": { "files": [] }, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["cpi/graph.ttl"] } }),
             "import",
         ),
         (
-            json!({ "import": { "files": ["cpi/graph.ttl"] }, "sink_connection": "sink" }),
-            "import",
-        ),
-        (
-            json!({ "import": { "files": ["@cpi/graph.csv"] }, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["@cpi/graph.csv"] } }),
             "import",
         ),
     ] {
@@ -968,7 +949,7 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "import": import, "sink_connection": "sink", "folder": "cpi" }),
+            json!({ "import": import, "folder": "cpi" }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{draft}");
@@ -1052,7 +1033,7 @@ async fn a_program_keeps_its_documents_beside_it() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "import": { "files": ["@cpi/graph.ttl"] }, "documents": documents, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["@cpi/graph.ttl"] }, "documents": documents }),
         )
         .await;
     assert_eq!(
@@ -1066,7 +1047,7 @@ async fn a_program_keeps_its_documents_beside_it() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "documents": documents, "sink_connection": "sink" }),
+            json!({ "script": "x", "documents": documents }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{draft}");

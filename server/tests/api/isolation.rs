@@ -1,8 +1,8 @@
 //! One server, every workspace: the path names which, the token admits the
 //! caller there, and nothing of one workspace is seen from another (#235, #241).
 
+use crate::helpers::Direction;
 use axum::http::{Method, StatusCode};
-use keasy_server::domain::Direction;
 use serde_json::json;
 
 use crate::helpers::{MEMBER, TestApp, good, mint, org_id, spawn_app};
@@ -49,7 +49,7 @@ async fn a_person_in_two_organizations_sees_each_workspace_apart() {
     assert_eq!(listed, json!([]), "acme's graph is not globex's");
     let (status, _) = get(&app, "globex", &format!("/v1/graphs/{id}"), &both).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "nor is it found by id there");
-    let (_, connections) = get(&app, "globex", "/v1/connections", &both).await;
+    let (_, connections) = get(&app, "globex", "/v1/external-locations", &both).await;
     assert!(
         connections
             .as_array()

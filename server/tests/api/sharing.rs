@@ -3,8 +3,8 @@
 //! owner allows outside collaborators (#238). What a guest sees is what was
 //! shared with them and nothing else.
 
+use crate::helpers::Direction;
 use axum::http::{Method, StatusCode};
-use keasy_server::domain::Direction;
 use serde_json::json;
 
 use crate::helpers::{MEMBER, OWNER, spawn_app};
@@ -55,7 +55,11 @@ async fn a_guest_sees_only_what_was_shared_with_them_and_only_to_read() {
     );
     let (status, _) = app.run(&guest, &shared).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    for path in ["/v1/connections", "/v1/workspace", "/v1/ai/connections"] {
+    for path in [
+        "/v1/external-locations",
+        "/v1/workspace",
+        "/v1/ai/connections",
+    ] {
         assert_eq!(
             app.answer(Method::GET, path, Some(&guest)).await,
             (StatusCode::FORBIDDEN, Some("rbac/no-membership".to_owned())),
@@ -201,7 +205,7 @@ async fn the_workspace_default_is_what_a_member_holds_on_an_unshared_graph() {
             Method::POST,
             "/v1/graphs",
             &theirs,
-            json!({ "script": "x", "sink_connection": "sink" }),
+            json!({ "script": "x" }),
         )
         .await;
     assert_eq!(

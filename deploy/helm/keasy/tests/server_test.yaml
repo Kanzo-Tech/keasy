@@ -165,3 +165,14 @@ tests:
           content:
             name: SERVER_SUBJECT
             value: system:serviceaccount:NAMESPACE:t-keasy-server
+
+  - it: forwards the people pages to the platform's members service
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: web
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_MEMBERS_URL
+            value: http://auth-members.auth.svc:8091

@@ -24,7 +24,8 @@ import {
 } from "@kanzo-tech/ui";
 import { type ColumnDef, DataTableContent, DataTableRoot, useDataTable } from "@kanzo-tech/ui/table";
 import { engine } from "@kanzo-tech/mosaic/engine";
-import { $api, http, invalidate } from "@/lib/api/client";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { http, invalidate, locationsQuery, managedStorageQuery } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { storageConnections } from "@/lib/connections";
 import { toastError } from "@/lib/errors";
@@ -47,17 +48,16 @@ interface Picked {
 
 /**
  * *Import RDF*: a graph from RDF files as they are, with no program (`lib/rdf/import.ts`). The person
- * adds files from a connection, and each change reads them again, which is what lets *Build graph*
+ * adds files from an external location, and each change reads them again, which is what lets *Build graph*
  * go: the graph is created, submitted and run here, as the assistant's build is, and the graph page
  * takes over while it writes.
  */
 export function ImportPage() {
   const router = useRouter();
-  const all = settled($api.useSuspenseQuery("get", "/v1/connections"));
-  const connections = useMemo(() => storageConnections(all), [all]);
-  const sources = useMemo(() => connections.filter((c) => c.direction !== "sink"), [connections]);
-  const sinks = useMemo(() => connections.filter((c) => c.direction === "sink"), [connections]);
-  // Arrived from a connection just made: Add from a connection opens on its files.
+  const all = settled(useSuspenseQuery(locationsQuery));
+  const sources = useMemo(() => storageConnections(all), [all]);
+  const managed = settled(useSuspenseQuery(managedStorageQuery));
+  // Arrived from a location just made: Add from a location opens on its files.
   const opening = useSearchParams().get("connection") ?? undefined;
 
   const [name, setName] = useState("");
@@ -78,8 +78,6 @@ export function ImportPage() {
   const stem = files[0]?.split("/").pop()?.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") ?? "";
   const suggested = stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "Imported graph";
   const graphName = name.trim() || suggested;
-  const [chosen, setChosen] = useState<string | null>(null);
-  const sink = chosen ?? sinks[0]?.name ?? null;
   const folder = freshFolder(graphName, () => tail);
 
   const toggle = useCallback(
@@ -115,12 +113,11 @@ export function ImportPage() {
   const build = async () => {
     setBusy("building");
     try {
-      if (!sink) throw new Error("There is no connection to write the graph to. Add one under Connections.");
-      const asked = JSON.stringify([key, graphName, folder, sink]);
+      const asked = JSON.stringify([key, graphName, folder]);
       let id = made.current?.for === asked ? made.current.id : undefined;
       if (!id) {
         const { data: draft } = await http.POST("/v1/graphs", {
-          body: { import: { files }, name: graphName, folder, sink_connection: sink },
+          body: { import: { files }, name: graphName, folder },
         });
         id = draft!.id;
         made.current = { id, for: asked };
@@ -212,8 +209,8 @@ export function ImportPage() {
                     <h3>No files yet</h3>
                   </EmptyTitle>
                   <EmptyDescription>
-                    Add the RDF files the graph is made of, from a connection. To bring files from your computer, upload them first in
-                    the connection&apos;s Files tab.
+                    Add the RDF files the graph is made of, from an external location. To bring files from your computer, upload them first in
+                    the location&apos;s Files tab.
                   </EmptyDescription>
                 </EmptyHeader>
               </EmptyRoot>
@@ -247,7 +244,7 @@ export function ImportPage() {
             </>
           )}
         </span>
-        <GraphOutput folder={folder} onSink={setChosen} sink={sink} sinks={sinks} />
+        <GraphOutput folder={folder} managed={managed} />
       </ShellFooter>
     </div>
   );

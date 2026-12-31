@@ -76,6 +76,12 @@ function contentSecurityPolicy(): Record<string, string[]> {
   };
 }
 
+/** The members API's routes for `organization`, from `KEASY_MEMBERS_URL` (`http://auth-members:8091`). */
+function membersOf(organization: string): string | undefined {
+  const base = process.env.KEASY_MEMBERS_URL?.trim().replace(/\/+$/, "");
+  return base ? `${base}/v1/organizations/${encodeURIComponent(organization)}` : undefined;
+}
+
 export const auth = kanzoAuth(() => ({
   issuer: issuer(),
   clientId: required("KEASY_OIDC_CLIENT_ID"),
@@ -85,9 +91,12 @@ export const auth = kanzoAuth(() => ({
   problemPage: PROBLEM_PAGE,
   csp: contentSecurityPolicy(),
   // Each organization's own server. The spec's paths already start with `/v1`, so the forward
-  // strips `/api` only; a host that addresses no organization reaches none (404).
+  // strips `/api` only; a host that addresses no organization reaches none (404) —
+  // and the organization's members — kanzo-ui's members API, which keasy's server never fronts —
+  // under the longer mount, which wins. Unset, the members screens answer 404 and say so.
   apis: {
     "/api": { target: (organization) => organization && serverOf(organization) },
+    "/api/organization": { target: (organization) => organization && membersOf(organization) },
   },
 }));
 

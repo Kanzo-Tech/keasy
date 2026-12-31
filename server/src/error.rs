@@ -153,7 +153,7 @@ impl Refusal {
 
     /// A storage location that would share a prefix with `dependents`.
     pub fn overlaps(message: impl Into<String>, dependents: Vec<String>) -> Self {
-        Self::about(ServerCode::ConnectionOverlaps, message, dependents)
+        Self::about(ServerCode::LocationOverlaps, message, dependents)
     }
 
     /// A probe ran and did not pass: the store or provider answered, and did

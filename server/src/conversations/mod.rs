@@ -97,7 +97,7 @@ mod tests {
         let db = scratch::open().await;
         let acme = scratch::workspace(&db, "acme").await;
         let mut tx = scratch::tx(&db, acme, "u-1").await;
-        crate::connections::persistence::tests::seed_sink(&mut tx, "sink").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
         let new = Authorized::new(Kind::Conversation);
         let id = "0b0e7c1e-6c4f-4d0a-9d55-3f1d2c4b5a69";
         let started = save(
@@ -127,7 +127,7 @@ mod tests {
             conversation: Some(id.into()),
             ..Graph::new(
                 None,
-                "sink".into(),
+                ("sink".into(), String::new()),
                 None,
                 crate::domain::Recipe::Program("x".into()),
                 ana(),

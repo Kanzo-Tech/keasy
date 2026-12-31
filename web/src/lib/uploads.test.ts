@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { filesHref, folderOf, listedIn, uploadables } from "./uploads";
-import type { Connection } from "./connections";
+import type { ExternalLocation } from "./connections";
 
-const uploads = { name: "Uploads", target: { url: "s3://lake/uploads/" } };
+const uploads = { name: "Uploads", url: "s3://lake/uploads/" };
 
 describe("uploads", () => {
   it("writes a folder with one trailing slash, or none for the top", () => {
@@ -29,14 +29,15 @@ describe("uploads", () => {
     ]);
   });
 
-  it("offers only the sources that accept uploads", () => {
-    const of = (name: string, direction: "source" | "sink", accepts: boolean) =>
-      ({ name, target: { url: "s3://lake/", direction, uploads: accepts } }) as unknown as Connection;
-    expect(uploadables([of("a", "source", true), of("b", "source", false), of("c", "sink", true)]).map((c) => c.name)).toEqual(["a"]);
+  it("offers only the locations the caller writes files into, never the managed storage", () => {
+    const of = (name: string, write_files: boolean, more: Partial<ExternalLocation> = {}) =>
+      ({ name, url: "s3://lake/", read_only: false, managed: false, can: { read_files: true, write_files, manage: false }, ...more }) as ExternalLocation;
+    const offered = uploadables([of("a", true), of("b", false), of("c", true, { managed: true }), of("d", true, { read_only: true })]);
+    expect(offered.map((c) => c.name)).toEqual(["a"]);
   });
 
   it("opens a connection's Files tab on a folder", () => {
-    expect(filesHref("My data")).toBe("/connections/My%20data?tab=files");
-    expect(filesHref("Uploads", "2026/")).toBe("/connections/Uploads?tab=files&folder=2026%2F");
+    expect(filesHref("My data")).toBe("/external-data/My%20data?tab=files");
+    expect(filesHref("Uploads", "2026/")).toBe("/external-data/Uploads?tab=files&folder=2026%2F");
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { SectionDescription, SectionHeader, SectionTitle, SectionTitleGroup } from "@kanzo-tech/ui";
+import { SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { PageTitle } from "@/components/page-title";
 import { EditorHeader, type EditorName } from "@/app/(main)/(chrome)/(member)/_parts/editor-header";
 
 /**
@@ -40,15 +41,12 @@ export function MakeScreen({
         {actions}
       </EditorHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex w-full flex-col gap-8 p-6">
-          <SectionHeader>
-            <SectionTitleGroup>
-              <SectionTitle level={1}>{title}</SectionTitle>
-              <SectionDescription>{description}</SectionDescription>
-            </SectionTitleGroup>
-          </SectionHeader>
-          {children}
-        </div>
+        <SectionRoot fill={false}>
+          <PageTitle description={description} title={title} />
+          <SectionBody className="gap-8" scale="page">
+            {children}
+          </SectionBody>
+        </SectionRoot>
       </div>
     </form>
   );

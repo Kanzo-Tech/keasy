@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { KeyRound, Sparkles } from "lucide-react";
-import { Badge, MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { Badge, MenuItem } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Where } from "@/components/ai-where";
@@ -10,7 +10,7 @@ import { Boundary, Loading } from "@/components/boundary";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { nameColumn } from "@/components/resource-columns";
 import { ResourceTable } from "@/components/resource-list";
-import { SettingsTitle } from "@/components/settings-frame";
+import { SettingsPage } from "@/components/settings-frame";
 import { $api } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { type AiConnection, AI_PROVIDERS, providerOf, useAiSettings } from "@/lib/ai";
@@ -31,27 +31,25 @@ export default function PersonalModelsPage() {
   const workspace = useBranding().name;
   const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description={
-          allowed
-            ? `${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`
-            : `${workspace}'s models are yours to use with nothing to set up. ${workspace} uses its own models only, so a key of yours is not taken here.`
+    <SettingsPage
+      description={
+        allowed
+          ? `${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`
+          : `${workspace}'s models are yours to use with nothing to set up. ${workspace} uses its own models only, so a key of yours is not taken here.`
+      }
+      title="Models"
+      table
+    >
+      <Boundary
+        fallback={
+          <Loading>
+            <Models allowed={allowed} loading rows={[]} workspace={workspace} />
+          </Loading>
         }
-        title="Models"
-      />
-      <SectionBody className="overflow-hidden" scale="page">
-        <Boundary
-          fallback={
-            <Loading>
-              <Models allowed={allowed} loading rows={[]} workspace={workspace} />
-            </Loading>
-          }
-        >
-          <Listed allowed={allowed} workspace={workspace} />
-        </Boundary>
-      </SectionBody>
-    </SectionRoot>
+      >
+        <Listed allowed={allowed} workspace={workspace} />
+      </Boundary>
+    </SettingsPage>
   );
 }
 
@@ -65,7 +63,17 @@ function Listed({ workspace, allowed }: { workspace: string; allowed: boolean })
   return <Models allowed={allowed} rows={rows} workspace={workspace} />;
 }
 
-function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace: string; allowed: boolean; loading?: boolean }) {
+function Models({
+  rows,
+  workspace,
+  allowed,
+  loading,
+}: {
+  rows: Row[];
+  workspace: string;
+  allowed: boolean;
+  loading?: boolean;
+}) {
   const router = useRouter();
   const [deleting, setDeleting] = useState<Row | null>(null);
   const { mutate: remove } = $api.useMutation("delete", "/v1/me/ai/connections/{id}", {
@@ -121,7 +129,9 @@ function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace:
     <>
       <ResourceTable
         columns={columns}
-        create={allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined}
+        create={
+          allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined
+        }
         empty={{
           icon: <Sparkles />,
           title: "No models",

@@ -23,13 +23,10 @@ import {
   RadioGroupCard,
   RadioGroupIndicator,
   RadioGroupText,
-  SectionDescription,
-  Switch,
-  SectionHeader,
-  SectionIcon,
-  SectionTitle,
-  SectionTitleGroup,
+  SectionBody,
+  SectionRoot,
   Spinner,
+  Switch,
 } from "@kanzo-tech/ui";
 import { CircleCheck, FileInput, FolderOpen, Plus } from "lucide-react";
 import { Icon, type IconifyIcon } from "@iconify/react";
@@ -44,6 +41,7 @@ import { type Cloud, credentialIdentity } from "@/lib/credentials";
 import { locationHref } from "@/lib/uploads";
 import { nameProblem } from "@/lib/resource-name";
 import { lower, WORDS } from "@/lib/vocabulary";
+import { PageTitle } from "@/components/page-title";
 import { ProblemView } from "@/components/problem-view";
 import { Boundary, Loading } from "@/components/boundary";
 import { settled } from "@/lib/api/settled";
@@ -199,154 +197,149 @@ function NewLocation() {
       </EditorHeader>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex w-full flex-col gap-8 p-6">
-          <SectionHeader>
-            <SectionTitleGroup>
-              <SectionTitle level={1}>Create an external location</SectionTitle>
-              <SectionDescription>
-                A path in your organization&apos;s storage that graphs read RDF, CSV and JSON files from. keasy reaches
-                it through a storage credential, so there are no keys to enter. Workspace members can read its files
-                once it is created.
-              </SectionDescription>
-            </SectionTitleGroup>
-          </SectionHeader>
+        <SectionRoot fill={false}>
+          <PageTitle
+            description="A path in your organization's storage that graphs read RDF, CSV and JSON files from. keasy reaches it through a storage credential, so there are no keys to enter. Workspace members can read its files once it is created."
+            title="Create an external location"
+          />
+          <SectionBody className="gap-8" scale="page">
+            {credentials.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                There is no storage credential yet. <Link href={`${WORKSPACE_SETTINGS}/credentials/new`}>Add one</Link>{" "}
+                in Settings › Credentials first.
+              </p>
+            ) : (
+              <RadioGroup
+                aria-label="Storage credential"
+                columns={3}
+                onValueChange={({ value }) => {
+                  const picked = credentials.find((c) => c.name === value);
+                  if (picked) pick(picked);
+                }}
+                value={credential?.name ?? null}
+              >
+                {credentials.map((c) => (
+                  <RadioGroupCard className="flex-col items-start gap-3 p-4" key={c.name} value={c.name}>
+                    <div className="flex w-full items-start justify-between">
+                      <Icon aria-hidden className="size-8" icon={PROVIDERS[c.cloud].logo} ssr />
+                      <RadioGroupIndicator />
+                    </div>
+                    <div className="flex min-w-0 max-w-full flex-col gap-0.5">
+                      <RadioGroupText className="font-medium">{c.name}</RadioGroupText>
+                      <span className="truncate font-mono text-muted-foreground text-xs">{credentialIdentity(c)}</span>
+                    </div>
+                  </RadioGroupCard>
+                ))}
+              </RadioGroup>
+            )}
 
-          {credentials.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              There is no storage credential yet. <Link href={`${WORKSPACE_SETTINGS}/credentials/new`}>Add one</Link> in
-              Settings › Credentials first.
-            </p>
-          ) : (
-            <RadioGroup
-              aria-label="Storage credential"
-              columns={3}
-              onValueChange={({ value }) => {
-                const picked = credentials.find((c) => c.name === value);
-                if (picked) pick(picked);
-              }}
-              value={credential?.name ?? null}
-            >
-              {credentials.map((c) => (
-                <RadioGroupCard className="flex-col items-start gap-3 p-4" key={c.name} value={c.name}>
-                  <div className="flex w-full items-start justify-between">
-                    <Icon aria-hidden className="size-8" icon={PROVIDERS[c.cloud].logo} ssr />
-                    <RadioGroupIndicator />
-                  </div>
-                  <div className="flex min-w-0 max-w-full flex-col gap-0.5">
-                    <RadioGroupText className="font-medium">{c.name}</RadioGroupText>
-                    <span className="truncate font-mono text-muted-foreground text-xs">{credentialIdentity(c)}</span>
-                  </div>
-                </RadioGroupCard>
-              ))}
-            </RadioGroup>
-          )}
-
-          {place && provider && (
-            <div className="flex flex-col gap-4">
-              <FieldGroup columns={2}>
-                {place.provider === "azure" && (
+            {place && provider && (
+              <div className="flex flex-col gap-4">
+                <FieldGroup columns={2}>
+                  {place.provider === "azure" && (
+                    <Field required>
+                      <FieldLabel>
+                        Storage account
+                        <FieldRequiredIndicator />
+                      </FieldLabel>
+                      <Input
+                        autoComplete="off"
+                        autoFocus={!place.account}
+                        className="font-mono"
+                        onChange={(event) => edit({ ...place, account: event.target.value })}
+                        placeholder="mycompanydata"
+                        value={place.account}
+                      />
+                    </Field>
+                  )}
                   <Field required>
                     <FieldLabel>
-                      Storage account
+                      {place.provider === "azure" ? "Container" : "Bucket"}
                       <FieldRequiredIndicator />
                     </FieldLabel>
                     <Input
                       autoComplete="off"
-                      autoFocus={!place.account}
+                      autoFocus={!place.bucket && place.provider !== "azure"}
                       className="font-mono"
-                      onChange={(event) => edit({ ...place, account: event.target.value })}
-                      placeholder="mycompanydata"
-                      value={place.account}
+                      onChange={(event) => {
+                        const [bucket = "", ...rest] = event.target.value.split("/");
+                        if (!rest.length) return edit({ ...place, bucket });
+                        edit({ ...place, bucket, prefix: rest.join("/") });
+                        folder.current?.focus();
+                      }}
+                      onPaste={(event) => {
+                        const pasted = parsePlace(event.clipboardData.getData("text"));
+                        if (!pasted) return;
+                        event.preventDefault();
+                        edit(pasted);
+                      }}
+                      placeholder={place.provider === "azure" ? "raw" : "my-bucket"}
+                      value={place.bucket}
                     />
                   </Field>
+                  <Field className={place.provider === "azure" ? "col-span-full" : undefined}>
+                    <FieldLabel>Folder</FieldLabel>
+                    <Input
+                      autoComplete="off"
+                      autoFocus={!!place.bucket}
+                      ref={folder}
+                      className="font-mono"
+                      onChange={(event) => edit({ ...place, prefix: event.target.value })}
+                      placeholder="datasets/people/"
+                      value={place.prefix}
+                    />
+                  </Field>
+                </FieldGroup>
+                <p className="text-muted-foreground text-xs">
+                  Paste a URL into {place.provider === "azure" ? "Container" : "Bucket"} to fill in the rest, such as{" "}
+                  <code className="font-mono">{provider.scheme}…</code> or a link from the {provider.console}. Leave
+                  Folder empty for the whole {place.provider === "azure" ? "container" : "bucket"}.
+                </p>
+
+                <Item variant="outline">
+                  <ItemContent>
+                    <ItemTitle>Read only</ItemTitle>
+                    <ItemDescription>
+                      Nobody writes files under it: no uploads, and it cannot be the managed storage.
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Switch
+                      aria-label="Read only"
+                      checked={readOnly}
+                      onCheckedChange={({ checked }) => {
+                        reset();
+                        setReadOnly(checked);
+                      }}
+                    />
+                  </ItemActions>
+                </Item>
+
+                {url && (
+                  <DataList variant="muted">
+                    <DataListItem>
+                      <DataListItemLabel>URL</DataListItemLabel>
+                      <DataListItemValue className="break-all font-mono">{url}</DataListItemValue>
+                    </DataListItem>
+                    <DataListItem>
+                      <DataListItemLabel>Programs read</DataListItemLabel>
+                      <DataListItemValue className="break-all font-mono">@{sentName}/…</DataListItemValue>
+                    </DataListItem>
+                  </DataList>
                 )}
-                <Field required>
-                  <FieldLabel>
-                    {place.provider === "azure" ? "Container" : "Bucket"}
-                    <FieldRequiredIndicator />
-                  </FieldLabel>
-                  <Input
-                    autoComplete="off"
-                    autoFocus={!place.bucket && place.provider !== "azure"}
-                    className="font-mono"
-                    onChange={(event) => {
-                      const [bucket = "", ...rest] = event.target.value.split("/");
-                      if (!rest.length) return edit({ ...place, bucket });
-                      edit({ ...place, bucket, prefix: rest.join("/") });
-                      folder.current?.focus();
-                    }}
-                    onPaste={(event) => {
-                      const pasted = parsePlace(event.clipboardData.getData("text"));
-                      if (!pasted) return;
-                      event.preventDefault();
-                      edit(pasted);
-                    }}
-                    placeholder={place.provider === "azure" ? "raw" : "my-bucket"}
-                    value={place.bucket}
-                  />
-                </Field>
-                <Field className={place.provider === "azure" ? "col-span-full" : undefined}>
-                  <FieldLabel>Folder</FieldLabel>
-                  <Input
-                    autoComplete="off"
-                    autoFocus={!!place.bucket}
-                    ref={folder}
-                    className="font-mono"
-                    onChange={(event) => edit({ ...place, prefix: event.target.value })}
-                    placeholder="datasets/people/"
-                    value={place.prefix}
-                  />
-                </Field>
-              </FieldGroup>
-              <p className="text-muted-foreground text-xs">
-                Paste a URL into {place.provider === "azure" ? "Container" : "Bucket"} to fill in the rest, such as{" "}
-                <code className="font-mono">{provider.scheme}…</code> or a link from the {provider.console}. Leave
-                Folder empty for the whole {place.provider === "azure" ? "container" : "bucket"}.
+              </div>
+            )}
+
+            {problem && <p className="text-destructive text-sm">{problem}</p>}
+            {test.data && (
+              <p className="flex items-center gap-2 text-sm">
+                <CircleCheck className="size-4 shrink-0 text-success" />
+                keasy reached {test.data.url} through {test.data.credential}. Create it to keep it.
               </p>
-
-              <Item variant="outline">
-                <ItemContent>
-                  <ItemTitle>Read only</ItemTitle>
-                  <ItemDescription>
-                    Nobody writes files under it: no uploads, and it cannot be the managed storage.
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <Switch
-                    aria-label="Read only"
-                    checked={readOnly}
-                    onCheckedChange={({ checked }) => {
-                      reset();
-                      setReadOnly(checked);
-                    }}
-                  />
-                </ItemActions>
-              </Item>
-
-              {url && (
-                <DataList variant="muted">
-                  <DataListItem>
-                    <DataListItemLabel>URL</DataListItemLabel>
-                    <DataListItemValue className="break-all font-mono">{url}</DataListItemValue>
-                  </DataListItem>
-                  <DataListItem>
-                    <DataListItemLabel>Programs read</DataListItemLabel>
-                    <DataListItemValue className="break-all font-mono">@{sentName}/…</DataListItemValue>
-                  </DataListItem>
-                </DataList>
-              )}
-            </div>
-          )}
-
-          {problem && <p className="text-destructive text-sm">{problem}</p>}
-          {test.data && (
-            <p className="flex items-center gap-2 text-sm">
-              <CircleCheck className="size-4 shrink-0 text-success" />
-              keasy reached {test.data.url} through {test.data.credential}. Create it to keep it.
-            </p>
-          )}
-          {(create.error ?? test.error) && <ProblemView error={create.error ?? test.error} />}
-        </div>
+            )}
+            {(create.error ?? test.error) && <ProblemView error={create.error ?? test.error} />}
+          </SectionBody>
+        </SectionRoot>
       </main>
       <UnsavedChangesGuard dirty={!!place && !create.isPending} />
     </form>
@@ -377,48 +370,45 @@ function Created({ location }: { location: Schemas["ExternalLocationView"] }) {
   ];
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex w-full flex-col gap-8 p-6">
-        <SectionHeader>
-          <SectionIcon className="text-success">
-            <CircleCheck />
-          </SectionIcon>
-          <SectionTitleGroup>
-            <SectionTitle level={1}>{location.name} is created</SectionTitle>
-            <SectionDescription className="break-all font-mono">{location.url}</SectionDescription>
-          </SectionTitleGroup>
-        </SectionHeader>
+      <SectionRoot fill={false}>
+        <PageTitle
+          description={<span className="break-all font-mono">{location.url}</span>}
+          icon={<CircleCheck className="text-success" />}
+          title={`${location.name} is created`}
+        />
+        <SectionBody className="gap-8" scale="page">
+          <ItemGroup className="grid gap-3 sm:grid-cols-2">
+            {next.map(({ icon: Icon, title, description, href: to, label, primary }) => (
+              <Item key={title} variant="outline">
+                <ItemMedia variant="icon">
+                  <Icon />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>{title}</ItemTitle>
+                  <ItemDescription>{description}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button asChild size="sm" variant={primary ? "default" : "outline"}>
+                    <Link href={to}>{label}</Link>
+                  </Button>
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
 
-        <ItemGroup className="grid gap-3 sm:grid-cols-2">
-          {next.map(({ icon: Icon, title, description, href: to, label, primary }) => (
-            <Item key={title} variant="outline">
-              <ItemMedia variant="icon">
-                <Icon />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>{title}</ItemTitle>
-                <ItemDescription>{description}</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Button asChild size="sm" variant={primary ? "default" : "outline"}>
-                  <Link href={to}>{label}</Link>
-                </Button>
-              </ItemActions>
-            </Item>
-          ))}
-        </ItemGroup>
-
-        <div className="flex gap-2">
-          <Button asChild size="sm" variant="ghost">
-            <Link href={href}>
-              <FolderOpen />
-              Browse its files
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="ghost">
-            <Link href="/external-data">All external data</Link>
-          </Button>
-        </div>
-      </div>
+          <div className="flex gap-2">
+            <Button asChild size="sm" variant="ghost">
+              <Link href={href}>
+                <FolderOpen />
+                Browse its files
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/external-data">All external data</Link>
+            </Button>
+          </div>
+        </SectionBody>
+      </SectionRoot>
     </main>
   );
 }

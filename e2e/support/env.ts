@@ -28,8 +28,9 @@ const ACCOUNT_OF: Record<string, string> = { "owner.json": "ana", "member.json":
  * here, and a session already lost is signed in again on this test's context — through Keycloak's
  * own session when it still holds, so with no form. It cannot stop a renewal that falls due inside a
  * test longer than a minute: that one is still the page's.
- * *What would reverse it:* the realm allowing one reuse, which Ángel declined (2026-12-30), or an
- * edge that finishes a renewal its request no longer waits for.
+ * *What would reverse it:* keasy built against the kanzo-ui release whose realm no longer rotates
+ * refresh tokens (kanzo-ui#391): a renewal a navigation cancels is then tried again with the same
+ * token, and Keycloak answers it. Delete this fixture with that bump.
  */
 export const test = base.extend<{ env: HarnessEnvironment; harnessTimeout: number; session: void }>({
   harnessTimeout: [15_000, { option: true }],

@@ -4,7 +4,7 @@ import { api, createGraph } from "../support/stack/api";
 import { stop, up, without } from "../support/stack/compose";
 import { expectProblem } from "../support/stack/problem";
 
-test("03 a storage service that accepts and never answers ends the run as store/silent", async ({ page, browser, baseURL }) => {
+test("03 a storage service that accepts and never answers ends the run as store/silent", async ({ page }) => {
   test.setTimeout(300_000);
   const id = await createGraph(page, { name: "e2e silent store" });
   stop("storage");
@@ -20,7 +20,7 @@ test("03 a storage service that accepts and never answers ends the run as store/
   }
 });
 
-test("04 a store that refuses to vend ends the run as store/refused", async ({ page, browser, baseURL }) => {
+test("04 a store that refuses to vend ends the run as store/refused", async ({ page }) => {
   test.setTimeout(300_000);
   const id = await createGraph(page, { name: "e2e refused store" });
   await without(["s3"], async () => {
@@ -33,7 +33,7 @@ test("04 a store that refuses to vend ends the run as store/refused", async ({ p
 test("05 with the API down every list shows a problem, not an empty state", async ({ page, browser, baseURL }) => {
   test.setTimeout(600_000);
   await without(["server"], async () => {
-    for (const path of ["/graphs", "/connections", "/"]) {
+    for (const path of ["/graphs", "/external-data", "/"]) {
       await page.goto(path);
       await expectProblem(page, "api/unreachable", { within: 35_000 });
     }
@@ -49,19 +49,19 @@ test("05 with the API down every list shows a problem, not an empty state", asyn
   // re-fetch cooldown, refusing with auth/keys-unavailable for a while. The next scenario is not
   // about that, so wait until the API answers again.
   await expect
-    .poll(async () => api(page).GET("/v1/connections").then(() => 200, (refused: { status?: number }) => refused.status), {
+    .poll(async () => api(page).GET("/v1/external-locations").then(() => 200, (refused: { status?: number }) => refused.status), {
       timeout: 120_000,
       intervals: [5_000],
     })
     .toBe(200);
 });
 
-test("21 a file listing that fails is store/refused, not an empty folder", async ({ page, browser, baseURL }) => {
+test("21 a file listing that fails is store/refused, not an empty folder", async ({ page }) => {
   test.setTimeout(300_000);
   await without(["s3"], async () => {
-    // Import's Add from a connection lists every source's files.
+    // Import's Add from external data lists every location's files.
     await page.goto("/graphs/new/import");
-    await page.getByRole("button", { name: "Add from a connection" }).click();
+    await page.getByRole("button", { name: "Add from external data" }).click();
     await expectProblem(page, "store/refused", { within: 30_000 });
   });
 });

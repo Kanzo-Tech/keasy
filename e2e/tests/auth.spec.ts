@@ -27,12 +27,17 @@ test("08 with Keycloak down a web that cannot fetch the realm's keys lands on /a
   }
 });
 
-test("10 a session that expired mid-way sends a mutation back to sign in", async ({ page }) => {
-  await page.goto(`/connections/${encodeURIComponent(SOURCE)}`);
-  await page.getByRole("button", { name: "Test" }).waitFor();
-  // The edge answers the API 401 for a request with no session, and the page loads again, which the
-  // edge sends to Keycloak's form: its own session went with the cookies.
-  await page.context().clearCookies();
-  await page.getByRole("button", { name: "Test" }).click();
-  await expect(page).toHaveURL(/localhost:8080/, { timeout: 15_000 });
+test.describe("an Owner's session", () => {
+  test.use({ storageState: ".auth/owner.json" });
+
+  test("10 a session that expired mid-way sends a mutation back to sign in", async ({ page }) => {
+    // Testing a location is a mutation an Owner may make on its page.
+    await page.goto(`/external-data/${encodeURIComponent(SOURCE)}`);
+    await page.getByRole("button", { name: "Test" }).waitFor();
+    // The edge answers the API 401 for a request with no session, and the page loads again, which the
+    // edge sends to Keycloak's form: its own session went with the cookies.
+    await page.context().clearCookies();
+    await page.getByRole("button", { name: "Test" }).click();
+    await expect(page).toHaveURL(/localhost:8080/, { timeout: 15_000 });
+  });
 });

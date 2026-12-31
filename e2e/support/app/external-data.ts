@@ -37,23 +37,23 @@ export class RowMenu extends ComponentHarness {
 }
 
 /**
- * **Connections** — the page's table of storage connections: searched by name,
- * each row with its ⋯ menu (Test, Delete) for a member.
+ * **External data** — the page's table of external locations: searched by name, each row with its
+ * ⋯ menu (Test, Delete), disabled with the reason where the caller may not manage the location.
  */
-export class ConnectionsPage extends ComponentHarness {
+export class ExternalDataPage extends ComponentHarness {
   static readonly by: By = { css: "body" };
 
   /** Opens the page, once its search is up. */
-  static async open(page: Page, env: HarnessEnvironment): Promise<ConnectionsPage> {
-    await page.goto("/connections");
-    const connections = await env.getHarness(ConnectionsPage);
-    await connections.locatorFor({ role: "textbox", name: /Search connections/ }, "the connections have no search")();
-    return connections;
+  static async open(page: Page, env: HarnessEnvironment): Promise<ExternalDataPage> {
+    await page.goto("/external-data");
+    const locations = await env.getHarness(ExternalDataPage);
+    await locations.locatorFor({ role: "textbox", name: /Search external locations/ }, "the locations have no search")();
+    return locations;
   }
 
   /** Narrows the table to `name`, and opens that row's menu. */
   async actions(name: string): Promise<RowMenu> {
-    const search = await this.locatorFor({ role: "textbox", name: /Search connections/ }, "the connections have no search")();
+    const search = await this.locatorFor({ role: "textbox", name: /Search external locations/ }, "the locations have no search")();
     await search.fill(name);
     const trigger = await this.locatorFor({ role: "button", name: `Actions for ${name}` }, `${name} has no actions`)();
     await trigger.click();

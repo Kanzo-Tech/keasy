@@ -9,7 +9,7 @@ const graph = (over: Partial<Schemas["Graph"]>): Schemas["Graph"] =>
     created_at: "",
     created_by: { id: "u-1", name: "Ana" },
     owner: { id: "u-1", name: "Ana" },
-    sink_connection: "sink",
+    location: "sink",
     can: { use: true, operate: true, manage: true },
     access: "writer",
     can_stop: false,

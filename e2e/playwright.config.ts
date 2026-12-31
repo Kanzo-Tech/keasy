@@ -43,12 +43,12 @@ export default defineConfig({
     // Needs no stack: every audit scenario has a test by name.
     { name: "guard", testMatch: /coverage\.spec\.ts/ },
     { name: "setup", testMatch: /support\/auth\/auth\.setup\.ts/ },
-    // The suite's connections over its fixtures, for the scenarios and the smoke; never the demos'.
-    { name: "connections", testMatch: /support\/stack\/connections\.setup\.ts/, dependencies: ["setup"] },
+    // The suite's external locations over its fixtures, for the scenarios and the smoke; never the demos'.
+    { name: "locations", testMatch: /support\/stack\/locations\.setup\.ts/, dependencies: ["setup"] },
     {
       name: "scenarios",
       testMatch: /tests\/.*\.spec\.ts/,
-      dependencies: ["connections"],
+      dependencies: ["locations"],
       use: { storageState: ".auth/member.json" },
     },
     // The dev seeds (`make seed`) through every view, where a console
@@ -56,7 +56,7 @@ export default defineConfig({
     {
       name: "smoke",
       testMatch: /\/smoke\/[^/]+\.spec\.ts$/,
-      dependencies: ["connections"],
+      dependencies: ["locations"],
       // The seeds are large graphs, laid out live: on the GPU, as a person with one sees them.
       use: { storageState: ".auth/member.json", launchOptions: GPU },
     },

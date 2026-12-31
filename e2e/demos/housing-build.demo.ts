@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { DiscoverPage } from "../support/app";
 import { mapping } from "../support/seeds";
-import { api, CONNECTIONS, createGraph, EXAMPLES } from "../support/stack/api";
+import { api, BASE_URL, createGraph, EXAMPLES, LOCATIONS } from "../support/stack/api";
 import { demo } from "./record";
 
 /**
@@ -12,13 +12,15 @@ import { demo } from "./record";
  */
 demo("housing-build", "Three INE tables become a graph of Spain's empty homes", {
   async arrange({ page }) {
-    // Its program reads the suite's examples connection, which the demos' setup does not declare
-    // (support/stack/connections.setup.ts): this one take declares it, and a recording of it leaves
-    // it in the workspace. 409: declared before.
-    const examples = CONNECTIONS.find((c) => c.name === EXAMPLES)!;
-    const status = await api(page)
-      .POST("/v1/connections", { body: examples })
+    // Its program reads the suite's examples location, which the demos' setup does not create
+    // (support/stack/locations.setup.ts): this one take has the Owner create it, as only an Owner
+    // may, and a recording of it leaves it in the workspace. 409: created before.
+    const examples = LOCATIONS.find((c) => c.name === EXAMPLES)!;
+    const owner = await page.context().browser()!.newContext({ storageState: ".auth/owner.json", baseURL: BASE_URL });
+    const status = await api(await owner.newPage())
+      .POST("/v1/external-locations", { body: examples })
       .then(() => 201, (refused: { status?: number }) => refused.status);
+    await owner.close();
     expect([201, 409], EXAMPLES).toContain(status);
     // A draft holding the example's mapping, made off camera: the take starts in the editor, the
     // fossil program on screen, as a user who wrote it would see it.

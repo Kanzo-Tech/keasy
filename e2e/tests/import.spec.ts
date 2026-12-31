@@ -7,8 +7,8 @@ test("an RDF file imports as a graph: read, named, built as GraphAr, and opened"
   await page.getByRole("link", { name: "Import RDF" }).click();
   await expect(page).toHaveURL(/\/graphs\/new\/import$/);
 
-  // Add from a connection: a page of ⌘K, one search over every connection's RDF files.
-  await page.getByRole("button", { name: "Add from a connection" }).click();
+  // Add from external data: a page of ⌘K, one search over every location's RDF files.
+  await page.getByRole("button", { name: "Add from external data" }).click();
   await page.getByRole("combobox").fill(`@${RDF}/shop`);
   await page.getByRole("option", { name: /shop\.ttl/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();

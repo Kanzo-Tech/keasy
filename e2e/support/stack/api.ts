@@ -64,8 +64,9 @@ export async function raw(page: Page, method: string, path: string, body?: strin
   };
 }
 
-export const SINK = "Sinks";
-/** The suite's own connections, over its fixtures (e2e/fixtures/, mirrored by `s3-init`). */
+/** The dev store's storage credential (infra/dev/bootstrap.json), which every suite location names. */
+export const CREDENTIAL = "keasy-dev";
+/** The suite's own external locations, over its fixtures (e2e/fixtures/, mirrored by `s3-init`). */
 export const SOURCE = "E2E source";
 export const SHAPES = "E2E shapes";
 /** The shop as RDF, for Import RDF. */
@@ -73,11 +74,11 @@ export const RDF = "E2E RDF";
 /** The dev examples the smoke reads (infra/dev/examples/, mirrored by `s3-init`), a folder each: not demos, so not Demos. */
 export const EXAMPLES = "E2E examples";
 
-export const CONNECTIONS = [
-  { name: SOURCE, target: { url: "s3://keasy-dev/e2e/data/", direction: "source" } },
-  { name: SHAPES, target: { url: "s3://keasy-dev/e2e/vocab/", direction: "source" } },
-  { name: RDF, target: { url: "s3://keasy-dev/e2e/rdf/", direction: "source" } },
-  { name: EXAMPLES, target: { url: "s3://keasy-dev/examples/", direction: "source" } },
+export const LOCATIONS = [
+  { name: SOURCE, url: "s3://keasy-dev/e2e/data/", credential: CREDENTIAL },
+  { name: SHAPES, url: "s3://keasy-dev/e2e/vocab/", credential: CREDENTIAL },
+  { name: RDF, url: "s3://keasy-dev/e2e/rdf/", credential: CREDENTIAL },
+  { name: EXAMPLES, url: "s3://keasy-dev/examples/", credential: CREDENTIAL },
 ] as const;
 
 /**
@@ -116,10 +117,10 @@ export async function createGraph(
   page: Page,
   { draft = false, name, script = SHOP }: { draft?: boolean; name?: string; script?: string } = {},
 ) {
-  // A graph to run writes to a folder no other graph in the sink writes to.
+  // A graph to run writes to a folder no other graph in the managed storage writes to.
   const folder = `e2e-${crypto.randomUUID()}`;
   const http = api(page);
-  const { id } = (await http.POST("/v1/graphs", { body: { script, name, sink_connection: SINK, folder } })).data!;
+  const { id } = (await http.POST("/v1/graphs", { body: { script, name, folder } })).data!;
   // A graph begins as a draft; submitting it makes it runnable.
   if (!draft) await http.POST("/v1/graphs/{id}/submit", { params: { path: { id } }, body: {} });
   return id;

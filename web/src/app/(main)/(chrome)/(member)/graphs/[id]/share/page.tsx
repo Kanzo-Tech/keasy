@@ -19,13 +19,17 @@ import {
 import { MakeScreen } from "@/components/make-screen";
 import { Pending } from "@/components/settings-frame";
 import { useBranding } from "@/lib/branding-context";
-import { MEMBERS, WORKSPACE } from "@/lib/pending";
+import { $api } from "@/lib/api/client";
+import { settled } from "@/lib/api/settled";
+import { MEMBERS } from "@/lib/pending";
 
 /**
  * Sharing a graph, on a screen of its own (#226, #227): people inside the workspace as Writers or
  * Readers, and — when the workspace allows it — people outside it, who can only read this graph. An
  * address the members API does not know as a member is outside, and the screen says so before
- * anything is shared; the server refuses a Writer grant to them on its own.
+ * anything is shared; the server refuses a Writer grant to them on its own. A grant names a person by
+ * their Keycloak `sub`, which only the members API gives for an address: until keasy reads it, Share
+ * is drawn and sends nothing (`PUT /v1/graphs/{id}/grants/{sub}` is ready for it).
  */
 export default function ShareGraphPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -37,13 +41,14 @@ export default function ShareGraphPage({ params }: { params: Promise<{ id: strin
     .split(",")
     .map((p) => p.trim())
     .filter((p) => p.includes("@") && !members.has(p));
-  const allowed = WORKSPACE.settings.outside_collaborators;
+  // Whether this caller may share outside: a Writer's, while the Owner allows outside collaborators.
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/graphs/{id}/access", { params: { path: { id } } })).can.share_outside;
 
   return (
     <MakeScreen
       actions={
         <>
-          <Pending issue="#226" />
+          <Pending issue="the members API" />
           <Button disabled={!people.trim() || (!allowed && outside.length > 0)} size="sm" type="submit">
             Share
           </Button>

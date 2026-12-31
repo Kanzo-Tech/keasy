@@ -6,12 +6,12 @@ import type { ColumnDef } from "@kanzo-tech/ui/table";
 import { ResourceTable } from "@/components/resource-list";
 import { $api, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
-import { type ExternalLocation, principalName } from "@/lib/connections";
+import { type ExternalLocation, granteeName } from "@/lib/connections";
 
 type Assignment = Schemas["PrivilegeAssignment"];
 type Privilege = Schemas["Privilege"];
 
-const MEMBERS: Schemas["Principal"] = { kind: "members" };
+const MEMBERS = { kind: "members" } as const;
 
 /**
  * A location's Permissions tab: Unity Catalog's grants on it, READ FILES and WRITE FILES, to the
@@ -20,7 +20,7 @@ const MEMBERS: Schemas["Principal"] = { kind: "members" };
  * read-only location is refused by the server, so its switch is off and disabled.
  *
  * *What would reverse it:* the members API in keasy (kanzo-ui's), which is what adding a person by
- * name needs; until then a person's row is the grant the server already holds, named by their id.
+ * name needs; until then a person's row is the grant the server already holds, by the name it last saw.
  */
 export function PermissionsTab({ location }: { location: ExternalLocation }) {
   const path = { params: { path: { name: location.name } } };
@@ -51,7 +51,7 @@ export function PermissionsTab({ location }: { location: ExternalLocation }) {
         const { principal, privileges } = row.original;
         return (
           <Switch
-            aria-label={`${label} for ${principalName(principal)}`}
+            aria-label={`${label} for ${granteeName(principal)}`}
             checked={privileges.includes(privilege)}
             disabled={change.isPending || disabled?.(row.original)}
             onCheckedChange={({ checked }) =>
@@ -60,7 +60,8 @@ export function PermissionsTab({ location }: { location: ExternalLocation }) {
                 body: {
                   changes: [
                     {
-                      principal,
+                      // The name is the server's to keep, never sent back.
+                      principal: principal.kind === "members" ? MEMBERS : { kind: "person", id: principal.id },
                       ...(checked ? { add: [privilege] } : { remove: [privilege] }),
                     },
                   ],
@@ -74,7 +75,7 @@ export function PermissionsTab({ location }: { location: ExternalLocation }) {
     return [
       {
         id: "name",
-        accessorFn: (a) => principalName(a.principal),
+        accessorFn: (a) => granteeName(a.principal),
         header: "Who",
         cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
       },

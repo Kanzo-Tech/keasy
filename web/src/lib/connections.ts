@@ -51,7 +51,7 @@ export function manageBlocked(location: Pick<ExternalLocation, "can" | "owner">)
   return `Only its owner (${location.owner.name}) or a workspace owner can change this location`;
 }
 
-/** Whom an Unity Catalog principal is, as a person reads it. */
-export function principalName(principal: Schemas["Principal"]): string {
-  return principal.kind === "members" ? "Workspace members" : principal.id;
+/** Whom a grant on a location is to, as a person reads it: the name the workspace last saw them by. */
+export function granteeName(grantee: Schemas["Grantee"]): string {
+  return grantee.kind === "members" ? "Workspace members" : grantee.display_name || grantee.id;
 }

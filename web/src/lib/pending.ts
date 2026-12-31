@@ -1,5 +1,3 @@
-import type { Schemas } from "@/lib/api/client";
-
 /**
  * What Settings shows until the API has it: rows in the shape each route's draft contract gives,
  * so a screen changes its source and nothing else when the route lands. Each export names the issue
@@ -7,36 +5,6 @@ import type { Schemas } from "@/lib/api/client";
  * mistakes these rows for their workspace's. **Delete this file when the last one lands** — it is
  * not a mock layer and nothing should grow it.
  */
-
-type Actor = Schemas["Actor"];
-const ana: Actor = { id: "ana", name: "Ana García" };
-const bruno: Actor = { id: "bruno", name: "Bruno Díaz" };
-
-/** `GET /v1/workspace`'s settings (#225, #227, #232; the roles thread's contract). */
-export interface WorkspaceSettings {
-  default_graph_access: "none" | "reader" | "writer";
-  members_create_graphs: boolean;
-  outside_collaborators: boolean;
-  personal_ai: boolean;
-}
-
-export interface Workspace {
-  id: string;
-  alias: string;
-  name: string;
-  role: "owner" | "member";
-  settings: WorkspaceSettings;
-  can: { manage: boolean };
-}
-
-export const WORKSPACE: Workspace = {
-  id: "acme",
-  alias: "acme",
-  name: "Acme",
-  role: "owner",
-  settings: { default_graph_access: "reader", members_create_graphs: true, outside_collaborators: true, personal_ai: true },
-  can: { manage: true },
-};
 
 /**
  * The members API of `services/auth` (#223, #239), `/api/organization/…`: `GET /members` and
@@ -74,23 +42,6 @@ export const MEMBERS: Member[] = [
 
 export const INVITATIONS: Invitation[] = [
   { id: "inv-1", email: "elena@acme.com", role: "member", sentAt: Date.UTC(2026, 11, 29, 9), expiresAt: Date.UTC(2027, 0, 5, 9), status: "PENDING" },
-];
-
-/** `GET /v1/graphs/{id}/access` (#224, #226, #227; the roles thread's contract). */
-export interface AccessEntry {
-  principal: { id: string; name: string; email?: string };
-  role: "writer" | "reader";
-  because: "owner" | "workspace_owner" | "default" | "grant";
-  external: boolean;
-}
-
-export const ACCESS: AccessEntry[] = [
-  { principal: { id: "members", name: "Everyone in the workspace", email: "Members, by default" }, role: "reader", because: "default", external: false },
-  { principal: { id: "ana", name: "Ana García", email: "ana@acme.com" }, role: "writer", because: "workspace_owner", external: false },
-  { principal: { id: "bruno", name: "Bruno Díaz", email: "bruno@acme.com" }, role: "writer", because: "workspace_owner", external: false },
-  { principal: { id: "carla", name: "Carla Ruiz", email: "carla@acme.com" }, role: "writer", because: "owner", external: false },
-  { principal: { id: "david", name: "David León", email: "david@acme.com" }, role: "writer", because: "grant", external: false },
-  { principal: { id: "laura", name: "Laura Vidal", email: "laura@partner.org" }, role: "reader", because: "grant", external: true },
 ];
 
 /** Personal models, sealed with the person's own key (#230, #237). */

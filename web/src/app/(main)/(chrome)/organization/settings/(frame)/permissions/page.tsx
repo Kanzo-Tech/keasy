@@ -29,11 +29,13 @@ import {
 } from "@kanzo-tech/ui";
 import { Shared } from "@/components/ai-shared";
 import { Boundary, Loading } from "@/components/boundary";
-import { Pending, SettingsBlock, SettingsTitle } from "@/components/settings-frame";
+import { SettingsBlock, SettingsTitle } from "@/components/settings-frame";
 import { FormSkeleton } from "@/components/skeletons";
-import { $api } from "@/lib/api/client";
+import { $api, type Schemas } from "@/lib/api/client";
 import { useAiSettings } from "@/lib/ai";
-import { WORKSPACE, type WorkspaceSettings } from "@/lib/pending";
+import { settled } from "@/lib/api/settled";
+
+type WorkspaceSettings = Schemas["WorkspaceSettings"];
 
 /** The rows an Owner may let each query send: `ai_connections::ROWS` by default, `ROWS_MAX` at most. */
 const ROWS_MAX = 1000;
@@ -46,81 +48,22 @@ const ROWS_MAX = 1000;
  * What a model is sent sits here too: it is the workspace's rule for every model, not one model's.
  */
 export default function PermissionsPage() {
-  const [settings, setSettings] = useState<WorkspaceSettings>(WORKSPACE.settings);
-  const set = <K extends keyof WorkspaceSettings>(key: K, value: WorkspaceSettings[K]) => setSettings((s) => ({ ...s, [key]: value }));
-  const workspace = WORKSPACE.name;
-
   return (
     <SectionRoot>
       <SettingsTitle
-        actions={<Pending issue="#225" />}
         description="What members can do without anyone sharing. A graph's own Access page shares it further."
         title="Permissions"
       />
       <SectionBody className="gap-8 overflow-auto" scale="page">
-        <SettingsBlock description="Graphs, people outside the workspace, and AI keys." title="Members">
-          <ItemGroup className="gap-2">
-            <Item variant="outline">
-              <ItemContent>
-                <ItemTitle>Members can create graphs</ItemTitle>
-                <ItemDescription>Whoever creates a graph is its Writer. Owners are Writers of every graph.</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Switch
-                  aria-label="Members can create graphs"
-                  checked={settings.members_create_graphs}
-                  onCheckedChange={(d) => set("members_create_graphs", d.checked)}
-                />
-              </ItemActions>
-            </Item>
-            <Item variant="outline">
-              <ItemContent>
-                <ItemTitle>Members&apos; access to every graph</ItemTitle>
-                <ItemDescription>What a member has on a graph nobody shared with them. A grant only raises it.</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <NativeSelect
-                  aria-label="Members' access to every graph"
-                  onChange={(e) => set("default_graph_access", e.target.value as WorkspaceSettings["default_graph_access"])}
-                  size="sm"
-                  value={settings.default_graph_access}
-                >
-                  <NativeSelectOption value="none">No access</NativeSelectOption>
-                  <NativeSelectOption value="reader">Reader</NativeSelectOption>
-                  <NativeSelectOption value="writer">Writer</NativeSelectOption>
-                </NativeSelect>
-              </ItemActions>
-            </Item>
-            <Item variant="outline">
-              <ItemContent>
-                <ItemTitle>Writers can share with people outside {workspace}</ItemTitle>
-                <ItemDescription>Read-only, one graph at a time. They inherit nothing from the workspace.</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Switch
-                  aria-label={`Writers can share with people outside ${workspace}`}
-                  checked={settings.outside_collaborators}
-                  onCheckedChange={(d) => set("outside_collaborators", d.checked)}
-                />
-              </ItemActions>
-            </Item>
-            <Item variant="outline">
-              <ItemContent>
-                <ItemTitle>Members can use their own AI keys</ItemTitle>
-                <ItemDescription>
-                  A member&apos;s key is used only by them, before {workspace}&apos;s models. Off, they use {workspace}&apos;s models alone.
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Switch
-                  aria-label="Members can use their own AI keys"
-                  checked={settings.personal_ai}
-                  onCheckedChange={(d) => set("personal_ai", d.checked)}
-                />
-              </ItemActions>
-            </Item>
-          </ItemGroup>
-        </SettingsBlock>
+        <Boundary
+          fallback={
+            <Loading>
+              <FormSkeleton />
+            </Loading>
+          }
+        >
+          <MemberPrivileges />
+        </Boundary>
 
         <Boundary
           fallback={
@@ -133,6 +76,87 @@ export default function PermissionsPage() {
         </Boundary>
       </SectionBody>
     </SectionRoot>
+  );
+}
+
+/**
+ * The workspace's settings, each saved as it is changed: `PUT /v1/workspace/settings` replaces them
+ * whole, so the change goes with the others as the server last answered them.
+ */
+function MemberPrivileges() {
+  const workspace = settled($api.useSuspenseQuery("get", "/v1/workspace"));
+  const save = $api.useMutation("put", "/v1/workspace/settings", {
+    meta: { success: "Saved", failure: "The setting was not saved", invalidates: ["/v1/workspace"] },
+  });
+  const settings = save.isPending && save.variables ? save.variables.body : workspace.settings;
+  const set = <K extends keyof WorkspaceSettings>(key: K, value: WorkspaceSettings[K]) =>
+    save.mutate({ body: { ...settings, [key]: value } });
+  const name = workspace.name;
+
+  return (
+    <SettingsBlock description="Graphs, people outside the workspace, and AI keys." title="Members">
+      <ItemGroup className="gap-2">
+        <Item variant="outline">
+          <ItemContent>
+            <ItemTitle>Members can create graphs</ItemTitle>
+            <ItemDescription>Whoever creates a graph is its Writer. Owners are Writers of every graph.</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <Switch
+              aria-label="Members can create graphs"
+              checked={settings.members_create_graphs}
+              onCheckedChange={(d) => set("members_create_graphs", d.checked)}
+            />
+          </ItemActions>
+        </Item>
+        <Item variant="outline">
+          <ItemContent>
+            <ItemTitle>Members&apos; access to every graph</ItemTitle>
+            <ItemDescription>What a member has on a graph nobody shared with them. A grant only raises it.</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <NativeSelect
+              aria-label="Members' access to every graph"
+              onChange={(e) => set("default_graph_access", e.target.value as WorkspaceSettings["default_graph_access"])}
+              size="sm"
+              value={settings.default_graph_access}
+            >
+              <NativeSelectOption value="none">No access</NativeSelectOption>
+              <NativeSelectOption value="reader">Reader</NativeSelectOption>
+              <NativeSelectOption value="writer">Writer</NativeSelectOption>
+            </NativeSelect>
+          </ItemActions>
+        </Item>
+        <Item variant="outline">
+          <ItemContent>
+            <ItemTitle>Writers can share with people outside {name}</ItemTitle>
+            <ItemDescription>Read-only, one graph at a time. They inherit nothing from the workspace.</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <Switch
+              aria-label={`Writers can share with people outside ${name}`}
+              checked={settings.outside_collaborators}
+              onCheckedChange={(d) => set("outside_collaborators", d.checked)}
+            />
+          </ItemActions>
+        </Item>
+        <Item variant="outline">
+          <ItemContent>
+            <ItemTitle>Members can use their own AI keys</ItemTitle>
+            <ItemDescription>
+              A member&apos;s key is used only by them, before {name}&apos;s models. Off, they use {name}&apos;s models alone.
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <Switch
+              aria-label="Members can use their own AI keys"
+              checked={settings.personal_ai}
+              onCheckedChange={(d) => set("personal_ai", d.checked)}
+            />
+          </ItemActions>
+        </Item>
+      </ItemGroup>
+    </SettingsBlock>
   );
 }
 

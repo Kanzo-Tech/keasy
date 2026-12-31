@@ -14,7 +14,7 @@ import { $api } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { AI_PROVIDERS, providerOf } from "@/lib/ai";
 import { useBranding } from "@/lib/branding-context";
-import { PERSONAL_MODELS, WORKSPACE } from "@/lib/pending";
+import { PERSONAL_MODELS } from "@/lib/pending";
 import { PERSONAL_SETTINGS } from "@/lib/settings";
 
 /** A model you can use here: the workspace's, inherited, or one of your own. */
@@ -38,7 +38,7 @@ const QUERY = $api.queryOptions("get", "/v1/ai/connections");
  */
 export default function PersonalModelsPage() {
   const workspace = useBranding().name;
-  const allowed = WORKSPACE.settings.personal_ai;
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
   return (
     <SectionRoot>
       <SettingsTitle

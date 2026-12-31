@@ -32,7 +32,7 @@ import { Boundary, Loading } from "@/components/boundary";
 import { ProblemView } from "@/components/problem-view";
 import { Summary, SummaryCopy } from "@/components/summary";
 import { ValidationBadge } from "@/components/validation-badge";
-import { $api, type Schemas } from "@/lib/api/client";
+import { $api } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { useBranding } from "@/lib/branding-context";
 import { type Cloud, CLOUDS, type Credential, credentialIdentity, externalId } from "@/lib/credentials";

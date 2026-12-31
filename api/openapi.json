@@ -3789,6 +3789,48 @@
           }
         }
       },
+      "Grantee": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "members"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "display_name": {
+                "type": "string",
+                "description": "What the workspace last saw them called. Read-only: a request's is\nnever read, as a grant is stored by `id` alone.",
+                "readOnly": true
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Who a privilege is granted to: the workspace's Members as a group, or one\nperson by their Keycloak `sub`. Unity Catalog's principal, named apart from\n`routes::access::Principal`, the person a graph is shared with, since the\npublished schema holds one type per name."
+      },
       "Graph": {
         "allOf": [
           {
@@ -4147,7 +4189,7 @@
             }
           },
           "principal": {
-            "$ref": "#/components/schemas/Principal"
+            "$ref": "#/components/schemas/Grantee"
           },
           "remove": {
             "type": "array",
@@ -4186,41 +4228,21 @@
         }
       },
       "Principal": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "members"
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "id",
-              "kind"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "person"
-                ]
-              }
-            }
-          }
+        "type": "object",
+        "description": "A person, as the workspace knows them.",
+        "required": [
+          "id",
+          "name"
         ],
-        "description": "Who a privilege is granted to: the workspace's Members as a group, or one\nperson by their Keycloak `sub`."
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Their Keycloak `sub`."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "Privilege": {
         "type": "string",
@@ -4238,7 +4260,7 @@
         ],
         "properties": {
           "principal": {
-            "$ref": "#/components/schemas/Principal"
+            "$ref": "#/components/schemas/Grantee"
           },
           "privileges": {
             "type": "array",

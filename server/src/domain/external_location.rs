@@ -108,20 +108,24 @@ impl Securable for CredentialView {
 }
 
 /// Who a privilege is granted to: the workspace's Members as a group, or one
-/// person by their Keycloak `sub`.
+/// person by their Keycloak `sub`. Unity Catalog's principal, named apart from
+/// `routes::access::Principal`, the person a graph is shared with, since the
+/// published schema holds one type per name.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Principal {
+pub enum Grantee {
     Members,
     Person {
         id: String,
-        /// What the workspace last saw them called; ignored in a request.
-        #[serde(default, skip_deserializing)]
+        /// What the workspace last saw them called. Read-only: a request's is
+        /// never read, as a grant is stored by `id` alone.
+        #[serde(default)]
+        #[schema(read_only)]
         display_name: String,
     },
 }
 
-impl Principal {
+impl Grantee {
     /// The two columns a grant stores it as.
     pub fn columns(&self) -> (&'static str, Option<&str>) {
         match self {
@@ -135,7 +139,7 @@ impl Principal {
 /// `PrivilegeAssignment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct PrivilegeAssignment {
-    pub principal: Principal,
+    pub principal: Grantee,
     pub privileges: Vec<Privilege>,
 }
 
@@ -150,7 +154,7 @@ pub struct Permissions {
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PermissionsChange {
-    pub principal: Principal,
+    pub principal: Grantee,
     #[serde(default)]
     pub add: Vec<Privilege>,
     #[serde(default)]

@@ -1013,6 +1013,25 @@ export interface components {
             name?: string | null;
             role: components["schemas"]["GraphAccess"];
         };
+        /**
+         * @description Who a privilege is granted to: the workspace's Members as a group, or one
+         *     person by their Keycloak `sub`. Unity Catalog's principal, named apart from
+         *     `routes::access::Principal`, the person a graph is shared with, since the
+         *     published schema holds one type per name.
+         */
+        Grantee: {
+            /** @enum {string} */
+            kind: "members";
+        } | {
+            /**
+             * @description What the workspace last saw them called. Read-only: a request's is
+             *     never read, as a grant is stored by `id` alone.
+             */
+            display_name?: $Read<string>;
+            id: string;
+            /** @enum {string} */
+            kind: "person";
+        };
         Graph: components["schemas"]["Provenance"] & {
             /**
              * @description The caller's role on it: Writer or Reader, as `Caller::access` works it
@@ -1195,7 +1214,7 @@ export interface components {
         /** @description One change to a location's grants: Unity Catalog's `PermissionsChange`. */
         PermissionsChange: {
             add?: components["schemas"]["Privilege"][];
-            principal: components["schemas"]["Principal"];
+            principal: components["schemas"]["Grantee"];
             remove?: components["schemas"]["Privilege"][];
         };
         /** @description Every grant one person holds in the workspace. */
@@ -1205,17 +1224,11 @@ export interface components {
             name: string;
             sub: string;
         };
-        /**
-         * @description Who a privilege is granted to: the workspace's Members as a group, or one
-         *     person by their Keycloak `sub`.
-         */
+        /** @description A person, as the workspace knows them. */
         Principal: {
-            /** @enum {string} */
-            kind: "members";
-        } | {
+            /** @description Their Keycloak `sub`. */
             id: string;
-            /** @enum {string} */
-            kind: "person";
+            name: string;
         };
         /** @enum {string} */
         Privilege: "read_files" | "write_files";
@@ -1224,7 +1237,7 @@ export interface components {
          *     `PrivilegeAssignment`.
          */
         PrivilegeAssignment: {
-            principal: components["schemas"]["Principal"];
+            principal: components["schemas"]["Grantee"];
             privileges: components["schemas"]["Privilege"][];
         };
         /**

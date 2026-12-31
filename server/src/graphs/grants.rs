@@ -5,7 +5,7 @@
 //!
 //! *What would reverse the shape:* grants to a group (`Research may read
 //! this`), which the token carries by id. Then the person column becomes a
-//! principal — a person or a group — as storage's `Principal` already is.
+//! principal — a person or a group — as storage's `Grantee` already is.
 
 use serde::Serialize;
 use sqlx::Row;

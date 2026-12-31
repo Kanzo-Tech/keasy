@@ -10,15 +10,15 @@ use sqlx::postgres::PgRow;
 use crate::authentication::permission::Authorized;
 use crate::database::{DbError, DbResult, Tx, Violated, violated};
 use crate::domain::{
-    Actor, ExternalLocationView, Permissions, PermissionsChange, Principal, Privilege,
+    Actor, ExternalLocationView, Grantee, Permissions, PermissionsChange, Privilege,
     PrivilegeAssignment, now_iso8601,
 };
 
-fn principal(r: &PgRow) -> sqlx::Result<Principal> {
+fn principal(r: &PgRow) -> sqlx::Result<Grantee> {
     let kind: String = r.try_get("principal_kind")?;
     Ok(match kind.as_str() {
-        "members" => Principal::Members,
-        _ => Principal::Person {
+        "members" => Grantee::Members,
+        _ => Grantee::Person {
             id: r.try_get("principal_sub")?,
             display_name: r.try_get::<Option<String>, _>("name")?.unwrap_or_default(),
         },
@@ -37,7 +37,7 @@ pub async fn on(tx: &mut Tx, location: &str) -> DbResult<Permissions> {
     .bind(location)
     .fetch_all(&mut **tx)
     .await?;
-    let mut by: BTreeMap<Principal, Vec<Privilege>> = BTreeMap::new();
+    let mut by: BTreeMap<Grantee, Vec<Privilege>> = BTreeMap::new();
     for r in &rows {
         let privilege: String = r.try_get("privilege")?;
         let privilege = privilege
@@ -56,8 +56,8 @@ pub async fn on(tx: &mut Tx, location: &str) -> DbResult<Permissions> {
         })
         .collect();
     assignments.sort_by_key(|a| match &a.principal {
-        Principal::Members => (0, String::new()),
-        Principal::Person { display_name, id } => (1, format!("{display_name}\0{id}")),
+        Grantee::Members => (0, String::new()),
+        Grantee::Person { display_name, id } => (1, format!("{display_name}\0{id}")),
     });
     Ok(Permissions {
         privilege_assignments: assignments,
@@ -140,7 +140,7 @@ mod tests {
             .unwrap();
         seed_managed(&mut tx, "out").await;
         let out = get(&mut tx, Holder::NOBODY, "out").await.unwrap().unwrap();
-        let bea = Principal::Person {
+        let bea = Grantee::Person {
             id: "u-2".into(),
             display_name: String::new(),
         };
@@ -154,7 +154,7 @@ mod tests {
                     remove: vec![],
                 },
                 PermissionsChange {
-                    principal: Principal::Members,
+                    principal: Grantee::Members,
                     add: vec![],
                     remove: vec![Privilege::ReadFiles],
                 },
@@ -170,7 +170,7 @@ mod tests {
             vec![Privilege::ReadFiles, Privilege::WriteFiles]
         );
         assert!(
-            matches!(&granted[0].principal, Principal::Person { display_name, .. } if display_name == "Bea")
+            matches!(&granted[0].principal, Grantee::Person { display_name, .. } if display_name == "Bea")
         );
         let member = get(
             &mut tx,
@@ -200,7 +200,7 @@ mod tests {
             &mut tx,
             scratch::authorized(&out),
             &[PermissionsChange {
-                principal: Principal::Person {
+                principal: Grantee::Person {
                     id: "u-never".into(),
                     display_name: String::new(),
                 },

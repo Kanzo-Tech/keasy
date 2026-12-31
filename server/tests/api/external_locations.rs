@@ -495,6 +495,29 @@ async fn credentials_and_the_managed_storage_are_an_owners() {
             .await,
         StatusCode::FORBIDDEN
     );
+    // keasy generates an AWS role's external ID, and keeps it across an edit:
+    // one a request names is never what is stored.
+    let (status, made) = app
+        .send(
+            Method::POST,
+            "/v1/credentials",
+            &owner,
+            json!({ "name": "role", "aws": { "role_arn": "arn:aws:iam::1:role/r", "external_id": "mine" } }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let generated = made["aws"]["external_id"].as_str().unwrap().to_owned();
+    assert_ne!(generated, "mine");
+    let (status, edited) = app
+        .send(
+            Method::PATCH,
+            "/v1/credentials/role",
+            &owner,
+            json!({ "aws": { "role_arn": "arn:aws:iam::1:role/s", "external_id": "mine" } }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{edited}");
+    assert_eq!(edited["aws"]["external_id"], generated);
     let (status, body) = app
         .send(Method::GET, "/v1/managed-storage", &member, json!(null))
         .await;

@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useMemo } from "react";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import { Badge, MenuItem } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { Boundary, Loading } from "@/components/boundary";
@@ -21,6 +21,9 @@ type AccessEntry = Schemas["AccessEntry"];
  * it (`routes/access.rs`) and this only draws it. A Writer changes a member's grant here, and removes
  * anyone's; adding people is a screen of its own.
  */
+/** Never drawn while the graph has an owner; the table owes one for the day it has none. */
+const EMPTY = { icon: <Users />, title: "Nobody has access", description: "Add people to share this graph." };
+
 export default function GraphAccessPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return (
@@ -28,7 +31,7 @@ export default function GraphAccessPage({ params }: { params: Promise<{ id: stri
       <Boundary
         fallback={
           <Loading>
-            <ResourceTable columns={[]} loading noun="people" rows={[]} />
+            <ResourceTable columns={[]} empty={EMPTY} loading noun="people" rows={[]} />
           </Loading>
         }
       >
@@ -101,6 +104,7 @@ function Access({ id }: { id: string }) {
     <ResourceTable
       columns={columns}
       create={share ? { label: "Add people", href: `/graphs/${id}/share`, icon: <UserPlus /> } : undefined}
+      empty={EMPTY}
       filters={<DataTableFacetFilter column="because" label="Because" />}
       noun="people"
       rows={access.entries}

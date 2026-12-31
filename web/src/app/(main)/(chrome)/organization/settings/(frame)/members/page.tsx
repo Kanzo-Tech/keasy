@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import { MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter } from "@kanzo-tech/ui/table";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -39,6 +39,9 @@ type Row = {
 
 const names = (p: Schemas["PersonGrants"] | undefined) => p?.graphs.map((g) => g.name ?? g.id.slice(0, 8)).join(", ") ?? "";
 
+/** Never drawn while you are listed; the table owes one for the day the members service answers none. */
+const EMPTY = { icon: <Users />, title: "No members", description: "Invite people to work in this workspace." };
+
 export default function MembersPage() {
   const workspace = useBranding().name;
   return (
@@ -51,7 +54,7 @@ export default function MembersPage() {
         <Boundary
           fallback={
             <Loading>
-              <ResourceTable columns={[]} loading noun="people" rows={[]} />
+              <ResourceTable columns={[]} empty={EMPTY} loading noun="people" rows={[]} />
             </Loading>
           }
         >
@@ -150,6 +153,7 @@ function People({ workspace }: { workspace: string }) {
       <ResourceTable
         columns={columns}
         create={{ label: "Invite", href: `${WORKSPACE_SETTINGS}/members/invite`, icon: <UserPlus /> }}
+        empty={EMPTY}
         filters={<DataTableFacetFilter column="role" label="Role" />}
         noun="people"
         rows={rows}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Sparkles } from "lucide-react";
 import { Badge, MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useRouter } from "@kanzo-tech/navigation/next";
@@ -122,6 +122,13 @@ function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace:
       <ResourceTable
         columns={columns}
         create={allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined}
+        empty={{
+          icon: <Sparkles />,
+          title: "No models",
+          description: allowed
+            ? `${workspace} has no models yet. Add your own key, or ask an Owner to add one for everyone.`
+            : `${workspace} has no models yet. An Owner adds them, for everyone.`,
+        }}
         filters={<DataTableFacetFilter column="from" label="From" />}
         loading={loading}
         noun="models"

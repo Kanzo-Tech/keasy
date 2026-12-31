@@ -35,7 +35,6 @@ const ROUTES: Record<string, RouteDef> = {
   "/external-data/new":           { name: "New external location" },
   // Settings (not in main sidebar — reached via the user menu); its sections are `lib/settings.ts`'s.
   "/settings":                    { name: "Settings", icon: Settings },
-  "/settings/models/new":         { name: "Add model" },
   "/organization/settings":       { name: "Workspace settings", icon: Settings },
   "/organization/settings/models/new":       { name: "Add model" },
   "/organization/settings/members/invite":   { name: "Invite" },

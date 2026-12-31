@@ -6,7 +6,6 @@ import { ArrowLeftRight, Building2, Check, ChevronDown } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
-  Badge,
   Button,
   Command,
   CommandContent,
@@ -34,9 +33,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@kanzo-tech/ui";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
@@ -239,20 +235,5 @@ export function SettingsBlock({ title, description, children }: { title: string;
       </SectionHeader>
       <SectionBody>{children}</SectionBody>
     </SectionRoot>
-  );
-}
-
-/**
- * Said on a page whose rows are still `lib/pending.ts`'s: an example, until the route that `issue`
- * names lands. It goes with that file.
- */
-export function Pending({ issue }: { issue: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge variant="warning">Example data</Badge>
-      </TooltipTrigger>
-      <TooltipContent>Nothing here is saved yet: it is read from the server once {issue} lands.</TooltipContent>
-    </Tooltip>
   );
 }

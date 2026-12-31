@@ -35,8 +35,7 @@ import { MakeScreen } from "@/components/make-screen";
 import { $api } from "@/lib/api/client";
 import { AI_PROVIDERS, type AiConnection, type AiProvider, providerOf } from "@/lib/ai";
 import { coded } from "@/lib/errors";
-import { PERSONAL_SETTINGS, WORKSPACE_SETTINGS } from "@/lib/settings";
-import { Pending } from "@/components/settings-frame";
+import { WORKSPACE_SETTINGS } from "@/lib/settings";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 
 const META = { invalidates: ["/v1/ai/connections"] } as const;
@@ -48,9 +47,9 @@ const META = { invalidates: ["/v1/ai/connections"] } as const;
  * the models are typed as the provider names them: a provider's `GET /models` is not one shape
  * (Anthropic's takes headers its chat completions do not).
  */
-export function ModelForm({ connection, personal = false }: { connection?: AiConnection; personal?: boolean }) {
+export function ModelForm({ connection }: { connection?: AiConnection }) {
   const router = useRouter();
-  const BACK = { href: personal ? `${PERSONAL_SETTINGS}/models` : `${WORKSPACE_SETTINGS}/models`, label: "Back to models" };
+  const BACK = { href: `${WORKSPACE_SETTINGS}/models`, label: "Back to models" };
   const [provider, setProvider] = useState<AiProvider>(connection ? providerOf(connection.base_url) : "anthropic");
   const [name, setName] = useState(connection?.name ?? "");
   const [baseUrl, setBaseUrl] = useState(connection && providerOf(connection.base_url) === "local" ? connection.base_url : "");
@@ -73,7 +72,7 @@ export function ModelForm({ connection, personal = false }: { connection?: AiCon
   const ready = !!url && models.length > 0 && (!needsKey || !!apiKey.trim());
   // A key of your own has no route yet (#230): the screen is drawn, and saves nothing.
   const save = () =>
-    personal ? undefined : connection ? update.mutate({ params: { path: { id: connection.id } }, body }, done) : create.mutate({ body }, done);
+    connection ? update.mutate({ params: { path: { id: connection.id } }, body }, done) : create.mutate({ body }, done);
   // The toast names the failure; what to change — a host the deployment does not allow, and who can
   // allow it — is the server's detail, said here beside the fields.
   const error = create.error ?? update.error;
@@ -83,22 +82,15 @@ export function ModelForm({ connection, personal = false }: { connection?: AiCon
   return (
     <MakeScreen
       actions={
-        <>
-        {personal && <Pending issue="#230" />}
         <Button disabled={!ready} isLoading={create.isPending || update.isPending} size="sm" type="submit">
           {connection ? "Save" : "Add model"}
         </Button>
-        </>
       }
       back={BACK}
-      description={
-        personal
-          ? "Used by you alone, before the workspace's models, in every workspace that allows a member's own key. It is sealed with your own key."
-          : "Every member can use it. What it asks for depends on where the model runs, and every call goes through keasy's server, which holds the key."
-      }
+      description="Every member can use it. What it asks for depends on where the model runs, and every call goes through keasy's server, which holds the key."
       name={{ value: name, onValueChange: setName, placeholder: shape.label }}
       onSubmit={() => ready && save()}
-      title={connection ? `Edit ${connection.name}` : personal ? "Add your own model" : "Add a model"}
+      title={connection ? `Edit ${connection.name}` : "Add a model"}
     >
           <RadioGroup
             aria-label="Provider"

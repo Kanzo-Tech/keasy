@@ -21,7 +21,7 @@ import { settled } from "@/lib/api/settled";
 import type { ExternalLocation } from "@/lib/connections";
 import { ProblemView } from "@/components/problem-view";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Pending, SettingsBlock, SettingsTitle } from "@/components/settings-frame";
+import { SettingsBlock, SettingsTitle } from "@/components/settings-frame";
 import { useBranding } from "@/lib/branding-context";
 
 /**
@@ -29,8 +29,10 @@ import { useBranding } from "@/lib/branding-context";
  * its look. Managed storage is Unity Catalog's managed location with the workspace as the catalog: a
  * path inside a read-and-write external location (the design's *Storage: el modelo de Databricks*),
  * picked from External data rather than typed, as a URL no location covers reaches nothing.
- * The look is a block here rather than a section of its own: two fields do not make a page.
- * What would reverse it: branding that grows past them.
+ * The name and the look are shown, not edited: the name is the Keycloak organization's and the look
+ * the deployment's branding file (KEASY_BRANDING_FILE), and keasy's server stores neither. The look
+ * is a block here rather than a section of its own: two fields do not make a page.
+ * What would reverse it: a workspace that renames itself or sets its own look through keasy (#229).
  */
 export default function GeneralPage() {
   const branding = useBranding();
@@ -38,7 +40,6 @@ export default function GeneralPage() {
   return (
     <SectionRoot>
       <SettingsTitle
-        actions={<Pending issue="#229" />}
         description={`How ${name} is named and reached, and where its graphs are written.`}
         title="General"
       />
@@ -47,7 +48,8 @@ export default function GeneralPage() {
           <FieldGroup columns={2}>
             <Field>
               <FieldLabel>Name</FieldLabel>
-              <Input defaultValue={name} />
+              <Input defaultValue={name} readOnly />
+              <FieldDescription>The organization&apos;s name in Keycloak, where it is changed.</FieldDescription>
             </Field>
             <Field>
               <FieldLabel>Alias</FieldLabel>
@@ -70,17 +72,17 @@ export default function GeneralPage() {
         </Boundary>
 
         <SettingsBlock
-          description={`${name}'s look for everyone in it: the mark, and the themes members may pick from.`}
+          description={`${name}'s look for everyone in it: the mark, and whether members pick a theme. The deployment's branding file sets it.`}
           title="Branding"
         >
           <FieldGroup columns={2}>
             <Field>
               <FieldLabel>Logo URL</FieldLabel>
-              <Input defaultValue={branding.logo ?? ""} placeholder="https://example.com/mark.svg" />
+              <Input defaultValue={branding.logo ?? ""} placeholder="The default mark" readOnly />
             </Field>
             <Field>
               <FieldLabel>Themes</FieldLabel>
-              <NativeSelect defaultValue={branding.lock ? "lock" : "every"}>
+              <NativeSelect defaultValue={branding.lock ? "lock" : "every"} disabled>
                 <NativeSelectOption value="every">Members pick any theme</NativeSelectOption>
                 <NativeSelectOption value="lock">Everyone wears the default</NativeSelectOption>
               </NativeSelect>

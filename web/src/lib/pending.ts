@@ -40,7 +40,7 @@ export const WORKSPACE: Workspace = {
 
 /**
  * The members API of `services/auth` (#223, #239), `/api/organization/…`: `GET /members` and
- * `GET /invitations`; the people outside a graph was shared with are keasy's grants, named by
+ * `GET /invitations` (a resend answers a new invitation under a new id, which replaces the row); the people outside a graph was shared with are keasy's grants, named by
  * `GET /people?id=`. Keycloak keeps neither who added a member nor when, so there is no such column.
  */
 export interface Member {
@@ -57,8 +57,9 @@ export interface Invitation {
   id: string;
   email: string;
   role: "owner" | "member";
-  sentAt: string;
-  expiresAt: string;
+  /** Epoch milliseconds. */
+  sentAt: number;
+  expiresAt: number;
   status: "PENDING" | "EXPIRED";
 }
 
@@ -72,7 +73,7 @@ export const MEMBERS: Member[] = [
 ];
 
 export const INVITATIONS: Invitation[] = [
-  { id: "inv-1", email: "elena@acme.com", role: "member", sentAt: "2026-12-29T09:00:00Z", expiresAt: "2027-01-05T09:00:00Z", status: "PENDING" },
+  { id: "inv-1", email: "elena@acme.com", role: "member", sentAt: Date.UTC(2026, 11, 29, 9), expiresAt: Date.UTC(2027, 0, 5, 9), status: "PENDING" },
 ];
 
 /** `GET /v1/graphs/{id}/access` (#224, #226, #227; the roles thread's contract). */

@@ -24,7 +24,7 @@ type Row = { id: string; name: string; email: string; role: "owner" | "member" |
 
 const rows: Row[] = [
   ...MEMBERS.map((m) => ({ id: m.id, name: m.name, email: m.email, role: m.roles[0] ?? ("external" as const), graphs: m.graphs })),
-  ...INVITATIONS.map((i) => ({ id: i.id, name: i.email, email: `Invited as ${i.role === "owner" ? "Owner" : "Member"}`, role: "invited" as const, graphs: "", expires: i.expiresAt })),
+  ...INVITATIONS.map((i) => ({ id: i.id, name: i.email, email: `Invited as ${i.role === "owner" ? "Owner" : "Member"}`, role: "invited" as const, graphs: "", expires: new Date(i.expiresAt).toISOString() })),
 ];
 
 export default function MembersPage() {

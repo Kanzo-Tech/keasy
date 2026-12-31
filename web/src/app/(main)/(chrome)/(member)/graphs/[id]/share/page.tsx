@@ -17,42 +17,73 @@ import {
   NativeSelectOption,
 } from "@kanzo-tech/ui";
 import { MakeScreen } from "@/components/make-screen";
-import { Pending } from "@/components/settings-frame";
 import { useBranding } from "@/lib/branding-context";
-import { $api } from "@/lib/api/client";
+import { $api, http, invalidate } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
-import { MEMBERS } from "@/lib/pending";
+import { members, membersQuery } from "@/lib/members";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useRouter } from "@kanzo-tech/navigation/next";
+import { ProblemView } from "@/components/problem-view";
 
 /**
  * Sharing a graph, on a screen of its own (#226, #227): people inside the workspace as Writers or
  * Readers, and — when the workspace allows it — people outside it, who can only read this graph. An
  * address the members API does not know as a member is outside, and the screen says so before
  * anything is shared; the server refuses a Writer grant to them on its own. A grant names a person by
- * their Keycloak `sub`, which only the members API gives for an address: until keasy reads it, Share
- * is drawn and sends nothing (`PUT /v1/graphs/{id}/grants/{sub}` is ready for it).
+ * their Keycloak `sub`: a member's is the members list's; an outsider's is what the members API's
+ * `POST /people` answers for the address — their account, or a new one emailed Keycloak's link to
+ * finish it. Each address is its own grant (`PUT /v1/graphs/{id}/grants/{sub}`), so the ones that
+ * went through leave the field and the refused stay with the first refusal's problem.
  */
 export default function ShareGraphPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const workspace = useBranding().name;
   const [people, setPeople] = useState("");
   const [role, setRole] = useState<"writer" | "reader">("reader");
-  const members = new Set(MEMBERS.filter((m) => m.roles.length > 0).map((m) => m.email));
-  const outside = people
+  const inside = settled(useSuspenseQuery(membersQuery));
+  const byEmail = new Map(inside.map((m) => [m.email.toLowerCase(), m]));
+  const addresses = people
     .split(",")
     .map((p) => p.trim())
-    .filter((p) => p.includes("@") && !members.has(p));
+    .filter((p) => p.includes("@"));
+  const outside = addresses.filter((p) => !byEmail.has(p.toLowerCase()));
   // Whether this caller may share outside: a Writer's, while the Owner allows outside collaborators.
   const allowed = settled($api.useSuspenseQuery("get", "/v1/graphs/{id}/access", { params: { path: { id } } })).can.share_outside;
+
+  const router = useRouter();
+  const share = useMutation({
+    mutationFn: async () => {
+      const done = await Promise.allSettled(
+        addresses.map(async (email) => {
+          const member = byEmail.get(email.toLowerCase());
+          const person = member ?? (await members.person(email));
+          await http.PUT("/v1/graphs/{id}/grants/{sub}", {
+            params: { path: { id, sub: person.id } },
+            // Writer is for members; someone outside reads this graph and nothing else.
+            body: { role: member ? role : "reader", name: person.name || email },
+          });
+        }),
+      );
+      await invalidate("/v1/graphs/{id}/access", "/v1/grants");
+      const refused = done.flatMap((d, i) => (d.status === "rejected" ? [{ email: addresses[i]!, reason: d.reason }] : []));
+      if (refused.length === 0) return;
+      setPeople(refused.map((r) => r.email).join(", "));
+      throw refused[0]!.reason;
+    },
+    onSuccess: () => router.push(`/graphs/${id}/access`),
+  });
 
   return (
     <MakeScreen
       actions={
-        <>
-          <Pending issue="the members API" />
-          <Button disabled={!people.trim() || (!allowed && outside.length > 0)} size="sm" type="submit">
-            Share
-          </Button>
-        </>
+        <Button
+          disabled={addresses.length === 0 || (!allowed && outside.length > 0)}
+          isLoading={share.isPending}
+          size="sm"
+          type="submit"
+        >
+          Share
+        </Button>
       }
       back={{ href: `/graphs/${id}/access`, label: "Back to access" }}
       description={
@@ -61,7 +92,7 @@ export default function ShareGraphPage({ params }: { params: Promise<{ id: strin
           : `Members of ${workspace} can be Writers or Readers. ${workspace} does not let a graph be shared outside it.`
       }
       name="Add people"
-      onSubmit={() => {}}
+      onSubmit={() => addresses.length > 0 && (allowed || outside.length === 0) && share.mutate()}
       title="Share this graph"
     >
       <FieldGroup columns={2}>
@@ -94,6 +125,7 @@ export default function ShareGraphPage({ params }: { params: Promise<{ id: strin
           </AlertDescription>
         </Alert>
       )}
+      {share.error ? <ProblemView error={share.error} /> : null}
     </MakeScreen>
   );
 }

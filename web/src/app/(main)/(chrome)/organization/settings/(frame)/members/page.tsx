@@ -1,103 +1,166 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter } from "@kanzo-tech/ui/table";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSession } from "@kanzo-tech/auth";
+import { Boundary, Loading } from "@/components/boundary";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { personColumn, roleColumn } from "@/components/people-columns";
 import { ResourceTable } from "@/components/resource-list";
-import { Pending, SettingsTitle } from "@/components/settings-frame";
-import { $api, type Schemas } from "@/lib/api/client";
+import { SettingsTitle } from "@/components/settings-frame";
+import { $api, invalidate, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { useBranding } from "@/lib/branding-context";
-import { INVITATIONS, MEMBERS } from "@/lib/pending";
+import { invitationsQuery, members, membersQuery, roleOf } from "@/lib/members";
 import { WORKSPACE_SETTINGS } from "@/lib/settings";
 import { formatDay } from "@/lib/ui/format";
 
 /**
- * **Settings › Members** — who is in the workspace and as what, and the people outside it that a
- * graph was shared with, in one table filtered by role (#223, #227). Inviting is a screen of its own.
- * The rows come from the members API of `services/auth`, not keasy's server: keasy's server never
- * touches members (the design's *Un server fino*). Keycloak keeps neither who added someone nor
- * when, so the table has no *Added by*; a pending invitation is a row, filtered as *Invited*.
+ * **Settings › Members** — who is in the workspace and as what, who is invited, and the people
+ * outside it that a graph was shared with, in one table filtered by role (#223, #227). Inviting is a
+ * screen of its own. Members and invitations are kanzo-ui's members API (`lib/members.ts`), never
+ * keasy's server; the people outside, and the graphs shared with anyone, are keasy's grants
+ * (`/v1/grants`). Keycloak keeps neither who added someone nor when, so the table has no *Added by*.
+ * The last Owner cannot be made a Member or removed: the members API refuses it
+ * (`members/last-manager`), and its problem is the toast.
  */
-/** A row: someone in the workspace or holding a grant in it, or an invitation not yet accepted. */
-type Row = { id: string; name: string; email: string; role: "owner" | "member" | "external" | "invited"; graphs: string; expires?: string };
+type Row = {
+  id: string;
+  name: string;
+  detail: string;
+  role: "owner" | "member" | "external" | "invited";
+  graphs: string;
+  /** An invitation's expiry, epoch ms. */
+  expires?: number;
+};
 
-/** The members and invitations, still example data until keasy reads the members API. */
-const PENDING: Row[] = [
-  ...MEMBERS.filter((m) => m.roles.length > 0).map((m) => ({ id: m.id, name: m.name, email: m.email, role: m.roles[0]!, graphs: m.graphs })),
-  ...INVITATIONS.map((i) => ({ id: i.id, name: i.email, email: `Invited as ${i.role === "owner" ? "Owner" : "Member"}`, role: "invited" as const, graphs: "", expires: new Date(i.expiresAt).toISOString() })),
-];
-
-/** Someone outside the workspace, from the grants keasy keeps: the graphs shared with them. */
-function external(p: Schemas["PersonGrants"]): Row {
-  const graphs = p.graphs.map((g) => g.name ?? g.id.slice(0, 8));
-  return { id: p.sub, name: p.name, email: "Outside the workspace", role: "external", graphs: graphs.join(", ") };
-}
+const names = (p: Schemas["PersonGrants"] | undefined) => p?.graphs.map((g) => g.name ?? g.id.slice(0, 8)).join(", ") ?? "";
 
 export default function MembersPage() {
   const workspace = useBranding().name;
-  // People outside the workspace are keasy's own record, their grants: real now, beside the example rows.
-  const guests = settled($api.useSuspenseQuery("get", "/v1/grants", { params: { query: { external: true } } }));
+  return (
+    <SectionRoot>
+      <SettingsTitle
+        description={`Who is in ${workspace} and as what, who is invited, and the people outside it that a graph was shared with.`}
+        title="Members"
+      />
+      <SectionBody className="overflow-hidden" scale="page">
+        <Boundary
+          fallback={
+            <Loading>
+              <ResourceTable columns={[]} loading noun="people" rows={[]} />
+            </Loading>
+          }
+        >
+          <People workspace={workspace} />
+        </Boundary>
+      </SectionBody>
+    </SectionRoot>
+  );
+}
+
+function People({ workspace }: { workspace: string }) {
+  const me = useSession().session?.user.id;
+  const queryClient = useQueryClient();
+  const people = settled(useSuspenseQuery(membersQuery));
+  const invitations = settled(useSuspenseQuery(invitationsQuery));
+  const grants = settled($api.useSuspenseQuery("get", "/v1/grants"));
+  const [removing, setRemoving] = useState<Row | null>(null);
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["members"] });
+  const act = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
+    onSuccess: refresh,
+    meta: { failure: "The change was not made" },
+  });
   const { mutate: removeEverywhere } = $api.useMutation("delete", "/v1/grants/{sub}", {
     meta: { success: "Removed from every graph", failure: "They were not removed", invalidates: ["/v1/grants"] },
   });
-  const rows = useMemo(() => [...PENDING, ...guests.map(external)], [guests]);
+
+  const rows = useMemo<Row[]>(() => {
+    const bySub = new Map(grants.map((p) => [p.sub, p]));
+    return [
+      ...people.map((m) => ({ id: m.id, name: m.name || m.email, detail: m.email, role: roleOf(m), graphs: names(bySub.get(m.id)) })),
+      ...invitations.map((i) => ({
+        id: i.id,
+        name: i.email,
+        detail: `Invited as ${i.role === "owner" ? "Owner" : "Member"}`,
+        role: "invited" as const,
+        graphs: "",
+        expires: i.expiresAt,
+      })),
+      ...grants
+        .filter((p) => p.external)
+        .map((p) => ({ id: p.sub, name: p.name, detail: "Outside the workspace", role: "external" as const, graphs: names(p) })),
+    ];
+  }, [people, invitations, grants]);
+
   const columns = useMemo<ColumnDef<Row>[]>(
     () => [
-      personColumn((r) => ({ name: r.name, detail: r.email })),
+      personColumn((r) => ({ name: r.name, detail: r.detail })),
       roleColumn((r) => r.role),
       {
         id: "graphs",
-        header: "Graphs",
+        header: "Graphs shared",
         cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.expires ? `Expires ${formatDay(row.original.expires)}` : row.original.graphs}</span>
+          <span className="text-muted-foreground">
+            {row.original.expires ? `Expires ${formatDay(new Date(row.original.expires).toISOString())}` : row.original.graphs}
+          </span>
         ),
       },
       actionsColumn<Row>({
         label: (row) => `Actions for ${row.original.name}`,
-        menu: (row) =>
-          row.original.role === "invited" ? (
+        menu: ({ original: r }) =>
+          r.role === "invited" ? (
             <>
-              <MenuItem value="resend">Resend</MenuItem>
-              <MenuItem value="revoke" variant="destructive">
+              <MenuItem onSelect={() => act.mutate(() => members.resend(r.id))} value="resend">
+                Resend
+              </MenuItem>
+              <MenuItem onSelect={() => act.mutate(() => members.revoke(r.id))} value="revoke" variant="destructive">
                 Revoke
               </MenuItem>
             </>
-          ) : row.original.role === "external" ? (
-            <MenuItem onSelect={() => removeEverywhere({ params: { path: { sub: row.original.id } } })} value="remove" variant="destructive">
+          ) : r.role === "external" ? (
+            <MenuItem onSelect={() => removeEverywhere({ params: { path: { sub: r.id } } })} value="remove" variant="destructive">
               Remove from every graph
             </MenuItem>
           ) : (
             <>
-              <MenuItem value="role">{row.original.role === "owner" ? "Make Member" : "Make Owner"}</MenuItem>
-              <MenuItem value="remove" variant="destructive">
-                Remove from {workspace}
+              <MenuItem
+                onSelect={() => act.mutate(() => members.setRole(r.id, r.role === "owner" ? "member" : "owner"))}
+                value="role"
+              >
+                {r.role === "owner" ? "Make Member" : "Make Owner"}
+              </MenuItem>
+              <MenuItem onSelect={() => setRemoving(r)} value="remove" variant="destructive">
+                {r.id === me ? `Leave ${workspace}` : `Remove from ${workspace}`}
               </MenuItem>
             </>
           ),
       }),
     ],
-    [workspace, removeEverywhere],
+    [workspace, me, act, removeEverywhere],
   );
 
   return (
-    <SectionRoot>
-      <SettingsTitle
-        actions={<Pending issue="the members API" />}
-        description={`Who is in ${workspace} and as what, who is invited, and the people outside it that a graph was shared with.`}
-        title="Members"
+    <>
+      <ResourceTable
+        columns={columns}
+        create={{ label: "Invite", href: `${WORKSPACE_SETTINGS}/members/invite`, icon: <UserPlus /> }}
+        filters={<DataTableFacetFilter column="role" label="Role" />}
+        noun="people"
+        rows={rows}
       />
-      <SectionBody className="overflow-hidden" scale="page">
-        <ResourceTable
-          columns={columns}
-          create={{ label: "Invite", href: `${WORKSPACE_SETTINGS}/members/invite`, icon: <UserPlus /> }}
-          filters={<DataTableFacetFilter column="role" label="Role" />}
-          noun="people"
-          rows={rows}
-        />
-      </SectionBody>
-    </SectionRoot>
+      <ConfirmDelete
+        description={(r) => `${r.name} loses their role in ${workspace}. Their account stays.`}
+        onClose={() => setRemoving(null)}
+        onDelete={(r) => act.mutate(() => members.remove(r.id).then(() => invalidate("/v1/grants")))}
+        target={removing}
+        title="Remove them from the workspace?"
+      />
+    </>
   );
 }

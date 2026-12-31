@@ -560,6 +560,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/ai/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A member reads their own connections, kept whether or not personal models
+         *     are on now: Ask and the assistant use them only while they are.
+         */
+        get: operations["get_my_ai_connections"];
+        put?: never;
+        /** A member connects an endpoint for themselves alone. */
+        post: operations["create_my_ai_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/ai/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A member changes one of their connections; left out, its key is kept. */
+        put: operations["update_my_ai_connection"];
+        post?: never;
+        /**
+         * A member removes one of their connections, whether or not personal models
+         *     are on now: what they stored stays theirs to take away.
+         */
+        delete: operations["delete_my_ai_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/storage-credentials": {
         parameters: {
             query?: never;
@@ -690,7 +732,7 @@ export interface components {
             /** @description Their display name when they wrote it: for people to read, never to authorize on. */
             name: string;
         };
-        /** @description A connection as an admin stores it. */
+        /** @description A connection as an admin, or a member for themselves, stores it. */
         AiConnectionRequest: {
             /**
              * Format: password
@@ -1196,6 +1238,10 @@ export interface components {
             external_location: string;
             /** @description A path within it; empty for its root. No `.`, `..` or empty segment. */
             path?: string;
+        };
+        /** @description A member's own connections. */
+        MyAiConnections: {
+            connections: components["schemas"]["AiConnectionView"][];
         };
         /**
          * @description What a probe tried.
@@ -3478,6 +3524,170 @@ export interface operations {
             };
             /** @description No such external location, a read-only one, or a path that is misspelled (`data.field`) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_ai_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's own connections, each with where a question to it goes; never a key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAiConnections"];
+                };
+            };
+        };
+    };
+    create_my_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, the key sealed under the caller's own key */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionView"];
+                };
+            };
+            /** @description No name, not an http(s) root, a host the deployment does not allow, or no model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Owner has not turned on personal models (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_my_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, the key sealed under the caller's own key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionView"];
+                };
+            };
+            /** @description No name, not an http(s) root, a host the deployment does not allow, or no model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Owner has not turned on personal models (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such connection of the caller's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_my_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, key and all */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such connection of the caller's */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

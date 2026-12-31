@@ -2714,6 +2714,229 @@
         ]
       }
     },
+    "/v1/me/ai/connections": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "A member reads their own connections, kept whether or not personal models\nare on now: Ask and the assistant use them only while they are.",
+        "operationId": "get_my_ai_connections",
+        "responses": {
+          "200": {
+            "description": "The caller's own connections, each with where a question to it goes; never a key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAiConnections"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "A member connects an endpoint for themselves alone.",
+        "operationId": "create_my_ai_connection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored, the key sealed under the caller's own key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name, not an http(s) root, a host the deployment does not allow, or no model",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Owner has not turned on personal models (`rbac/forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/me/ai/connections/{id}": {
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "A member changes one of their connections; left out, its key is kept.",
+        "operationId": "update_my_ai_connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The connection's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored, the key sealed under the caller's own key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name, not an http(s) root, a host the deployment does not allow, or no model",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Owner has not turned on personal models (`rbac/forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection of the caller's",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "A member removes one of their connections, whether or not personal models\nare on now: what they stored stays theirs to take away.",
+        "operationId": "delete_my_ai_connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The connection's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, key and all"
+          },
+          "404": {
+            "description": "No such connection of the caller's",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
     "/v1/storage-credentials": {
       "post": {
         "tags": [
@@ -3026,7 +3249,7 @@
       },
       "AiConnectionRequest": {
         "type": "object",
-        "description": "A connection as an admin stores it.",
+        "description": "A connection as an admin, or a member for themselves, stores it.",
         "required": [
           "name",
           "base_url",
@@ -4160,6 +4383,21 @@
           "path": {
             "type": "string",
             "description": "A path within it; empty for its root. No `.`, `..` or empty segment."
+          }
+        }
+      },
+      "MyAiConnections": {
+        "type": "object",
+        "description": "A member's own connections.",
+        "required": [
+          "connections"
+        ],
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConnectionView"
+            }
           }
         }
       },

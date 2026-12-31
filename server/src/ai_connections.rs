@@ -6,14 +6,21 @@
 //! answers; this module stores and reads that ciphertext and never a key. A connection is local (Ollama, LM Studio or vLLM on the
 //! server's network) or a provider's; which it is the server finds out when it
 //! reads them (`routes::ai_connections::place`), never stored, never declared.
+//!
+//! A person may keep connections of their own, when the workspace's Owner lets
+//! them (`personal_ai`): the same rows, in `personal_ai_connections`, seen by
+//! that person alone and sealed under their own Transit key. [`Scope`] is which
+//! of the two a call reads and writes, and the proof that the caller may.
 
 use secrecy::SecretString;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use crate::authentication::permission::Authorized;
+use crate::authentication::role::{Caller, Role};
 use crate::database::{DbResult, Tx};
 use crate::domain::Actor;
+use crate::error::Refusal;
 use crate::secrets::{KeyName, Secrets, SecretsError};
 
 /// The rows of each query the model reads when an admin has set none: a
@@ -40,17 +47,16 @@ pub struct AiConnection {
 }
 
 impl AiConnection {
-    /// The key, opened by the secrets service: what a call to the provider
-    /// carries, and nothing else ever holds.
+    /// The key, opened by the secrets service under `under` (its scope's
+    /// [`Scope::key`]): what a call to the provider carries, and nothing else
+    /// ever holds.
     pub async fn key(
         &self,
         secrets: &Secrets,
-        workspace: uuid::Uuid,
+        under: &KeyName,
     ) -> Result<Option<SecretString>, SecretsError> {
         match &self.sealed_key {
-            Some(sealed) => Ok(Some(
-                secrets.open(&KeyName::workspace(workspace), sealed).await?,
-            )),
+            Some(sealed) => Ok(Some(secrets.open(under, sealed).await?)),
             None => Ok(None),
         }
     }
@@ -64,14 +70,57 @@ pub struct NewAiConnection<'a> {
     pub models: &'a [String],
 }
 
-/// Proof that an Owner is changing the workspace's models.
+/// Whose connections a call reads and writes: where they are kept, and the
+/// Transit key their keys are sealed under.
+pub trait Scope {
+    const TABLE: &'static str;
+    /// The table's key, as `ON CONFLICT` names it.
+    const CONFLICT: &'static str;
+    /// The key `caller`'s connections of this scope are sealed under.
+    fn key(caller: &Caller) -> KeyName;
+}
+
+/// The workspace's models, and the proof that an Owner is changing them.
 pub struct Models;
+
+impl Scope for Models {
+    const TABLE: &'static str = "ai_connections";
+    const CONFLICT: &'static str = "workspace_id, id";
+    fn key(caller: &Caller) -> KeyName {
+        KeyName::workspace(caller.workspace.id)
+    }
+}
 
 impl Authorized<Models> {
     /// Only an Owner connects, changes or removes a model.
-    pub fn of(caller: &crate::authentication::role::Caller) -> Result<Self, crate::error::Refusal> {
-        caller.require(crate::authentication::role::Role::Owner)?;
+    pub fn of(caller: &Caller) -> Result<Self, Refusal> {
+        caller.require(Role::Owner)?;
         Ok(Authorized::new(Models))
+    }
+}
+
+/// The caller's own models, and the proof that they may keep some here.
+pub struct MyModels;
+
+impl Scope for MyModels {
+    const TABLE: &'static str = "personal_ai_connections";
+    const CONFLICT: &'static str = "workspace_id, sub, id";
+    fn key(caller: &Caller) -> KeyName {
+        KeyName::person(&caller.user_id)
+    }
+}
+
+impl Authorized<MyModels> {
+    /// A member keeps models of their own where the Owner turned personal
+    /// models on; a guest never does.
+    pub fn of(caller: &Caller) -> Result<Self, Refusal> {
+        caller.require(Role::Member)?;
+        if !caller.settings.personal_ai {
+            return Err(Refusal::forbidden(
+                "This workspace's Owner has not turned on personal models",
+            ));
+        }
+        Ok(Authorized::new(MyModels))
     }
 }
 
@@ -93,39 +142,40 @@ fn read(row: &PgRow) -> sqlx::Result<AiConnection> {
     })
 }
 
-/// Every connection, by name.
-pub async fn list(tx: &mut Tx) -> DbResult<Vec<AiConnection>> {
+/// Every connection of scope `S`, by name.
+pub async fn list<S: Scope>(tx: &mut Tx) -> DbResult<Vec<AiConnection>> {
     Ok(sqlx::query(&format!(
-        "SELECT {COLUMNS} FROM ai_connections ORDER BY lower(name), id"
+        "SELECT {COLUMNS} FROM {} ORDER BY lower(name), id",
+        S::TABLE
     ))
     .try_map(|r: PgRow| read(&r))
     .fetch_all(&mut **tx)
     .await?)
 }
 
-/// The connection `id`.
-pub async fn get(tx: &mut Tx, id: &str) -> DbResult<Option<AiConnection>> {
-    Ok(sqlx::query(&format!(
-        "SELECT {COLUMNS} FROM ai_connections WHERE id = $1"
-    ))
-    .bind(id)
-    .try_map(|r: PgRow| read(&r))
-    .fetch_optional(&mut **tx)
-    .await?)
+/// The connection `id` of scope `S`.
+pub async fn get<S: Scope>(tx: &mut Tx, id: &str) -> DbResult<Option<AiConnection>> {
+    Ok(
+        sqlx::query(&format!("SELECT {COLUMNS} FROM {} WHERE id = $1", S::TABLE))
+            .bind(id)
+            .try_map(|r: PgRow| read(&r))
+            .fetch_optional(&mut **tx)
+            .await?,
+    )
 }
 
 /// Store connection `id` as `new` says, creating or replacing it.
-pub async fn put(
+pub async fn put<S: Scope>(
     tx: &mut Tx,
-    _: &Authorized<Models>,
+    _: &Authorized<S>,
     id: &str,
     new: &NewAiConnection<'_>,
     by: &Actor,
 ) -> DbResult<()> {
-    sqlx::query(
-        "INSERT INTO ai_connections (id, name, base_url, api_key, models, updated_by, updated_by_name, updated_at)
+    sqlx::query(&format!(
+        "INSERT INTO {} (id, name, base_url, api_key, models, updated_by, updated_by_name, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (workspace_id, id) DO UPDATE SET
+         ON CONFLICT ({}) DO UPDATE SET
              name = excluded.name,
              base_url = excluded.base_url,
              api_key = excluded.api_key,
@@ -133,7 +183,9 @@ pub async fn put(
              updated_by = excluded.updated_by,
              updated_by_name = excluded.updated_by_name,
              updated_at = excluded.updated_at",
-    )
+        S::TABLE,
+        S::CONFLICT
+    ))
     .bind(id)
     .bind(new.name)
     .bind(new.base_url)
@@ -148,13 +200,15 @@ pub async fn put(
 }
 
 /// Remove connection `id`; whether there was one.
-pub async fn delete(tx: &mut Tx, _: &Authorized<Models>, id: &str) -> DbResult<bool> {
-    Ok(sqlx::query("DELETE FROM ai_connections WHERE id = $1")
-        .bind(id)
-        .execute(&mut **tx)
-        .await?
-        .rows_affected()
-        > 0)
+pub async fn delete<S: Scope>(tx: &mut Tx, _: &Authorized<S>, id: &str) -> DbResult<bool> {
+    Ok(
+        sqlx::query(&format!("DELETE FROM {} WHERE id = $1", S::TABLE))
+            .bind(id)
+            .execute(&mut **tx)
+            .await?
+            .rows_affected()
+            > 0,
+    )
 }
 
 /// How many rows a model reads of each query: the workspace's, or [`ROWS`].
@@ -215,7 +269,7 @@ mod tests {
     #[tokio::test]
     async fn a_workspace_starts_with_no_connection_and_the_default_rows() {
         let mut tx = tx().await;
-        assert!(list(&mut tx).await.unwrap().is_empty());
+        assert!(list::<Models>(&mut tx).await.unwrap().is_empty());
         assert_eq!(rows(&mut tx).await.unwrap(), ROWS);
     }
 
@@ -249,14 +303,22 @@ mod tests {
         .await
         .unwrap();
 
-        let c = get(&mut tx, "c-1").await.unwrap().unwrap();
+        let c = get::<Models>(&mut tx, "c-1").await.unwrap().unwrap();
         assert_eq!(c.sealed_key.as_deref(), Some(sealed.as_str()));
         assert_eq!(c.models, models);
         assert_eq!(c.updated_by, ana());
         use secrecy::ExposeSecret;
-        let key = c.key(&secrets, acme).await.unwrap().unwrap();
+        let key = c
+            .key(&secrets, &KeyName::workspace(acme))
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(key.expose_secret(), "sk-test-123");
-        assert!(c.key(&secrets, uuid::Uuid::from_u128(8)).await.is_err());
+        assert!(
+            c.key(&secrets, &KeyName::workspace(uuid::Uuid::from_u128(8)))
+                .await
+                .is_err()
+        );
     }
 
     /// Only ciphertext goes in the column: a key written as plaintext, by a
@@ -300,7 +362,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let names: Vec<String> = list(&mut tx)
+        let names: Vec<String> = list::<Models>(&mut tx)
             .await
             .unwrap()
             .into_iter()
@@ -317,10 +379,13 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(get(&mut tx, "b").await.unwrap().unwrap().name, "Ollama");
+        assert_eq!(
+            get::<Models>(&mut tx, "b").await.unwrap().unwrap().name,
+            "Ollama"
+        );
         assert!(delete(&mut tx, &owner(), "a").await.unwrap());
         assert!(!delete(&mut tx, &owner(), "a").await.unwrap());
-        assert_eq!(list(&mut tx).await.unwrap().len(), 1);
+        assert_eq!(list::<Models>(&mut tx).await.unwrap().len(), 1);
     }
 
     #[tokio::test]
@@ -328,5 +393,36 @@ mod tests {
         let mut tx = tx().await;
         set_rows(&mut tx, &owner(), 40).await.unwrap();
         assert_eq!(rows(&mut tx).await.unwrap(), 40);
+    }
+
+    /// A person's connections are theirs alone: another member of the same
+    /// workspace sees none of them, and the workspace's list holds none.
+    #[tokio::test]
+    async fn a_persons_connections_are_seen_by_that_person_alone() {
+        let db = scratch::open().await;
+        let acme = scratch::workspace(&db, "acme").await;
+        let m = vec!["m".to_string()];
+        let mut tx = scratch::tx(&db, acme, "u-1").await;
+        put(
+            &mut tx,
+            &Authorized::new(MyModels),
+            "mine",
+            &new("My Claude", "https://api.anthropic.com/v1", None, &m),
+            &ana(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(list::<MyModels>(&mut tx).await.unwrap().len(), 1);
+        assert!(list::<Models>(&mut tx).await.unwrap().is_empty());
+        tx.commit().await.unwrap();
+
+        let mut tx = scratch::tx(&db, acme, "u-2").await;
+        assert!(list::<MyModels>(&mut tx).await.unwrap().is_empty());
+        assert!(get::<MyModels>(&mut tx, "mine").await.unwrap().is_none());
+        assert!(
+            !delete(&mut tx, &Authorized::new(MyModels), "mine")
+                .await
+                .unwrap()
+        );
     }
 }

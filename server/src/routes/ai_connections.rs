@@ -1,6 +1,7 @@
 //! The workspace's AI connections, as an admin sets them and every member reads
 //! them: which models Ask and the assistant may call, and where a question to
-//! each goes.
+//! each goes. And a member's own, under `/v1/me`, where the Owner turned
+//! personal models on: the same requests and answers, seen by that member alone.
 
 use std::net::IpAddr;
 use std::time::Duration;
@@ -15,14 +16,12 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::ai_connections::Models;
-use crate::ai_connections::{self, AiConnection, NewAiConnection};
+use crate::ai_connections::{self, AiConnection, Models, MyModels, NewAiConnection, Scope};
 use crate::authentication::permission::Authorized;
 use crate::authentication::role::{Caller, Member, Owner};
 use crate::configuration::AiHosts;
 use crate::domain::Actor;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::secrets::KeyName;
 use crate::startup::AppState;
 
 /// One connection as anyone may see it: never its key, only whether there is
@@ -52,7 +51,13 @@ pub struct AiSettings {
     pub rows: u32,
 }
 
-/// A connection as an admin stores it.
+/// A member's own connections.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MyAiConnections {
+    pub connections: Vec<AiConnectionView>,
+}
+
+/// A connection as an admin, or a member for themselves, stores it.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct AiConnectionRequest {
     /// What it is called in the model picker: *Ollama*, *Anthropic*.
@@ -237,7 +242,7 @@ pub async fn get_ai_settings(
     let (stored, rows) = {
         let mut tx = caller.begin(&state.db).await?;
         (
-            ai_connections::list(&mut tx).await?,
+            ai_connections::list::<Models>(&mut tx).await?,
             ai_connections::rows(&mut tx).await?,
         )
     };
@@ -245,27 +250,22 @@ pub async fn get_ai_settings(
     Ok(Json(AiSettings { connections, rows }))
 }
 
-async fn store(
+async fn store<S: Scope>(
     state: &AppState,
     caller: &Caller,
+    may: Authorized<S>,
     id: &str,
     request: AiConnectionRequest,
     existing: Option<AiConnection>,
 ) -> Result<AiConnectionView, Refusal> {
-    let may = Authorized::<Models>::of(caller)?;
     let by = &caller.actor();
     let name = name(&request.name)?;
     let base_url = base_url(&request.base_url, &state.ai_hosts)?;
     let models = models(&request.models)?;
     // A new key is sealed before anything is stored: with the secrets service
-    // down, nothing changes and the owner is told why.
+    // down, nothing changes and whoever stores it is told why.
     let sealed_key = match given(request.api_key) {
-        Some(Some(key)) => Some(
-            state
-                .secrets
-                .seal(&KeyName::workspace(caller.workspace.id), &key)
-                .await?,
-        ),
+        Some(Some(key)) => Some(state.secrets.seal(&S::key(caller), &key).await?),
         Some(None) => None,
         None => existing.and_then(|c| c.sealed_key),
     };
@@ -283,7 +283,7 @@ async fn store(
         by,
     )
     .await?;
-    let stored = ai_connections::get(&mut tx, id)
+    let stored = ai_connections::get::<S>(&mut tx, id)
         .await?
         .ok_or_else(Refusal::internal)?;
     tx.commit().await?;
@@ -305,7 +305,8 @@ pub async fn create_ai_connection(
     Json(request): Json<AiConnectionRequest>,
 ) -> Result<impl IntoResponse, Refusal> {
     let id = uuid::Uuid::new_v4().to_string();
-    let view = store(&state, &caller, &id, request, None).await?;
+    let may = Authorized::<Models>::of(&caller)?;
+    let view = store(&state, &caller, may, &id, request, None).await?;
     Ok((StatusCode::CREATED, Json(view)))
 }
 
@@ -326,11 +327,12 @@ pub async fn update_ai_connection(
     Path(id): Path<String>,
     Json(request): Json<AiConnectionRequest>,
 ) -> Result<Json<AiConnectionView>, Refusal> {
-    let existing = ai_connections::get(&mut caller.begin(&state.db).await?, &id)
+    let may = Authorized::<Models>::of(&caller)?;
+    let existing = ai_connections::get::<Models>(&mut caller.begin(&state.db).await?, &id)
         .await?
         .ok_or_else(not_found)?;
     Ok(Json(
-        store(&state, &caller, &id, request, Some(existing)).await?,
+        store(&state, &caller, may, &id, request, Some(existing)).await?,
     ))
 }
 
@@ -382,11 +384,99 @@ pub async fn set_ai_rows(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(get, path = "/v1/me/ai/connections", tag = "AI", security(("bearer" = ["member"])),
+    responses((status = 200, description = "The caller's own connections, each with where a question to it goes; never a key", body = MyAiConnections))
+)]
+/// A member reads their own connections, kept whether or not personal models
+/// are on now: Ask and the assistant use them only while they are.
+pub async fn get_my_ai_connections(
+    caller: Member,
+    State(state): State<AppState>,
+) -> Result<Json<MyAiConnections>, Refusal> {
+    let stored = ai_connections::list::<MyModels>(&mut caller.begin(&state.db).await?).await?;
+    let connections = futures::future::join_all(stored.into_iter().map(view)).await;
+    Ok(Json(MyAiConnections { connections }))
+}
+
+#[utoipa::path(post, path = "/v1/me/ai/connections", tag = "AI", security(("bearer" = ["member"])),
+    request_body = AiConnectionRequest,
+    responses(
+        (status = 201, description = "Stored, the key sealed under the caller's own key", body = AiConnectionView),
+        (status = 400, description = "No name, not an http(s) root, a host the deployment does not allow, or no model", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Owner has not turned on personal models (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+/// A member connects an endpoint for themselves alone.
+pub async fn create_my_ai_connection(
+    caller: Member,
+    State(state): State<AppState>,
+    Json(request): Json<AiConnectionRequest>,
+) -> Result<impl IntoResponse, Refusal> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let may = Authorized::<MyModels>::of(&caller)?;
+    let view = store(&state, &caller, may, &id, request, None).await?;
+    Ok((StatusCode::CREATED, Json(view)))
+}
+
+#[utoipa::path(put, path = "/v1/me/ai/connections/{id}", tag = "AI", security(("bearer" = ["member"])),
+    params(("id" = String, Path, description = "The connection's id")),
+    request_body = AiConnectionRequest,
+    responses(
+        (status = 200, description = "Stored, the key sealed under the caller's own key", body = AiConnectionView),
+        (status = 400, description = "No name, not an http(s) root, a host the deployment does not allow, or no model", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Owner has not turned on personal models (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such connection of the caller's", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+/// A member changes one of their connections; left out, its key is kept.
+pub async fn update_my_ai_connection(
+    caller: Member,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<AiConnectionRequest>,
+) -> Result<Json<AiConnectionView>, Refusal> {
+    let may = Authorized::<MyModels>::of(&caller)?;
+    let existing = ai_connections::get::<MyModels>(&mut caller.begin(&state.db).await?, &id)
+        .await?
+        .ok_or_else(not_found)?;
+    Ok(Json(
+        store(&state, &caller, may, &id, request, Some(existing)).await?,
+    ))
+}
+
+#[utoipa::path(delete, path = "/v1/me/ai/connections/{id}", tag = "AI", security(("bearer" = ["member"])),
+    params(("id" = String, Path, description = "The connection's id")),
+    responses(
+        (status = 204, description = "Removed, key and all"),
+        (status = 404, description = "No such connection of the caller's", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+/// A member removes one of their connections, whether or not personal models
+/// are on now: what they stored stays theirs to take away.
+pub async fn delete_my_ai_connection(
+    caller: Member,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, Refusal> {
+    let mut tx = caller.begin(&state.db).await?;
+    // Their own rows alone, by the table's policy: removing needs no Owner's leave.
+    if ai_connections::delete(&mut tx, &Authorized::new(MyModels), &id).await? {
+        tx.commit().await?;
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(not_found())
+    }
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_ai_settings, create_ai_connection))
         .routes(routes!(update_ai_connection, delete_ai_connection))
         .routes(routes!(set_ai_rows))
+        .routes(routes!(get_my_ai_connections, create_my_ai_connection))
+        .routes(routes!(update_my_ai_connection, delete_my_ai_connection))
 }
 
 #[cfg(test)]

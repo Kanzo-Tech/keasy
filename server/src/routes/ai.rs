@@ -3,7 +3,8 @@
 //! provider itself, naming the model as `<connection>:<model>`; what the server
 //! adds is what the browser must not hold or decide: the key, which endpoint,
 //! and how much an answer may cost. The connections are the admin's
-//! (`/v1/ai/connections`).
+//! (`/v1/ai/connections`), or the caller's own (`/v1/me/ai/connections`) while
+//! the Owner lets personal models run.
 //!
 //! Every call goes through the server, local endpoints too. A call from the
 //! browser would need the endpoint to answer CORS, would hold the key in the
@@ -30,7 +31,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::ai_connections::{self, AiConnection};
+use crate::ai_connections::{self, AiConnection, Models, MyModels, Scope};
 use crate::authentication::role::Member;
 use crate::error::{Problem, Refusal, ServerCode};
 use crate::startup::{AppState, REQUEST_DEADLINE};
@@ -135,8 +136,23 @@ pub async fn chat_completions(
         )
     };
     let (id, model) = request.model.split_once(':').ok_or_else(unserved)?;
-    let stored = ai_connections::get(&mut caller.begin(&state.db).await?, id)
-        .await?
+    // The caller's own connection first, while the Owner lets personal models
+    // run; then the workspace's. Ids are UUIDs, so the two never name one id.
+    let mut tx = caller.begin(&state.db).await?;
+    let mine = if caller.settings.personal_ai {
+        ai_connections::get::<MyModels>(&mut tx, id).await?
+    } else {
+        None
+    };
+    let (stored, under) = match mine {
+        Some(c) => (Some(c), MyModels::key(&caller)),
+        None => (
+            ai_connections::get::<Models>(&mut tx, id).await?,
+            Models::key(&caller),
+        ),
+    };
+    drop(tx);
+    let stored = stored
         .filter(|c| c.models.iter().any(|m| m == model))
         .ok_or_else(unserved)?;
     // Stored before the deployment's list changed: called only while it is still allowed.
@@ -148,7 +164,7 @@ pub async fn chat_completions(
     }
     // Opened per call, never cached: every open is in the secrets service's
     // audit log, and with it down only a model that takes a key is refused.
-    let key = stored.key(&state.secrets, caller.workspace.id).await?;
+    let key = stored.key(&state.secrets, &under).await?;
     let upstream = Upstream::of(stored, model, key);
     let body = request.body(&upstream.model)?;
     info!(user = %caller.user_id, model = %upstream.model, "AI call relayed");

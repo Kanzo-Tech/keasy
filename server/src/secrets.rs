@@ -51,6 +51,19 @@ impl KeyName {
         Self(format!("ws-{id}"))
     }
 
+    /// A person's: `user-<sub>`. Keycloak's `sub` is a UUID; any other is
+    /// written in hex, so the name stays one path segment Transit accepts.
+    pub fn person(sub: &str) -> Self {
+        if !sub.is_empty() && sub.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            Self(format!("user-{sub}"))
+        } else {
+            Self(format!(
+                "user-x{}",
+                sub.bytes().map(|b| format!("{b:02x}")).collect::<String>()
+            ))
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

@@ -168,3 +168,115 @@ async fn a_provider_no_one_answers_at_is_ai_unreachable() {
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
     assert_eq!(body["code"], "ai/unreachable");
 }
+
+/// Sets the workspace's `personal_ai`, as its Owner.
+async fn personal_ai(app: &crate::helpers::TestApp, on: bool) {
+    let owner = app.token_for("u-owner", OWNER);
+    let (_, workspace) = app
+        .send(Method::GET, "/v1/workspace", &owner, json!(null))
+        .await;
+    let mut settings = workspace["settings"].clone();
+    settings["personal_ai"] = json!(on);
+    let (status, body) = app
+        .send(Method::PUT, "/v1/workspace/settings", &owner, settings)
+        .await;
+    assert!(status.is_success(), "{body}");
+}
+
+/// A member keeps a model of their own only where the Owner lets them; a call
+/// naming it goes there with their own key, sealed under their own Transit key;
+/// no one else reads it or calls it, and with personal models turned off it is
+/// kept but not called.
+#[tokio::test]
+async fn a_members_own_model_is_theirs_alone_and_runs_while_the_owner_lets_it() {
+    let app = spawn_app().await;
+    let (url, seen) = fake_provider().await;
+    let (ana, bea) = (
+        app.token_for("u-ana", MEMBER),
+        app.token_for("u-bea", MEMBER),
+    );
+    let mine = json!({ "name": "My Claude", "base_url": url, "models": ["claude-x"], "api_key": "sk-ana-own" });
+
+    let (status, body) = app
+        .send(Method::POST, "/v1/me/ai/connections", &ana, mine.clone())
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+
+    personal_ai(&app, true).await;
+    let (status, made) = app
+        .send(Method::POST, "/v1/me/ai/connections", &ana, mine)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    assert_eq!(made["has_key"], true);
+    assert!(!made.to_string().contains("sk-ana-own"));
+    let id = made["id"].as_str().unwrap().to_string();
+
+    let mut tx = app.tx("u-ana").await;
+    let stored: String = sqlx::query_scalar("SELECT api_key FROM personal_ai_connections")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    drop(tx);
+    assert!(stored.starts_with("vault:v1:user-u-ana:"), "{stored}");
+
+    let (_, hers) = app
+        .send(Method::GET, "/v1/me/ai/connections", &bea, json!(null))
+        .await;
+    assert_eq!(hers, json!({ "connections": [] }));
+    let (_, workspace) = app
+        .send(Method::GET, "/v1/ai/connections", &bea, json!(null))
+        .await;
+    assert_eq!(workspace["connections"], json!([]));
+
+    let ask = |token: String| {
+        let model = format!("{id}:claude-x");
+        let app = &app;
+        async move {
+            app.send(
+                Method::POST,
+                "/v1/ai/chat/completions",
+                &token,
+                json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] }),
+            )
+            .await
+        }
+    };
+    let (status, answer) = ask(ana.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (auth, _) = seen.lock().unwrap().take().unwrap();
+    assert_eq!(auth.as_deref(), Some("Bearer sk-ana-own"));
+
+    let (status, _) = ask(bea.clone()).await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "another member cannot call it"
+    );
+    let (status, _) = app
+        .send(
+            Method::DELETE,
+            &format!("/v1/me/ai/connections/{id}"),
+            &bea,
+            json!(null),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "nor remove it");
+
+    personal_ai(&app, false).await;
+    let (status, _) = ask(ana.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "kept, not called");
+    assert!(seen.lock().unwrap().is_none());
+    let (_, kept) = app
+        .send(Method::GET, "/v1/me/ai/connections", &ana, json!(null))
+        .await;
+    assert_eq!(kept["connections"][0]["id"], json!(id));
+    let (status, _) = app
+        .send(
+            Method::DELETE,
+            &format!("/v1/me/ai/connections/{id}"),
+            &ana,
+            json!(null),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "theirs to take away");
+}

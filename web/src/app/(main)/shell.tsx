@@ -59,6 +59,7 @@ import { generateBreadcrumbs, getSidebarRoutes, sidebarIntent } from "@/app/(mai
 import { HeaderEndContext } from "@/app/(main)/_parts/header-end";
 import { SearchTrail, Trail } from "@/app/(main)/_parts/trail";
 import { CommandPalette, openPalette } from "@/components/command-palette";
+import { SessionEnded } from "@/components/session-ended";
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -252,6 +253,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Button>
           </Show>
         </ShellHeader>
+        <SessionEnded />
         <HeaderEndContext value={headerEnd}>{children}</HeaderEndContext>
       </SidebarInset>
     </>

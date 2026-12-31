@@ -13,13 +13,14 @@ global:
 server:
   storageUrl: http://storage.storage.svc:8090
   aiHosts: [api.openai.com, api.mistral.ai]
-  secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
   branding:
     logo: https://acme.example/logo.svg
   bootstrap:
     secrets: []
 database:
   existingSecret: keasy-database
+openbao:
+  url: http://secrets.secrets.svc:8200
 organizations: [acme, globex]
 ingresses:
   main:

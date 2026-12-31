@@ -18,16 +18,18 @@ otherwise only show up as a server that will not start or a sign-in loop.
     {{- fail "keasy: `database.url` and `database.migratorUrl` (or `database.existingSecret`) are required: keasy_app's and keasy_migrator's URLs to the keasy database" -}}
   {{- end -}}
 {{- end -}}
-{{- if $v.server.existingSecret -}}
-  {{- if $v.server.bootstrap -}}
-    {{- fail "keasy: `server.bootstrap` cannot go with `server.existingSecret`; put it in that Secret under `bootstrap.json` and set `server.bootstrapInSecret: true`" -}}
+{{- if and $v.server.existingSecret $v.server.bootstrap -}}
+  {{- fail "keasy: `server.bootstrap` cannot go with `server.existingSecret`; put it in that Secret under `bootstrap.json` and set `server.bootstrapInSecret: true`" -}}
+{{- end -}}
+{{- if eq (toString $v.openbao.enabled) "true" -}}
+  {{- if $v.openbao.url -}}
+    {{- fail "keasy: `openbao.url` names an OpenBao of the deployment's, and `openbao.enabled` runs the chart's own: set one" -}}
   {{- end -}}
-{{- else -}}
-  {{- if not $v.server.secretKey -}}
-    {{- fail "keasy: `server.secretKey` (or `server.existingSecret`) is required: 32 random bytes, base64 (`openssl rand -base64 32`)" -}}
+  {{- if not $v.openbao.issuer -}}
+    {{- fail "keasy: `openbao.issuer` is required with `openbao.enabled`: the cluster's service-account issuer, which OpenBao trusts by OIDC discovery" -}}
   {{- end -}}
-  {{- if ne (len (b64dec $v.server.secretKey)) 32 -}}
-    {{- fail "keasy: `server.secretKey` must be 32 bytes encoded in base64 (`openssl rand -base64 32`)" -}}
+  {{- if not $v.openbao.existingSecret -}}
+    {{- fail "keasy: `openbao.existingSecret` is required with `openbao.enabled`: a Secret with `database-url` (the openbao database's) and `unseal-key` (32 bytes, base64)" -}}
   {{- end -}}
 {{- end -}}
 {{- range $alias := $v.organizations -}}

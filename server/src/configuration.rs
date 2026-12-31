@@ -1,15 +1,14 @@
 //! Everything the server is told, read from the environment: `KEASY_*`. The
 //! image carries no config files. The server verifies tokens against the
-//! realm's public keys, and the storage service vends; the secrets it holds are
-//! its database's URL (`KEASY_DATABASE_URL`) and the key that seals the
-//! workspaces' AI model keys (`KEASY_SECRET_KEY`).
+//! realm's public keys, the storage service vends, and the secrets service
+//! seals; the one secret it holds is its database's URL (`KEASY_DATABASE_URL`).
 
 use std::net::SocketAddr;
 
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
-use crate::sealing::SecretKey;
+use crate::secrets::Secrets;
 
 pub struct Settings {
     pub application: ApplicationSettings,
@@ -21,8 +20,9 @@ pub struct ApplicationSettings {
     /// `0.0.0.0:8080`, the port every compose file maps. Port 0 (a test's)
     /// binds a free port, which [`crate::startup::Application::port`] reports.
     pub bind_addr: SocketAddr,
-    /// The connections every new workspace starts with, in the API's own
-    /// request format, ensured when its first member arrives. Read from
+    /// The storage credentials, external locations and managed storage every
+    /// new workspace starts with, in the API's own request format, ensured
+    /// when its first member arrives. Read from
     /// `KEASY_BOOTSTRAP_FILE`.
     pub bootstrap_file: Option<String>,
     /// How this instance looks: declared by the operator, the same for every
@@ -38,6 +38,11 @@ pub struct ApplicationSettings {
     pub rate: Rate,
     /// The hosts an external AI model may live on: `KEASY_AI_HOSTS`.
     pub ai_hosts: AiHosts,
+    /// The platform's secrets service (kanzo-ui `services/secrets`), which
+    /// seals every AI model key: `KEASY_SECRETS_URL` and the workload token it
+    /// logs in with, `KEASY_SECRETS_TOKEN_FILE`. Unset, keys cannot be stored
+    /// or used, and a connection without one still runs.
+    pub secrets: Secrets,
 }
 
 /// The hosts the server may send an AI call to, as the deployment names them:
@@ -219,8 +224,6 @@ pub struct DatabaseSettings {
     /// default 10. Every replica holds its own, under the role's `CONNECTION
     /// LIMIT` on the shared Postgres server.
     pub max_connections: u32,
-    /// Seals the AI models' keys. Read from `KEASY_SECRET_KEY` (or `_FILE`). Required.
-    pub secret_key: SecretKey,
 }
 
 impl DatabaseSettings {
@@ -235,7 +238,6 @@ impl DatabaseSettings {
                     .filter(|n| *n > 0)
                     .ok_or("KEASY_DATABASE_CONNECTIONS must be a positive number")?,
             },
-            secret_key: secret_key("KEASY_SECRET_KEY")?,
         })
     }
 }
@@ -282,6 +284,7 @@ pub fn get_configuration() -> Result<Settings, String> {
                 .unwrap_or_else(|| "http://storage:8090".to_string()),
             rate: Rate::BUILT,
             ai_hosts: AiHosts::parse(&std::env::var("KEASY_AI_HOSTS").unwrap_or_default()),
+            secrets: secrets()?,
         },
         database: DatabaseSettings::from_env()?,
         oidc: OidcSettings {
@@ -292,17 +295,23 @@ pub fn get_configuration() -> Result<Settings, String> {
     })
 }
 
-/// The sealing key in `name` (or the file `name_FILE` points to).
-pub fn secret_key(name: &str) -> Result<SecretKey, String> {
-    match resolve_secret(name)? {
-        Some(encoded) => SecretKey::from_base64(encoded.expose_secret()).map_err(|e| {
-            format!("{name} must be 32 random bytes in base64 (openssl rand -base64 32): it {e}")
-        }),
-        None => Err(format!(
-            "{name} is required to seal the AI model's key \
-             (generate one with: openssl rand -base64 32)"
-        )),
+/// The secrets service `KEASY_SECRETS_URL` names, logged in to with the token
+/// in `KEASY_SECRETS_TOKEN_FILE`; none when the URL is unset.
+fn secrets() -> Result<Secrets, String> {
+    let Some(raw) = nonblank("KEASY_SECRETS_URL") else {
+        return Ok(Secrets::none());
+    };
+    let mut url: url::Url = raw
+        .parse()
+        .map_err(|e| format!("KEASY_SECRETS_URL is not a URL: {e}"))?;
+    // Joined against, so a root without its trailing `/` keeps its path.
+    if !url.path().ends_with('/') {
+        url.set_path(&format!("{}/", url.path()));
     }
+    let file = nonblank("KEASY_SECRETS_TOKEN_FILE").ok_or(
+        "KEASY_SECRETS_TOKEN_FILE is required with KEASY_SECRETS_URL: the workload token the server logs in to the secrets service with",
+    )?;
+    Ok(Secrets::openbao(url, file.into()))
 }
 
 /// An environment variable, or `None` when it is absent or blank.

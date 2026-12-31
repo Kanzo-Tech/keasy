@@ -96,3 +96,72 @@ tests:
       - equal:
           path: spec.rules[0].host
           value: "*.keasy.example.com"
+
+  - it: logs in to OpenBao with the server's own service account, projected for its audience
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: t-keasy-server
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_SECRETS_URL
+            value: http://secrets.secrets.svc:8200
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_SECRETS_TOKEN_FILE
+            value: /var/run/secrets/openbao/token
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: server-workload
+            projected:
+              sources:
+                - serviceAccountToken:
+                    audience: openbao
+                    expirationSeconds: 3600
+                    path: token
+
+  - it: runs its own OpenBao, and logs the server in to it
+    set:
+      openbao:
+        enabled: true
+        url: ""
+        issuer: https://oidc.example/cluster
+        existingSecret: keasy-openbao
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_SECRETS_URL
+            value: http://t-keasy-openbao:8200
+
+  - it: provisions Transit and the server's role as its own workload, after every install and upgrade
+    set:
+      openbao:
+        enabled: true
+        url: ""
+        issuer: https://oidc.example/cluster
+        existingSecret: keasy-openbao
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: post-install,post-upgrade
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: t-keasy-openbao-provision
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SERVER_SUBJECT
+            value: system:serviceaccount:NAMESPACE:t-keasy-server

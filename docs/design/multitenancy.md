@@ -69,6 +69,18 @@ GRANT CONNECT ON DATABASE keasy TO keasy_app;
 It lives on the platform's Postgres server (Keycloak's) as a database of its own: one server to back
 up and run, and nothing of Keycloak's is reachable from `keasy_app`.
 
+## Secrets
+
+The database holds no key it can open. An AI connection's key is sealed by the platform's secrets
+service — kanzo-ui `services/secrets`, OpenBao Transit — under the workspace's own key `ws-<id>`, and
+`ai_connections.api_key` keeps the ciphertext it answers (`vault:v<n>:…`, a `CHECK` refuses anything
+else). The server opens it for each call to the model and keeps it nowhere (`server/src/secrets.rs`).
+It logs in with its workload token — a file read again at each login: the compose volume's
+`server.jwt`, a Kubernetes service account's token projected for audience `openbao` — at
+`KEASY_SECRETS_URL`. Without the service, storing a key and calling a model that takes one answer
+`secrets/unavailable` (503), and nothing else waits. Erasing a workspace's key in OpenBao makes every
+key it sealed unreadable at once: that is how a workspace is shredded.
+
 ## Migrations
 
 `server/migrations/*.sql`, embedded at build time and applied by `keasy-server migrate` — compose's

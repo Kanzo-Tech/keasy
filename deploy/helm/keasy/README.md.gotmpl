@@ -32,8 +32,31 @@ helm install keasy deploy/helm/keasy -n keasy --create-namespace -f my-values.ya
 
 [`ci/orgs-values.yaml`](ci/orgs-values.yaml) is a complete example: two organizations, the edge and
 an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`,
-`server.storageUrl`, `server.secretKey` (or `server.existingSecret`), the database's two URLs (or
+`server.storageUrl`, the database's two URLs (or
 `database.existingSecret`) and, with the edge, its secrets.
+
+### The secrets service
+
+Every AI model key is sealed by OpenBao (kanzo-ui's `services/secrets`) under the workspace's own key;
+keasy's database keeps only the ciphertext. `openbao.enabled` runs OpenBao with keasy: make its
+database and role on the platform's Postgres as you made keasy's,
+
+```sql
+CREATE ROLE openbao LOGIN PASSWORD '…' CONNECTION LIMIT 20;
+CREATE DATABASE openbao OWNER openbao;
+REVOKE CONNECT ON DATABASE openbao FROM PUBLIC;
+```
+
+and give `openbao.existingSecret` a Secret with `database-url` and `unseal-key`
+(`openssl rand -base64 32`), and `openbao.issuer` the cluster's service-account issuer. OpenBao
+initializes itself on the first start, unseals itself on every start, and a Job after every install
+and upgrade gives the server its role, by the server's own service account. `openbao.url` names an
+OpenBao of the deployment's instead. With neither, no key can be stored, and only a model that takes
+none runs.
+
+**Backup** is Postgres's: dump the `openbao` database with keasy's. Restoring needs `unseal-key`,
+which is in neither: keep it where you keep the deployment's other root secrets. keasy's database
+restored without OpenBao's holds keys nothing opens.
 
 ### Adding an organization
 

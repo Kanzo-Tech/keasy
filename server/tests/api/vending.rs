@@ -1,8 +1,8 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
+use crate::helpers::Direction;
 use crate::helpers::{MEMBER, OWNER, TestApp, spawn_app};
-use keasy_server::domain::Direction;
 
 async fn workspace() -> (TestApp, String) {
     let app = spawn_app().await;
@@ -25,7 +25,7 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink" }),
+            json!({ "script": "x" }),
         )
         .await;
     let graph = json!({ "job": graph["id"] });
@@ -44,14 +44,15 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
     let source = json!({ "connection": "source" });
     assert_eq!(
         app.vend(&member, sink, "read").await.0,
-        StatusCode::BAD_REQUEST
+        StatusCode::FORBIDDEN,
+        "the managed storage's outputs are reached through their graphs"
     );
-    // A source is written only where it accepts uploads, and only by an
-    // member: their ask passes every check, to a storage service this app has
-    // none of.
+    // A location is written only with WRITE FILES, as the workspace's
+    // Members hold on uploads: their ask passes every check, to a storage
+    // service this app has none of.
     assert_eq!(
         app.vend(&member, source.clone(), "write").await.0,
-        StatusCode::BAD_REQUEST
+        StatusCode::FORBIDDEN
     );
     let uploads = json!({ "connection": "uploads" });
     assert_eq!(

@@ -29,24 +29,25 @@ use crate::error::Refusal;
 pub enum Action {
     /// See the object and its status.
     Read,
-    /// Build on it: a connection as a graph's source, its files listed or read;
+    /// Build on it: an external location's files listed or read (READ FILES);
     /// a completed graph's output read.
     Use,
-    /// Change its status, not its configuration: test a connection, run a
-    /// graph again.
+    /// Change its status, not its configuration: an external location's files
+    /// written (WRITE FILES), a graph run again.
     Operate,
-    /// Change its configuration: edit, rename, delete; a graph's rules and
-    /// dashboard.
+    /// Change its configuration: edit, rename, delete; an external location's
+    /// test and grants; a graph's rules and dashboard.
     Manage,
 }
 
 /// What kind of object a permission is asked of: the matrix has a row for each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A source connection: the files a program reads.
-    Source,
-    /// The workspace's one sink: a workspace owner's, reached through its graphs.
-    Sink,
+    /// An external location: a path, the credential that reaches it, and who
+    /// reads and writes files there.
+    ExternalLocation,
+    /// A storage credential: a cloud identity, an Owner's alone.
+    Credential,
     Graph,
     /// The assistant's conversation a graph is built from.
     Conversation,
@@ -55,8 +56,8 @@ pub enum Kind {
 impl Kind {
     fn noun(self) -> &'static str {
         match self {
-            Kind::Source => "connection",
-            Kind::Sink => "sink",
+            Kind::ExternalLocation => "external location",
+            Kind::Credential => "storage credential",
             Kind::Graph => "graph",
             Kind::Conversation => "conversation",
         }
@@ -72,6 +73,29 @@ pub trait Securable {
     fn granted(&self) -> GraphAccess {
         GraphAccess::None
     }
+    /// What the caller was granted on an external location's files, and
+    /// whether it is read-only; nothing on anything else.
+    fn files(&self) -> Files {
+        Files::default()
+    }
+}
+
+/// READ FILES and WRITE FILES as the caller holds them on one external
+/// location — granted to them, or to the workspace's Members while they are
+/// one — and whether the location is read-only, which no grant overrides.
+///
+/// And whether it holds the managed storage: there a Member's grant opens
+/// nothing, since what lies under it is graphs' outputs, each reached through
+/// its graph and shared as the graph is — Unity Catalog's managed storage,
+/// which no path-based access reaches either. An Owner still lists and opens
+/// it. What would reverse it: managed storage on a path apart from what the
+/// location's Members read, with the rule narrowed to that path.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    pub read: bool,
+    pub write: bool,
+    pub read_only: bool,
+    pub managed: bool,
 }
 
 impl<T: Securable> Securable for &T {
@@ -83,6 +107,9 @@ impl<T: Securable> Securable for &T {
     }
     fn granted(&self) -> GraphAccess {
         (*self).granted()
+    }
+    fn files(&self) -> Files {
+        (*self).files()
     }
 }
 
@@ -142,40 +169,53 @@ impl Caller {
     ///
     /// | | read | use | operate | manage |
     /// |---|---|---|---|---|
-    /// | source | member | member | member | its owner, Owner |
-    /// | sink | member | — (its graphs) | Owner | Owner |
+    /// | external location | member | Owner, READ FILES | Owner, WRITE FILES; never read-only | its owner, Owner |
+    /// | storage credential | Owner | Owner | Owner | Owner |
     /// | graph | Reader | Reader | Writer | Writer |
     /// | conversation | member | — | — | its owner, Owner |
+    ///
+    /// A guest holds no privilege on a location: what they read is a graph
+    /// shared with them, whose output is reached through the graph.
     pub fn may(&self, action: Action, object: &impl Securable) -> bool {
         let owner = self.holds(Role::Owner);
         let member = self.holds(Role::Member);
         let theirs = !object.owner().is_workspace() && object.owner().id == self.user_id;
+        let files = object.files();
         match (object.kind(), action) {
             (Kind::Graph, Action::Read | Action::Use) => self.access(object) >= GraphAccess::Reader,
             (Kind::Graph, Action::Operate | Action::Manage) => {
                 self.access(object) >= GraphAccess::Writer
             }
-            (Kind::Sink, Action::Read) => member,
-            (Kind::Sink, Action::Use) => false,
-            (Kind::Sink, Action::Operate | Action::Manage) => owner,
-            (Kind::Source | Kind::Conversation, Action::Manage) => owner || (member && theirs),
-            (Kind::Source | Kind::Conversation, Action::Read) => member,
+            (Kind::ExternalLocation, Action::Read) => member,
+            (Kind::ExternalLocation, Action::Use) => {
+                owner || (member && files.read && !files.managed)
+            }
+            (Kind::ExternalLocation, Action::Operate) => {
+                !files.read_only && (owner || (member && files.write && !files.managed))
+            }
+            (Kind::Credential, _) => owner,
+            (Kind::ExternalLocation | Kind::Conversation, Action::Manage) => {
+                owner || (member && theirs)
+            }
+            (Kind::Conversation, Action::Read) => member,
             (Kind::Conversation, Action::Use | Action::Operate) => false,
-            (Kind::Source, Action::Use | Action::Operate) => member,
         }
     }
 
     /// Whether the caller may create an object of `kind`: a graph if they are an
-    /// Owner, or a Member the workspace lets create them; a source or a
-    /// conversation if they are a member; the sink if they are an Owner.
+    /// Owner, or a Member the workspace lets create them; a conversation if they
+    /// are a member; an external location or a storage credential if they are
+    /// an Owner — Unity Catalog's CREATE EXTERNAL LOCATION and CREATE STORAGE
+    /// CREDENTIAL, which a workspace admin holds. A location reaches whatever
+    /// its credential reaches, so who may name a credential is who may make one.
     pub fn may_create(&self, kind: Kind) -> bool {
         match kind {
             Kind::Graph => {
                 self.holds(Role::Owner)
                     || (self.holds(Role::Member) && self.settings.members_create_graphs)
             }
-            Kind::Source | Kind::Conversation => self.holds(Role::Member),
-            Kind::Sink => self.holds(Role::Owner),
+            Kind::Conversation => self.holds(Role::Member),
+            Kind::ExternalLocation | Kind::Credential => self.holds(Role::Owner),
         }
     }
 
@@ -211,9 +251,20 @@ impl Caller {
         );
         Err(Refusal::forbidden(match kind {
             Kind::Graph => "Only an Owner may create graphs in this workspace".to_string(),
-            Kind::Sink => "Only an Owner may set the sink".to_string(),
+            Kind::ExternalLocation | Kind::Credential => {
+                format!("Only an Owner may create a {}", kind.noun())
+            }
             _ => format!("Only a member may create a {}", kind.noun()),
         }))
+    }
+
+    /// What the caller may do to an external location, for its view.
+    pub fn can_location(&self, location: &impl Securable) -> crate::domain::LocationCan {
+        crate::domain::LocationCan {
+            read_files: self.may(Action::Use, location),
+            write_files: self.may(Action::Operate, location),
+            manage: self.may(Action::Manage, location),
+        }
     }
 
     /// What the caller may do to `object`, for its view.
@@ -230,8 +281,14 @@ impl Caller {
 fn refusal(action: Action, kind: Kind) -> String {
     let noun = kind.noun();
     match (kind, action) {
-        (Kind::Sink, Action::Use) => "The sink is reached through its graphs".into(),
-        (Kind::Sink, _) => "Only an Owner may test or change the sink".into(),
+        (Kind::ExternalLocation, Action::Use) => {
+            "Reading files here takes READ FILES on this external location, and an Owner where it holds the managed storage".into()
+        }
+        (Kind::ExternalLocation, Action::Operate) => {
+            "Writing files here takes WRITE FILES on an external location that is not read-only, and an Owner where it holds the managed storage"
+                .into()
+        }
+        (Kind::Credential, _) => "Only an Owner may see or change a storage credential".into(),
         (Kind::Graph, Action::Read | Action::Use) => "This graph is not shared with you".into(),
         (Kind::Graph, _) => "Only a Writer of this graph may change or run it".into(),
         (_, Action::Manage) => format!("Only its owner or an Owner may change this {noun}"),
@@ -298,13 +355,14 @@ mod tests {
         let owner = caller("u-o", OWNER);
         let guest = caller("u-g", None);
         let table = [
-            (Kind::Source, &member, [true, true, true, false]),
-            (Kind::Source, &mine, [true, true, true, true]),
-            (Kind::Source, &owner, [true, true, true, true]),
-            (Kind::Source, &guest, [false, false, false, false]),
-            (Kind::Sink, &member, [true, false, false, false]),
-            (Kind::Sink, &owner, [true, false, true, true]),
-            (Kind::Sink, &guest, [false, false, false, false]),
+            (Kind::ExternalLocation, &member, [true, false, false, false]),
+            (Kind::ExternalLocation, &mine, [true, false, false, true]),
+            (Kind::ExternalLocation, &owner, [true, true, true, true]),
+            (Kind::ExternalLocation, &guest, [false, false, false, false]),
+            (Kind::Credential, &member, [false, false, false, false]),
+            (Kind::Credential, &mine, [false, false, false, false]),
+            (Kind::Credential, &owner, [true, true, true, true]),
+            (Kind::Credential, &guest, [false, false, false, false]),
             (Kind::Graph, &member, [true, true, false, false]),
             (Kind::Graph, &mine, [true, true, true, true]),
             (Kind::Graph, &owner, [true, true, true, true]),
@@ -360,11 +418,65 @@ mod tests {
     /// to spell `workspace` would manage nothing by it.
     #[test]
     fn what_the_workspace_owns_only_an_owner_manages() {
-        let seeded = Object(Kind::Source, Actor::workspace(), GraphAccess::None);
+        let seeded = Located(Actor::workspace(), Files::default());
         let member = caller("workspace", MEMBER);
-        assert!(member.may(Action::Operate, &seeded), "any member tests it");
         assert!(!member.may(Action::Manage, &seeded));
         assert!(caller("u-o", OWNER).may(Action::Manage, &seeded));
+    }
+
+    struct Located(Actor, Files);
+
+    impl Securable for Located {
+        fn kind(&self) -> Kind {
+            Kind::ExternalLocation
+        }
+        fn owner(&self) -> &Actor {
+            &self.0
+        }
+        fn files(&self) -> Files {
+            self.1
+        }
+    }
+
+    /// READ FILES and WRITE FILES are what a Member holds on a location, and
+    /// a read-only location is written by nobody, an Owner included. Where it
+    /// holds the managed storage, a Member's grant opens nothing.
+    #[test]
+    fn files_are_read_and_written_as_granted_and_never_where_read_only() {
+        let member = caller("u-m", MEMBER);
+        let guest = caller("u-g", None);
+        let owner = caller("u-o", OWNER);
+        let granted = |read, write, read_only| {
+            Located(
+                person("u-x"),
+                Files {
+                    read,
+                    write,
+                    read_only,
+                    managed: false,
+                },
+            )
+        };
+        let managed = Located(
+            person("u-x"),
+            Files {
+                read: true,
+                write: true,
+                read_only: false,
+                managed: true,
+            },
+        );
+        let can =
+            |who: &Caller, l: &Located| (who.may(Action::Use, l), who.may(Action::Operate, l));
+        assert_eq!(can(&member, &granted(true, false, false)), (true, false));
+        assert_eq!(can(&member, &granted(true, true, false)), (true, true));
+        assert_eq!(can(&member, &granted(true, true, true)), (true, false));
+        assert_eq!(can(&owner, &granted(false, false, false)), (true, true));
+        assert_eq!(can(&owner, &granted(false, false, true)), (true, false));
+        // A grant reaches a guest through no location: theirs is a shared graph.
+        assert_eq!(can(&guest, &granted(true, true, false)), (false, false));
+        assert_eq!(can(&member, &managed), (false, false));
+        assert_eq!(can(&owner, &managed), (true, true));
     }
 
     #[test]
@@ -374,20 +486,22 @@ mod tests {
         member.settings.members_create_graphs = false;
         assert!(!member.may_create(Kind::Graph));
         assert!(caller("u-o", OWNER).may_create(Kind::Graph));
-        assert!(!member.may_create(Kind::Sink));
+        assert!(!member.may_create(Kind::ExternalLocation));
+        assert!(!member.may_create(Kind::Credential));
+        assert!(caller("u-o", OWNER).may_create(Kind::ExternalLocation));
     }
 
     #[test]
     fn a_refusal_says_who_may() {
         let member = caller("u-m", MEMBER);
-        let source = Object(Kind::Source, person("u-mine"), GraphAccess::None);
-        let refused = member.ensure(Action::Manage, &source).unwrap_err();
+        let graph = Object(Kind::Graph, person("u-x"), GraphAccess::None);
+        let refused = member.ensure(Action::Manage, &graph).unwrap_err();
         assert_eq!(refused.status, axum::http::StatusCode::FORBIDDEN);
         assert_eq!(
-            member.can(&source),
+            member.can(&graph),
             Can {
                 use_: true,
-                operate: true,
+                operate: false,
                 manage: false,
             }
         );

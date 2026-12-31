@@ -34,10 +34,8 @@ pub struct CreateGraphRequest {
     pub import: Option<GraphImport>,
     #[schema(value_type = Option<ResourceName>)]
     pub name: Option<String>,
-    /// Where the output lands: the sink connection's name.
-    pub sink_connection: String,
-    /// The folder under the sink the output lands in. A draft may leave it
-    /// out; it needs one, no other graph's, to be submitted.
+    /// The folder under the managed storage the output lands in. A draft may
+    /// leave it out; it needs one, no other graph's, to be submitted.
     #[schema(value_type = Option<GraphFolder>)]
     pub folder: Option<String>,
     /// The assistant's conversation the graph is built from: its caller's own.
@@ -58,7 +56,7 @@ pub struct DraftEdits {
     pub import: Option<GraphImport>,
     #[schema(value_type = Option<ResourceName>)]
     pub name: Option<String>,
-    /// The draft's folder under the sink, spelled as on create. Submitting
+    /// The draft's folder under the managed storage, spelled as on create. Submitting
     /// needs one, unless the draft holds one already.
     #[schema(value_type = Option<GraphFolder>)]
     pub folder: Option<String>,
@@ -175,7 +173,8 @@ pub async fn list_graphs(
     request_body = CreateGraphRequest,
     responses(
         (status = 201, description = "The draft, created; `POST /v1/graphs/{id}/submit` makes it a graph to run", body = Graph),
-        (status = 400, description = "The destination is not a sink, the name or folder is misspelled, or there is no such conversation (`data.field`)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "The name or folder is misspelled, or there is no such conversation (`data.field`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The workspace has no managed storage (`graph/no-managed-storage`)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The conversation is someone else's (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -188,15 +187,16 @@ pub async fn create_graph(
 ) -> Result<impl IntoResponse, Refusal> {
     let may = caller.ensure_create(Kind::Graph)?;
     let mut tx = caller.begin(&state.db).await?;
-    let is_sink = crate::connections::persistence::get(&mut tx, &payload.sink_connection)
+    // A graph lands under the managed storage as it is now; moving it later
+    // moves no graph's output.
+    let managed = crate::external_locations::managed::get(&mut tx)
         .await?
-        .is_some_and(|c| c.target.is_sink());
-    if !is_sink {
-        return Err(Refusal::new(
-            ServerCode::GraphInvalidDestination,
-            "sink_connection must name the workspace sink",
-        ));
-    }
+        .ok_or_else(|| {
+            Refusal::new(
+                ServerCode::GraphNoManagedStorage,
+                "The workspace has no managed storage: an Owner sets one in Settings",
+            )
+        })?;
 
     if payload.import.is_some() && !payload.documents.is_empty() {
         return Err(Refusal::invalid_field(
@@ -232,7 +232,7 @@ pub async fn create_graph(
         documents: payload.documents,
         ..Graph::new(
             name(payload.name)?,
-            payload.sink_connection,
+            managed,
             folder(payload.folder.as_deref())?,
             recipe,
             caller.actor(),

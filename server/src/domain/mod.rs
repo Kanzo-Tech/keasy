@@ -1,7 +1,7 @@
-mod connection;
 mod conversation;
 mod credential;
 mod dashboard;
+mod external_location;
 mod graph;
 mod graph_folder;
 mod privilege;
@@ -13,10 +13,10 @@ mod timestamp;
 mod validation;
 mod vended;
 
-pub use connection::*;
 pub use conversation::Conversation;
 pub use credential::*;
 pub use dashboard::Dashboard;
+pub use external_location::*;
 pub use graph::*;
 pub use graph_folder::GraphFolder;
 pub use privilege::Privilege;

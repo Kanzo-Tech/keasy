@@ -15,7 +15,7 @@ use crate::error::{Problem, ServerCode};
 /// What a read selects: the row, and the caller's own grant on it.
 const SELECTED: &str = "id, name, status, created_at, started_at, completed_at, heartbeat_at, \
                         runner, runner_name, cancel_requested, problem, owner, owner_name, \
-                        created_by, created_by_name, sink_connection, folder, script, import, \
+                        created_by, created_by_name, location, path, folder, script, import, \
                         documents, conversation, \
                         (SELECT role FROM graph_grants g \
                          WHERE g.graph_id = graphs.id AND g.sub = app_sub()) AS granted";
@@ -31,8 +31,8 @@ fn refused(graph: &Graph, e: sqlx::Error) -> DbError {
             "a graph that is not a draft needs a folder, and a run a runner".into(),
         ),
         Some(Violated::ForeignKey) => DbError::Invalid(format!(
-            "no connection {:?} to write to",
-            graph.sink_connection
+            "no external location {:?} to write under",
+            graph.location
         )),
         _ => e.into(),
     }
@@ -51,10 +51,10 @@ pub async fn insert(tx: &mut Tx, _: &Authorized<Kind>, graph: &Graph) -> DbResul
     sqlx::query(
         "INSERT INTO graphs (id, name, status, created_at, started_at, completed_at, heartbeat_at,
                              runner, runner_name, cancel_requested, problem, owner, owner_name,
-                             created_by, created_by_name, sink_connection, folder, script, import,
+                             created_by, created_by_name, location, path, folder, script, import,
                              documents, conversation)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                 $19, $20, $21)",
+                 $19, $20, $21, $22)",
     )
     .bind(&graph.id)
     .bind(&graph.name)
@@ -71,7 +71,8 @@ pub async fn insert(tx: &mut Tx, _: &Authorized<Kind>, graph: &Graph) -> DbResul
     .bind(&graph.owner.name)
     .bind(&graph.provenance.created_by.id)
     .bind(&graph.provenance.created_by.name)
-    .bind(&graph.sink_connection)
+    .bind(&graph.location)
+    .bind(&graph.path)
     .bind(&graph.folder)
     .bind(&graph.script)
     .bind(
@@ -243,7 +244,8 @@ fn row_to_graph(row: &PgRow) -> sqlx::Result<Graph> {
         problem: row.try_get("problem")?,
         owner: owner_columns(row)?,
         provenance: created_columns(row)?,
-        sink_connection: row.try_get("sink_connection")?,
+        location: row.try_get("location")?,
+        path: row.try_get("path")?,
         folder: row.try_get("folder")?,
         output: None,
         script: row.try_get("script")?,
@@ -274,7 +276,7 @@ mod tests {
         let db = scratch::open().await;
         let acme = scratch::workspace(&db, "acme").await;
         let mut tx = scratch::tx(&db, acme, "u-1").await;
-        crate::connections::persistence::tests::seed_sink(&mut tx, "sink").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
         tx
     }
 
@@ -313,7 +315,7 @@ mod tests {
     fn graph(owner: &str) -> Graph {
         Graph::new(
             None,
-            "sink".into(),
+            ("sink".into(), String::new()),
             None,
             crate::domain::Recipe::Program("x".into()),
             actor(owner),
@@ -326,7 +328,7 @@ mod tests {
             status,
             ..Graph::new(
                 None,
-                "sink".into(),
+                ("sink".into(), String::new()),
                 Some(GraphFolder::parse(folder).unwrap()),
                 crate::domain::Recipe::Program("x".into()),
                 actor("u-1"),

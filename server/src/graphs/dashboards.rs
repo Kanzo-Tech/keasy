@@ -80,10 +80,10 @@ mod tests {
         let db = scratch::open().await;
         let acme = scratch::workspace(&db, "acme").await;
         let mut tx = scratch::tx(&db, acme, "u-1").await;
-        crate::connections::persistence::tests::seed_sink(&mut tx, "sink").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
         let graph = Graph::new(
             None,
-            "sink".into(),
+            ("sink".into(), String::new()),
             None,
             crate::domain::Recipe::Program("x".into()),
             ana(),

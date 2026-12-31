@@ -90,16 +90,22 @@ pub struct Graph {
     /// nothing runs.
     #[serde(default)]
     pub can_stop: bool,
-    /// The sink connection the output lands in, under `{sink.url}/{folder}`,
-    /// reached with a credential vended from that connection's.
-    pub sink_connection: String,
-    /// The folder under the sink the output lands in. A draft may not have one
-    /// yet; every other graph does, and no two of them share one in a sink.
+    /// The external location the output lands under, `{location}/{path}/{folder}/`:
+    /// the managed storage when the graph was created, and reached with that
+    /// location's storage credential.
+    pub location: String,
+    /// The path within the location the folder lies under, as the managed
+    /// storage named it when the graph was created.
+    #[serde(skip)]
+    pub path: String,
+    /// The folder the output lands in, under the managed storage. A draft may
+    /// not have one yet; every other graph does, and no two of them share one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<GraphFolder>)]
     pub folder: Option<String>,
-    /// Where the output lands, `{sink}/{folder}/`, as the sink's URL spells
-    /// it: worked out for each response; unset for a draft with no folder.
+    /// Where the output lands, `{location}/{path}/{folder}/`, as the location's
+    /// URL spells it: worked out for each response; unset for a draft with no
+    /// folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
     /// The program every run of the graph runs; unset for an import.
@@ -178,7 +184,7 @@ impl Graph {
     /// A graph as it begins: a draft.
     pub fn new(
         name: Option<String>,
-        sink_connection: String,
+        (location, path): (String, String),
         folder: Option<GraphFolder>,
         recipe: Recipe,
         created_by: Actor,
@@ -195,7 +201,8 @@ impl Graph {
             problem: None,
             owner: created_by.as_owner(),
             provenance: Provenance::created(created_by),
-            sink_connection,
+            location,
+            path,
             folder: folder.map(GraphFolder::into_inner),
             output: None,
             script: match &recipe {
@@ -346,13 +353,19 @@ impl Graph {
         }
     }
 
-    /// Where the output lives: the sink, plus the folder the member chose;
-    /// `None` for a draft that has none yet. **This is the one place keasy
-    /// composes an output path**, and it is keasy's to compose — a graph's home
-    /// is the host's decision, not the language's. Everything below it
-    /// (table names, file names) belongs to fossil, and the graph says it.
-    pub fn output_under(&self, sink: &StorageLocation) -> Option<StorageLocation> {
-        self.folder.as_deref().map(|folder| sink.child(folder))
+    /// Where the output lives: its location, the path within it, and the
+    /// folder the member chose; `None` for a draft that has none yet. **This is
+    /// the one place keasy composes an output path**, and it is keasy's to
+    /// compose — a graph's home is the host's decision, not the language's.
+    /// Everything below it (table names, file names) belongs to fossil, and the
+    /// graph says it.
+    pub fn output_under(&self, location: &StorageLocation) -> Option<StorageLocation> {
+        let root = self
+            .path
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .fold(location.clone(), |l, s| l.child(s));
+        self.folder.as_deref().map(|folder| root.child(folder))
     }
 }
 
@@ -463,7 +476,7 @@ mod tests {
     fn draft(folder: Option<&str>) -> Graph {
         Graph::new(
             None,
-            "sink".into(),
+            ("managed".into(), String::new()),
             folder.map(|f| GraphFolder::parse(f).unwrap()),
             crate::domain::Recipe::Program("x".into()),
             actor("u-owner"),
@@ -491,16 +504,22 @@ mod tests {
     }
 
     #[test]
-    fn the_output_lands_in_the_folder_under_the_sink() {
-        let sink = StorageLocation::parse("s3://b/output/").unwrap();
+    fn the_output_lands_in_the_folder_under_the_managed_storage() {
+        let location = StorageLocation::parse("s3://b/output/").unwrap();
         assert_eq!(
             draft(Some("people"))
-                .output_under(&sink)
+                .output_under(&location)
                 .unwrap()
                 .to_string(),
             "s3://b/output/people/"
         );
-        assert_eq!(draft(None).output_under(&sink), None);
+        let mut deeper = draft(Some("people"));
+        deeper.path = "keasy/graphs".into();
+        assert_eq!(
+            deeper.output_under(&location).unwrap().to_string(),
+            "s3://b/output/keasy/graphs/people/"
+        );
+        assert_eq!(draft(None).output_under(&location), None);
     }
 
     #[test]

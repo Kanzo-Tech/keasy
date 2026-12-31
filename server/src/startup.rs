@@ -147,7 +147,9 @@ fn routes() -> (OpenApiRouter<AppState>, OpenApiRouter<AppState>) {
         .merge(routes::storage_credentials::router())
         .merge(routes::graphs::dashboard::router())
         .merge(routes::graphs::rules::router())
-        .merge(routes::connections::router())
+        .merge(routes::credentials::router())
+        .merge(routes::external_locations::router())
+        .merge(routes::managed_storage::router())
         .merge(routes::conversations::router())
         .merge(routes::version::router())
         .merge(routes::workspace::router())
@@ -279,7 +281,7 @@ fn over_rate(error: GovernorError) -> Response {
     info(
         title = "Keasy API",
         version = "1.0.0",
-        description = "Keasy host: identity, connections, vended credentials and the graph record",
+        description = "Keasy host: identity, external locations, vended credentials and the graph record",
     ),
     components(schemas(Problem, ServerCode, ProblemData, Role)),
     modifiers(&Bearer, &Unattributed, &Bounds),

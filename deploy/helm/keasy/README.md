@@ -21,7 +21,7 @@ Not deployed, and expected to exist:
 - **Keycloak**, with the `kanzo` realm, keasy's client and every organization declared in it (kanzo-ui's `auth-realm`).
 - The **Postgres database** every workspace lives in, with its two roles: `keasy_migrator`, which owns it, and `keasy_app`, which connects to it and does not bypass Row-Level Security (docs/design/multitenancy.md has the statements).
 - The **Redis/Valkey** the edge keeps sessions in, if `authProxy.redisUrl` is set.
-- The **object store** (S3/STS) the servers' connections point at.
+- The **object store** (S3/STS) the workspaces' external locations point at.
 
 ## Install
 
@@ -93,7 +93,7 @@ Kubernetes: `>=1.30.0-0`
 | server.aiHosts | list | `[]` | Hosts an organization's AI models may live on, `host` or `host:port` (`KEASY_AI_HOSTS`). Empty: no model can be connected, and Ask and the Assistant are off. |
 | server.secretKey | string | `""` | Sealing key of the AI model keys the server stores: 32 random bytes, base64 (`openssl rand -base64 32`). Losing it makes those keys unreadable. Ignored with `existingSecret`. |
 | server.existingSecret | string | `""` | A Secret managed outside the chart, with the key under `secret-key` (and, with `bootstrapInSecret`, the bootstrap file under `bootstrap.json`). |
-| server.bootstrap | object | `{}` | Secrets and connections declared in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as in infra/dev/bootstrap.json: `{secrets: [{name, spec: {kind: s3, ...}}], connections: [...]}`. |
+| server.bootstrap | object | `{}` | Storage credentials, external locations and the managed storage declared in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as in infra/dev/bootstrap.json: `{credentials: [...], external_locations: [...], managed_storage: {...}}`. |
 | server.branding | object | `{}` | The look: what goes under `branding:` in KEASY_BRANDING_FILE (infra/dev/branding.example.yml: logo, theme_css, families). An invalid one stops the server. |
 | server.resources | object | `{}` | Resources of the server's container and of its migrations. |
 | server.resourcesPreset | string | `"small"` | orleap-common preset (nano, micro, small...), used when `resources` is empty. |

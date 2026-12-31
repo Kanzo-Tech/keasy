@@ -8,6 +8,8 @@ use crate::authentication::role::Caller;
 use crate::database::Tx;
 use crate::domain::{Graph, StorageLocation};
 use crate::error::{Refusal, ServerCode};
+use crate::external_locations::Holder;
+use crate::storage_client::Reach;
 
 /// End the graphs no runner holds ([`persistence::sweep`]). Every read of graphs
 /// calls it first, so no one is ever shown a run that has stopped as running.
@@ -37,12 +39,13 @@ pub async fn readable(tx: &mut Tx, caller: &Caller, id: &str) -> Result<Graph, R
 }
 
 /// The graph as `caller` is shown it: what they may do to it, and where its
-/// output lands, as the sink's URL spells it.
+/// output lands, as its location's URL spells it.
 pub async fn present(tx: &mut Tx, caller: &Caller, mut graph: Graph) -> Result<Graph, Refusal> {
-    let sink = crate::connections::persistence::get(tx, &graph.sink_connection).await?;
-    graph.output = sink
-        .and_then(|sink| StorageLocation::parse(&sink.target.url).ok())
-        .and_then(|sink| graph.output_under(&sink))
+    let location =
+        crate::external_locations::persistence::get(tx, Holder::NOBODY, &graph.location).await?;
+    graph.output = location
+        .and_then(|l| StorageLocation::parse(&l.url).ok())
+        .and_then(|l| graph.output_under(&l))
         .map(|output| output.to_string());
     Ok(graph.seen_by(caller))
 }
@@ -69,19 +72,21 @@ pub async fn transition(
     Err(Refusal::internal())
 }
 
-/// Where `graph`'s output lives: `{sink}/{folder}/`.
-pub async fn output(tx: &mut Tx, graph: &Graph) -> Result<StorageLocation, Refusal> {
-    let sink = crate::connections::persistence::get(tx, &graph.sink_connection)
+/// Where `graph`'s output lives, `{location}/{path}/{folder}/`, and the
+/// storage credential that reaches it: its location's.
+pub async fn output(tx: &mut Tx, graph: &Graph) -> Result<Reach, Refusal> {
+    let location = crate::external_locations::persistence::get(tx, Holder::NOBODY, &graph.location)
         .await?
         .ok_or_else(|| {
             Refusal::new(
                 ServerCode::GraphNoDestination,
-                "The graph's destination connection no longer exists",
+                "The graph's external location no longer exists",
             )
         })?;
-    let sink = crate::connections::location(&sink)?;
+    let reach = crate::external_locations::reach(tx, &location).await?;
     // Only a draft has no folder, and a draft has no output.
-    graph
-        .output_under(&sink)
-        .ok_or_else(|| Refusal::invalid("The graph has no output folder"))
+    let output = graph
+        .output_under(&reach.location)
+        .ok_or_else(|| Refusal::invalid("The graph has no output folder"))?;
+    Ok(reach.at(output))
 }

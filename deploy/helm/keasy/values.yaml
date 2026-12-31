@@ -115,9 +115,10 @@ server:
   # `bootstrap.json`).
   existingSecret: ""
   bootstrapInSecret: false
-  # -- Secrets and connections declared in every workspace the first time it is
-  # created (KEASY_BOOTSTRAP_FILE), as in infra/dev/bootstrap.json:
-  # `{secrets: [{name, spec: {kind: s3, ...}}], connections: [...]}`.
+  # -- Storage credentials, external locations and the managed storage declared
+  # in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as
+  # in infra/dev/bootstrap.json:
+  # `{credentials: [...], external_locations: [...], managed_storage: {...}}`.
   bootstrap: {}
   # -- The look: what goes under `branding:` in KEASY_BRANDING_FILE
   # (infra/dev/branding.example.yml: logo, theme_css, families). An invalid one

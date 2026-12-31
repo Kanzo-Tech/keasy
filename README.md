@@ -132,7 +132,7 @@ zone and 218 above 4,000 ft, where takeoff performance is limited.
 
 `s3.localhost` is load-bearing: Docker's DNS answers it inside the compose network
 and `*.localhost` is loopback on the host, so the endpoint a vended credential names
-(`s3Endpoint` in `infra/dev/storage.env`) works from both sides. The issuer is `http://localhost:8080/realms/kanzo`, the one the
+(`s3_endpoint` in `infra/dev/bootstrap.json`) works from both sides. The issuer is `http://localhost:8080/realms/kanzo`, the one the
 browser sees; the server and the web fetch its keys at `http://keycloak:8080`
 (`KEASY_OIDC_INTERNAL_BASE_URL`, `KEASY_OIDC_JWKS_URL`).
 
@@ -177,16 +177,22 @@ someone it is shared with as Writer runs and changes it; a graph can be shown to
 organization, to read (roles `member ⊂ owner`, from the addressed Keycloak organization; the matrix is
 `docs/design/permissions.md`).
 
-A **connection** is a storage location by name — a source or the one sink, `s3://`,
-`abfss://` or `gs://` — and nothing that opens it: keasy stores no key. Every credential
-is vended, for one prefix and one hour, by the platform's **storage service** (kanzo-ui
-`services/storage`), which this server alone reaches on the `kanzo-storage` network: it
-asks after its own permission check, with the person's token, and the service signs with the
-deployment's identity, which the organization's admin granted a role on its storage once
-(Snowflake's storage integration, Unity Catalog's external locations). A location outside
-the ones the deployment declares is refused (`store/undeclared`). A connection is tested
-on every write, and `KEASY_BOOTSTRAP_FILE` declares connections at boot in the API's own
-request format (dev: `infra/dev/bootstrap.json`).
+Storage follows Unity Catalog. A **storage credential** is a cloud identity the workspace
+created for keasy (an AWS IAM role with the external ID keasy generates, an Azure app
+registration, a Google service account), with no path and no key: keasy stores no secret.
+An **external location** is a URL (`s3://`, `abfss://` or `gs://`) over one credential, and
+locations never overlap. A Member reads its files with READ FILES, which a new location gives
+the whole workspace, and writes them with WRITE FILES; a read-only location is written by
+nobody. The **managed storage** is one location and a path under it, where graphs write their
+output, reached only through each graph. Only an Owner makes credentials and locations, since
+a location reaches what its credential reaches. Every credential is vended, for one prefix
+and one hour, by the platform's **storage service** (kanzo-ui `services/storage`), which this
+server alone reaches on the `kanzo-storage` network: it asks after its own permission check,
+with the person's token and the location's credential, and the service acts as that identity
+as the deployment's own. A path the credential cannot open is refused (`store/undeclared`). A
+location is tested on every write, and `KEASY_BOOTSTRAP_FILE` declares credentials, locations
+and the managed storage at boot in the API's own request format (dev:
+`infra/dev/bootstrap.json`).
 
 An instance's look is declared, not edited: `KEASY_BRANDING_FILE` names a YAML
 file holding exactly what kanzo-ui's theme generator exports (`branding:` with

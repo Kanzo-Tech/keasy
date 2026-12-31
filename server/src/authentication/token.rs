@@ -24,8 +24,8 @@
 //! credential, before any role is read.
 //!
 //! The token is the person's across every organization they belong to — one
-//! client serves every instance — so which roles count is the organization this
-//! instance serves: [`Claims::org_roles`].
+//! client serves every workspace — so which roles count is the organization the
+//! request addresses: [`Claims::membership`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -82,6 +82,10 @@ pub struct Claims {
 /// person's groups there (`addGroupRoleMappings`), composites expanded.
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct OrgClaim {
+    /// The organization's id in Keycloak (the mapper's `addOrganizationId`):
+    /// the workspace's id in keasy's database.
+    #[serde(default)]
+    pub id: Option<String>,
     #[serde(default)]
     pub resource_access: HashMap<String, RoleSet>,
 }
@@ -117,6 +121,14 @@ impl Claims {
                 .map(|r| r.roles.as_slice())
                 .unwrap_or_default(),
         )
+    }
+
+    /// The organization `alias`'s id, and the roles held there in application
+    /// `client_id`: `None` when the person does not belong to it, or the token
+    /// does not say which organization that is (a mapper that omits the id).
+    pub fn membership(&self, alias: &str, client_id: &str) -> Option<(uuid::Uuid, &[String])> {
+        let id = self.organization.get(alias)?.id.as_deref()?.parse().ok()?;
+        Some((id, self.org_roles(alias, client_id)?))
     }
 }
 

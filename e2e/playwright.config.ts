@@ -49,7 +49,7 @@ export default defineConfig({
       name: "scenarios",
       testMatch: /tests\/.*\.spec\.ts/,
       dependencies: ["connections"],
-      use: { storageState: ".auth/editor.json" },
+      use: { storageState: ".auth/member.json" },
     },
     // The dev seeds (`make seed`) through every view, where a console
     // or page error fails the test (support/smoke.ts). Needs the seeds in the store.
@@ -57,8 +57,8 @@ export default defineConfig({
       name: "smoke",
       testMatch: /\/smoke\/[^/]+\.spec\.ts$/,
       dependencies: ["connections"],
-      // The seeds are large graphs, laid out live: on the GPU, as a reader with one sees them.
-      use: { storageState: ".auth/editor.json", launchOptions: GPU },
+      // The seeds are large graphs, laid out live: on the GPU, as a person with one sees them.
+      use: { storageState: ".auth/member.json", launchOptions: GPU },
     },
     // Product demos, recorded rather than asserted (demos/, `make demo`). Never part of `test`:
     // it names the projects it runs, so CI and `make e2e` do not record.
@@ -69,7 +69,7 @@ export default defineConfig({
       // No trace: tracing starts the page's screencast first, at 800px, and a recording joins the
       // screencast already running at its size — the demo comes out 800px wide in a 1080p frame.
       use: {
-        storageState: ".auth/editor.json",
+        storageState: ".auth/member.json",
         trace: "off",
         // An action waits for its element without bound by default, so a demo whose step never appears
         // hangs instead of failing; 30 s names the step that did not come.

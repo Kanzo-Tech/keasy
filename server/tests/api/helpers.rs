@@ -8,22 +8,25 @@ use jsonwebtoken::jwk::{Jwk, JwkSet};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::json;
 
+use keasy_server::authentication::permission::Kind;
 use keasy_server::configuration::{
     AiHosts, ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
-use keasy_server::database::Database;
+use keasy_server::database::{Database, Tx, scratch};
 use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
 use keasy_server::sealing::SecretKey;
 use keasy_server::startup::Application;
 
 /// The server on a free port over a fresh database, verifying tokens against
-/// a fake realm; `db` is a second handle on the same file.
+/// a fake realm; `db` is a second pool on the same database. `address` is the
+/// server's root in [`ORG`]: `/v1/graphs` from it is acme's.
 pub struct TestApp {
     pub address: String,
+    /// The server's root, naming no workspace.
+    pub root: String,
     pub client: reqwest::Client,
     pub db: Database,
     pub realm: Realm,
-    _dir: tempfile::TempDir,
 }
 
 /// The key the test instance seals with: the server's, and the second handle's.
@@ -32,14 +35,24 @@ pub fn secret_key() -> SecretKey {
     SecretKey::from_base64(&base64::engine::general_purpose::STANDARD.encode([42u8; 32])).unwrap()
 }
 
-/// The organization the test instance serves, and the application's client.
+/// The organization the tests address, and the application's client.
 pub const ORG: &str = "acme";
 pub const CLIENT: &str = "keasy";
 
+/// Each organization's id in the fake realm.
+pub fn org_id(org: &str) -> uuid::Uuid {
+    match org {
+        "acme" => "a0000000-0000-4000-8000-000000000001",
+        "globex" => "a0000000-0000-4000-8000-000000000002",
+        _ => "a0000000-0000-4000-8000-0000000000ff",
+    }
+    .parse()
+    .unwrap()
+}
+
 /// The roles a token carries for each role, as Keycloak expands the composites.
-pub const READER: &[&str] = &["reader"];
-pub const EDITOR: &[&str] = &["editor", "reader"];
-pub const ADMIN: &[&str] = &["admin", "editor", "reader"];
+pub const MEMBER: &[&str] = &["member"];
+pub const OWNER: &[&str] = &["owner", "member"];
 
 /// The server with every default of [`Options`].
 pub async fn spawn_app() -> TestApp {
@@ -74,17 +87,15 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
         branding,
     } = options;
     let realm = realm("k1").await;
-    let dir = tempfile::tempdir().unwrap();
+    let url = scratch::database().await;
     let database = DatabaseSettings {
-        data_dir: dir.path().to_path_buf(),
+        url: url.clone().into(),
+        max_connections: 4,
         secret_key: secret_key(),
     };
-    let db_path = database.path();
     let settings = Settings {
         application: ApplicationSettings {
             bind_addr: "127.0.0.1:0".parse().unwrap(),
-            workspace_name: "Dev".into(),
-            org_alias: ORG.into(),
             bootstrap_file: None,
             branding,
             storage_url: storage,
@@ -99,15 +110,15 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
         },
     };
     let application = Application::build(settings).await.unwrap();
-    let address = format!("http://127.0.0.1:{}", application.port());
+    let root = format!("http://127.0.0.1:{}", application.port());
     tokio::spawn(application.run_until_stopped(std::future::pending()));
 
     TestApp {
-        address,
+        address: format!("{root}/{ORG}"),
+        root,
         client: reqwest::Client::builder().build().unwrap(),
-        db: Database::open(&db_path, secret_key()).unwrap(),
+        db: Database::connect(&url, 2).await.unwrap(),
         realm,
-        _dir: dir,
     }
 }
 
@@ -127,7 +138,7 @@ impl TestApp {
     pub fn token_profiled(&self, sub: &str, roles: &[&str], profile: serde_json::Value) -> String {
         let mut claims = good(&self.realm);
         claims["sub"] = json!(sub);
-        claims["organization"] = json!({ ORG: { "id": format!("{ORG}-id"), "resource_access": { CLIENT: { "roles": roles } } } });
+        claims["organization"] = json!({ ORG: { "id": org_id(ORG), "resource_access": { CLIENT: { "roles": roles } } } });
         let claims = claims.as_object_mut().unwrap();
         claims.remove("name");
         claims.remove("preferred_username");
@@ -139,7 +150,7 @@ impl TestApp {
     pub fn token_in(&self, sub: &str, org: &str, roles: &[&str]) -> String {
         let mut claims = good(&self.realm);
         claims["sub"] = json!(sub);
-        claims["organization"] = json!({ org: { "id": format!("{org}-id"), "resource_access": { CLIENT: { "roles": roles } } } });
+        claims["organization"] = json!({ org: { "id": org_id(org), "resource_access": { CLIENT: { "roles": roles } } } });
         mint(&self.realm, claims)
     }
 
@@ -227,6 +238,20 @@ impl TestApp {
         id
     }
 
+    /// Share graph `id` with `sub` as `role` (`reader`, `writer`), asked by
+    /// `token`'s caller, who must write it.
+    pub async fn share(&self, token: &str, id: &str, sub: &str, role: &str) {
+        let (status, body) = self
+            .send(
+                Method::PUT,
+                &format!("/v1/graphs/{id}/grants/{sub}"),
+                token,
+                json!({ "role": role, "name": sub }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    }
+
     /// `POST /v1/graphs/{id}/run`: the status, and the graph or the refusal.
     pub async fn run(&self, token: &str, id: &str) -> (StatusCode, serde_json::Value) {
         self.send(
@@ -307,8 +332,44 @@ impl TestApp {
             validation: None,
             can: Default::default(),
         };
-        keasy_server::connections::persistence::insert(&*self.db.write().await, &view, &actor(by))
-            .unwrap();
+        let kind = if direction == Direction::Sink {
+            Kind::Sink
+        } else {
+            Kind::Source
+        };
+        let mut tx = self.tx(by).await;
+        keasy_server::connections::persistence::insert(
+            &mut tx,
+            &scratch::authorized(kind),
+            &view,
+            &actor(by),
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    /// Provision [`ORG`], as its first member's request would; its id.
+    pub async fn provision(&self) -> uuid::Uuid {
+        scratch::provision(&self.db, org_id(ORG), ORG).await;
+        org_id(ORG)
+    }
+
+    /// A transaction in [`ORG`] for `sub`, the workspace provisioned first.
+    pub async fn tx(&self, sub: &str) -> Tx {
+        let workspace = self.provision().await;
+        scratch::tx(&self.db, workspace, sub).await
+    }
+
+    /// Run `sql` in [`ORG`], binding `binds` in order.
+    pub async fn execute(&self, sql: &str, binds: &[&str]) {
+        let mut tx = self.tx("u-test").await;
+        let mut query = sqlx::query(sql);
+        for bind in binds {
+            query = query.bind(*bind);
+        }
+        query.execute(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
     }
 }
 
@@ -513,8 +574,8 @@ pub fn good(realm: &Realm) -> serde_json::Value {
         "name": "Dev User",
         "preferred_username": "dev",
         "organization": {
-            ORG: { "id": "acme-id", "resource_access": { CLIENT: { "roles": ADMIN } } },
-            "globex": { "id": "globex-id", "resource_access": { CLIENT: { "roles": READER } } },
+            ORG: { "id": org_id(ORG), "resource_access": { CLIENT: { "roles": OWNER } } },
+            "globex": { "id": org_id("globex"), "resource_access": { CLIENT: { "roles": MEMBER } } },
         },
     })
 }

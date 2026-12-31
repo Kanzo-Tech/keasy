@@ -1,12 +1,15 @@
-# keasy, as it runs anywhere: the one web that serves every organization, the platform's edge in
-# front of it, and keasy's registration with the platform realm. The platform itself — identity and
+# keasy, as it runs anywhere: the one web and the one server that serve every organization, the
+# platform's edge in front of them, and keasy's registration with the platform realm. The platform itself — identity and
 # the edge — is kanzo-ui's, included by the environment's overlay at the release keasy is built against:
 #
 #   docker compose up                                  development: compose.override.yaml, read on its own
 #
-# Each organization runs its own server (compose.server.yaml), one compose file per organization.
-# The variables below are the same in every environment; development's values are the defaults,
-# a deployment, when there is one, sets its own.
+# The server keeps every workspace in one Postgres database, each row under its workspace and Row-Level
+# Security under that (docs/design/multitenancy.md). The database, its two roles and the two URLs
+# are the deployment's: `keasy-migrator-url` (keasy_migrator, who owns the tables) and
+# `keasy-database-url` (keasy_app, who does not bypass RLS). The variables below are the same in
+# every environment; development's values are the defaults, a deployment, when there is one, sets its
+# own.
 
 name: keasy
 
@@ -36,8 +39,8 @@ services:
         condition: service_healthy
 
   # The web for every organization: it reads the organization from the host, the person from the
-  # token the edge forwards, and forwards /api/v1 to that organization's server with the same token.
-  # It holds no secret and no session.
+  # token the edge forwards, and forwards /api/v1 to the server under that organization's alias with
+  # the same token. It holds no secret and no session.
   web:
     image: ghcr.io/kanzo-tech/keasy-web:${KEASY_VERSION:-dev}
     environment:
@@ -45,8 +48,8 @@ services:
       KEASY_OIDC_ISSUER_URL: ${KC_HOSTNAME:-http://localhost:8080}/realms/${KC_REALM:-kanzo}
       KEASY_OIDC_JWKS_URL: http://keycloak:8080/realms/${KC_REALM:-kanzo}/protocol/openid-connect/certs
       KEASY_OIDC_CLIENT_ID: keasy
-      # The server of the organization a request addresses: each answers as <alias>-server.
-      KEASY_API_URL: http://{tenant}-server:8080
+      # The organization a request addresses is the first segment of the server's path.
+      KEASY_API_URL: http://server:8080/{tenant}
     # Healthy once Next answers (the forward refuses a request that says nothing of its origin): what
     # a rolling update waits for before it lets the old web go, and what the edge waits for.
     healthcheck:
@@ -59,6 +62,50 @@ services:
       auth-realm:
         condition: service_completed_successfully
     restart: unless-stopped
+
+  # The one server, for every organization: it reads the workspace from the path's first segment,
+  # validates the bearer token the web forwards against the realm's keys, checks `aud` against
+  # keasy-api, and admits the caller by the roles the token carries for that organization alone — or
+  # as a guest, by a graph shared with them. A workspace is created the first time a member's token
+  # names its organization: Keycloak is the registry. It holds no client secret and no session; its
+  # secrets are the database's URL and the key that seals the AI model keys (provisional, see
+  # server/src/sealing.rs). Every storage credential is the platform's storage service's (kanzo-ui
+  # services/storage), asked at http://storage:8090 on the `kanzo-storage` network, which this server
+  # alone joins. Stateless, so an update rolls: the new server waits for its migrations.
+  server:
+    image: ghcr.io/kanzo-tech/keasy-server:${KEASY_VERSION:-dev}
+    environment:
+      KEASY_DATABASE_URL_FILE: /run/secrets/keasy-database-url
+      KEASY_OIDC_ISSUER_URL: ${KC_HOSTNAME:-http://localhost:8080}/realms/${KC_REALM:-kanzo}
+      KEASY_OIDC_INTERNAL_BASE_URL: http://keycloak:8080
+      KEASY_OIDC_CLIENT_ID: keasy
+      KEASY_STORAGE_URL: http://storage:8090
+      KEASY_SECRET_KEY_FILE: /run/secrets/keasy-secret-key
+      # The hosts an external AI model may live on, comma-separated (`host` or `host:port`).
+      # Empty: no external model can be set, and Ask runs in the browser.
+      KEASY_AI_HOSTS: ${KEASY_AI_HOSTS:-}
+    secrets: [keasy-database-url, keasy-secret-key]
+    networks: [default, storage]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      server-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # This release's migrations, applied as keasy_migrator before the server starts: the server
+  # refuses a database that lacks one. Idempotent, so every `up` runs it.
+  server-migrate:
+    image: ghcr.io/kanzo-tech/keasy-server:${KEASY_VERSION:-dev}
+    command: ["migrate"]
+    environment:
+      KEASY_DATABASE_URL_FILE: /run/secrets/keasy-migrator-url
+    secrets: [keasy-migrator-url]
+    restart: "no"
 
   # keasy, registered with the platform realm (kanzo-ui services/auth/realm/declarations.tf): its
   # client and roles, and the environment's organizations.
@@ -84,8 +131,8 @@ configs:
         callback: /api/auth/callback
         client_secret_file: /run/secrets/keasy-oidc
         # The hierarchy, declared once. Tokens carry it expanded, and the server and the web ask
-        # only whether a role is present (server/src/authentication/role.rs).
+        # only whether a role is present (server/src/authentication/role.rs). What a member does with
+        # one graph is the graph's access, not a role: the workspace's default, or a grant.
         roles:
-          reader: { description: "Reads everything in the workspace: graphs, outputs, connections." }
-          editor: { description: "Builds graphs and connections; changes what they own.", composites: [reader] }
-          admin: { description: "Configures the workspace and changes anything in it.", composites: [editor] }
+          member: { description: "Works in the workspace: builds graphs and connections, reads what is shared with everyone." }
+          owner: { description: "Owns the workspace: its settings, its people, and every graph in it.", composites: [member] }

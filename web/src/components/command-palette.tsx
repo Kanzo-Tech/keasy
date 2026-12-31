@@ -160,7 +160,7 @@ interface Entry {
 const graphHref = (g: Schemas["Graph"]) => (g.status === "completed" ? `/graphs/${g.id}/discover` : `/graphs/${g.id}`);
 
 function useEntries(): Entry[] {
-  const editor = useSession().can("editor");
+  const member = useSession().can("member");
   const graphs = settled($api.useSuspenseQuery("get", "/v1/graphs"));
   const connections = settled($api.useSuspenseQuery("get", "/v1/connections"));
   return useMemo(() => {
@@ -203,7 +203,7 @@ function useEntries(): Entry[] {
         to: { href: `/connections/${encodeURIComponent(c.name)}` },
         icon: Database,
       })),
-      ...(editor
+      ...(member
         ? [
             { value: "new:graph", label: `New ${lower(WORDS.graph)}`, group: "Create", to: { href: "/graphs/new" }, icon: Network },
             { value: "new:import", label: "Import RDF", group: "Create", to: { href: "/graphs/new/import" }, icon: FileInput },
@@ -223,7 +223,7 @@ function useEntries(): Entry[] {
       go("Connections", "/connections", Database),
       go("Settings", "/settings", Settings),
     ];
-  }, [graphs, connections, editor]);
+  }, [graphs, connections, member]);
 }
 
 function Palette({ close }: { close: () => void }) {
@@ -304,7 +304,7 @@ const TURN_ON = { value: "turn-on", label: "Turn on uploads in a connection", hr
 
 function UploadTargets() {
   const router = useRouter();
-  const admin = useSession().can("admin");
+  const owner = useSession().can("owner");
   const connections = settled($api.useSuspenseQuery("get", "/v1/connections"));
   const targets = useMemo(
     () =>
@@ -313,10 +313,10 @@ function UploadTargets() {
   );
   const [text, setText] = useState("");
   const found = useMemo(() => {
-    if (targets.length === 0) return admin ? [{ ...TURN_ON, url: "" }] : [];
+    if (targets.length === 0) return owner ? [{ ...TURN_ON, url: "" }] : [];
     const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
     return targets.filter((t) => terms.every((term) => `${t.label} ${t.url}`.toLowerCase().includes(term)));
-  }, [targets, admin, text]);
+  }, [targets, owner, text]);
   const collection = useMemo(() => createListCollection({ items: found }), [found]);
 
   return (

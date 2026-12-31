@@ -1,14 +1,14 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::helpers::{ADMIN, EDITOR, READER, spawn_app};
+use crate::helpers::{MEMBER, OWNER, spawn_app};
 use keasy_server::domain::Direction;
 
 /// A graph needs a destination, and it must be the sink.
 #[tokio::test]
 async fn a_graph_goes_to_the_sink_or_is_refused() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
 
@@ -30,17 +30,17 @@ async fn a_graph_goes_to_the_sink_or_is_refused() {
     assert_eq!(graph["sink_connection"], json!("sink"));
 }
 
-/// The work in a workspace is shared: everyone lists and reads a graph, and
-/// every editor runs it. Its owner or an admin changes and deletes it; another
-/// editor is refused with `rbac/forbidden` — the graph exists for them, it is
-/// not theirs to change.
+/// The work in a workspace is shared to read: every member lists and reads a
+/// graph, as the workspace's default access, Reader, lets them. Its owner, a
+/// workspace owner or a member it was shared with as Writer runs, changes and
+/// deletes it; another member is refused with `rbac/forbidden` — the graph
+/// exists for them, it is not theirs to change.
 #[tokio::test]
-async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_admin() {
+async fn a_graph_is_read_by_every_member_and_changed_by_its_writers() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let reader = app.token_for("u-3", READER);
-    let admin = app.token_for("u-9", ADMIN);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let owner = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let (_, graph) = app
@@ -52,27 +52,32 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
         )
         .await;
     assert_eq!(
-        graph["can"],
-        json!({ "use": true, "operate": true, "manage": true })
+        (&graph["can"], &graph["access"]),
+        (
+            &json!({ "use": true, "operate": true, "manage": true }),
+            &json!("writer")
+        )
     );
     assert_eq!(graph["owner"]["id"], "u-1");
     let id = graph["id"].as_str().unwrap().to_string();
     let path = format!("/v1/graphs/{id}");
 
-    for (who, token, operate, manage) in [
-        ("another editor", &theirs, true, false),
-        ("a reader", &reader, false, false),
-        ("an admin", &admin, true, true),
-    ] {
+    let sees = async |who: &str, token: &str, access: &str, writes: bool| {
         let (_, listed) = app
             .send(Method::GET, "/v1/graphs", token, json!(null))
             .await;
         assert_eq!(listed.as_array().unwrap().len(), 1, "{who} lists it");
-        let can = json!({ "use": true, "operate": operate, "manage": manage });
-        assert_eq!(listed[0]["can"], can, "{who}");
+        let can = json!({ "use": true, "operate": writes, "manage": writes });
+        assert_eq!(
+            (&listed[0]["can"], listed[0]["access"].as_str()),
+            (&can, Some(access)),
+            "{who}"
+        );
         let (status, read) = app.send(Method::GET, &path, token, json!(null)).await;
         assert_eq!((status, &read["can"]), (StatusCode::OK, &can), "{who}");
-    }
+    };
+    sees("another member", &theirs, "reader", false).await;
+    sees("a workspace owner", &owner, "writer", true).await;
 
     for (verb, route, body) in [
         (Method::PATCH, path.clone(), json!({ "name": "stolen" })),
@@ -81,6 +86,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
             format!("{path}/submit"),
             json!({ "folder": "f" }),
         ),
+        (Method::POST, format!("{path}/run"), json!(null)),
         (Method::DELETE, path.clone(), json!(null)),
     ] {
         let (status, body) = app.send(verb.clone(), &route, &theirs, body).await;
@@ -92,7 +98,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
     }
 
     let (status, edited) = app
-        .send(Method::PATCH, &path, &admin, json!({ "name": "renamed" }))
+        .send(Method::PATCH, &path, &owner, json!({ "name": "renamed" }))
         .await;
     assert_eq!(
         (status, edited["name"].as_str()),
@@ -100,8 +106,15 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
     );
     assert_eq!(
         edited["created_by"]["id"], "u-1",
-        "an admin's edit keeps who made it"
+        "a workspace owner's edit keeps who made it"
     );
+
+    app.share(&mine, &id, "u-2", "writer").await;
+    sees("a member it was shared with", &theirs, "writer", true).await;
+    let (status, _) = app
+        .send(Method::PATCH, &path, &theirs, json!({ "name": "shared" }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 /// A failed run keeps the problem the browser reported, whole: the web
@@ -109,7 +122,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
 #[tokio::test]
 async fn a_failed_run_keeps_its_problem_whole() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let id = app.running(&member).await;
@@ -140,7 +153,7 @@ async fn a_failed_run_keeps_its_problem_whole() {
 #[tokio::test]
 async fn a_graph_writes_to_a_folder_of_its_own() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let draft = |folder: Option<&str>| {
@@ -242,8 +255,8 @@ async fn a_graph_writes_to_a_folder_of_its_own() {
 #[tokio::test]
 async fn a_graph_keeps_one_dashboard() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
         .send(
@@ -306,8 +319,8 @@ async fn a_graph_keeps_one_dashboard() {
 #[tokio::test]
 async fn a_graph_keeps_one_shapes_graph_of_rules() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
         .send(
@@ -481,7 +494,7 @@ async fn a_graph_keeps_one_shapes_graph_of_rules() {
 #[tokio::test]
 async fn a_misspelled_name_is_refused_on_its_field() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     for name in [" lead", "a/b", "@x", ""] {
@@ -533,7 +546,7 @@ async fn a_misspelled_name_is_refused_on_its_field() {
 #[tokio::test]
 async fn submitting_a_draft_makes_it_the_graph_in_place() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, draft) = app
         .send(
@@ -545,11 +558,8 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
         .await;
     let id = draft["id"].as_str().unwrap().to_string();
     let hour_ago = "2000-01-01T00:00:00Z";
-    app.db
-        .write()
-        .await
-        .execute("UPDATE graphs SET created_at = ?1", [hour_ago])
-        .unwrap();
+    app.execute("UPDATE graphs SET created_at = $1", &[hour_ago])
+        .await;
     let submit = format!("/v1/graphs/{id}/submit");
 
     let (status, body) = app.send(Method::POST, &submit, &member, json!({})).await;
@@ -606,7 +616,7 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
         (status, body["code"].as_str()),
         (StatusCode::CONFLICT, Some("graph/not-draft"))
     );
-    let theirs = app.token_for("u-2", EDITOR);
+    let theirs = app.token_for("u-2", MEMBER);
     let (status, _) = app.send(Method::POST, &submit, &theirs, json!({})).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -616,7 +626,7 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
 #[tokio::test]
 async fn submitting_onto_a_taken_folder_leaves_the_draft() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let create = |body: serde_json::Value| app.send(Method::POST, "/v1/graphs", &member, body);
     let (_, held) =
@@ -660,7 +670,7 @@ async fn submitting_onto_a_taken_folder_leaves_the_draft() {
 #[tokio::test]
 async fn a_run_reports_forward_and_every_end_is_dated() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     for target in ["completed", "failed", "cancelled", "draft", "idle"] {
@@ -698,14 +708,14 @@ async fn a_run_reports_forward_and_every_end_is_dated() {
 
 /// Running is asked for, once: the caller becomes the runner, and of two runs
 /// asked at once one starts and the other is `graph/already-running`. A draft
-/// is submitted before it runs; a graph is run by any editor — running
-/// operates it — and never by a reader.
+/// is submitted before it runs; a graph is run by whoever writes it — running
+/// operates it — and never by a member who only reads it.
 #[tokio::test]
 async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let (_, draft) = app
@@ -723,12 +733,12 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
     );
 
     let id = app.submitted(&mine).await;
-    let reader = app.token_for("u-3", READER);
     assert_eq!(
-        app.run(&reader, &id).await.0,
+        app.run(&theirs, &id).await.0,
         StatusCode::FORBIDDEN,
-        "a reader runs nothing"
+        "a member who reads it does not run it"
     );
+    app.share(&mine, &id, "u-2", "writer").await;
 
     let ((first, a), (second, b)) = tokio::join!(app.run(&theirs, &id), app.run(&admin, &id));
     let mut answers = [(first, a), (second, b)];
@@ -750,8 +760,8 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
 #[tokio::test]
 async fn only_the_runner_reports_and_writes() {
     let app = spawn_app().await;
-    let creator = app.token_for("u-1", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let creator = app.token_for("u-1", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.submitted(&creator).await;
     let (status, _) = app.run(&admin, &id).await;
@@ -789,9 +799,9 @@ async fn only_the_runner_reports_and_writes() {
 #[tokio::test]
 async fn a_run_is_stopped_by_its_runner_or_an_admin_through_its_runner() {
     let app = spawn_app().await;
-    let runner = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let runner = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let beat = |id: String| {
         let runner = runner.clone();
@@ -866,7 +876,7 @@ async fn a_run_is_stopped_by_its_runner_or_an_admin_through_its_runner() {
 #[tokio::test]
 async fn running_again_writes_over_the_last_output() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.running(&member).await;
     let (_, done) = app
@@ -891,7 +901,7 @@ async fn running_again_writes_over_the_last_output() {
 #[tokio::test]
 async fn a_graph_says_where_its_output_lands() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.submitted(&member).await;
     let (_, graph) = app
@@ -919,7 +929,7 @@ async fn a_graph_says_where_its_output_lands() {
 #[tokio::test]
 async fn a_graph_imports_rdf_in_place_of_a_program() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let import =
         json!({ "files": ["@cpi/data/graph.ttl", "@cpi/more.nt"], "names": { "Phase": "Stage" } });
@@ -1033,7 +1043,7 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
 #[tokio::test]
 async fn a_program_keeps_its_documents_beside_it() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let documents = json!({ "types.shexj": "{\"type\":\"Schema\"}" });
 

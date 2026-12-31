@@ -32,18 +32,18 @@ test("04 a store that refuses to vend ends the run as store/refused", async ({ p
 
 test("05 with the API down every list shows a problem, not an empty state", async ({ page, browser, baseURL }) => {
   test.setTimeout(600_000);
-  await without(["acme-server"], async () => {
+  await without(["server"], async () => {
     for (const path of ["/graphs", "/connections", "/"]) {
       await page.goto(path);
       await expectProblem(page, "api/unreachable", { within: 35_000 });
     }
-    const admin = await browser.newContext({ storageState: ".auth/admin.json", baseURL });
-    const adminPage = await admin.newPage();
+    const owner = await browser.newContext({ storageState: ".auth/owner.json", baseURL });
+    const ownerPage = await owner.newPage();
     for (const path of ["/settings/storage"]) {
-      await adminPage.goto(path);
-      await expectProblem(adminPage, "api/unreachable", { within: 35_000 });
+      await ownerPage.goto(path);
+      await expectProblem(ownerPage, "api/unreachable", { within: 35_000 });
     }
-    await admin.close();
+    await owner.close();
   });
   // The server came back with no realm keys cached; its first fetch can miss and start the
   // re-fetch cooldown, refusing with auth/keys-unavailable for a while. The next scenario is not

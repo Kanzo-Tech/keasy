@@ -33,7 +33,7 @@ import { Provenance } from "@/components/provenance";
 import { type Primary, primaryAction, runProblem, STATUS } from "@/lib/graphs";
 import { blocked } from "@/lib/permissions";
 import { lower, WORDS } from "@/lib/vocabulary";
-import { freshFolder } from "@/app/(main)/(chrome)/(editor)/graphs/new/_parts/folder";
+import { freshFolder } from "@/app/(main)/(chrome)/(member)/graphs/new/_parts/folder";
 import { markInterrupted, startRun, useLiveRun } from "./use-browser-graph-runner";
 import { useGraph } from "./use-graph";
 
@@ -56,11 +56,11 @@ export function GraphHeader({ id }: { id: string }) {
   const graph = useGraph(id);
   const router = useRouter();
   const { session, can } = useSession();
-  const editor = can("editor");
+  const member = can("member");
   const me = session?.user.id;
   const live = useLiveRun(id);
   const [deleting, setDeleting] = useState(false);
-  const primary = primaryAction(graph, { editor, me, runsHere: !!live });
+  const primary = primaryAction(graph, { member, me, runsHere: !!live });
 
   const CHANGES = ["/v1/graphs", "/v1/graphs/{id}"] as const;
   const settle = () => invalidate(...CHANGES);
@@ -170,8 +170,8 @@ export function GraphHeader({ id }: { id: string }) {
               {primary.label}
             </Button>
           </Blocked>
-          {/* A reader can do nothing more than the primary action: no menu to open empty. */}
-          {editor && (
+          {/* A guest can do nothing more than the primary action: no menu to open empty. */}
+          {member && (
             <Menu>
               <MenuTrigger asChild>
                 <Button aria-label={`More ${lower(WORDS.graph)} actions`} size="icon-sm" variant="outline">

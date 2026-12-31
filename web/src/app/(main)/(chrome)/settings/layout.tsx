@@ -32,7 +32,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const { can } = useSession();
   const groups = [
     { heading: "General", items: GENERAL },
-    ...(can("admin") ? [{ heading: "Workspace", items: WORKSPACE }] : []),
+    ...(can("owner") ? [{ heading: "Workspace", items: WORKSPACE }] : []),
   ];
 
   return (

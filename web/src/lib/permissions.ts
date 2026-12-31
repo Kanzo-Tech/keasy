@@ -12,6 +12,8 @@ export interface Permitted {
   can: Can;
   owner: Schemas["Actor"];
   target?: { direction?: string };
+  /** A graph's: the caller's access to it, the workspace's default or a grant. */
+  access?: Schemas["GraphAccess"];
 }
 
 /**
@@ -20,9 +22,13 @@ export interface Permitted {
  */
 export function blocked(object: Permitted, action: keyof Can, noun: string): string | undefined {
   if (object.can[action]) return undefined;
-  if (object.target?.direction === "sink") return "Only an admin can test or change the sink";
-  if (action === "operate") return `Only an editor can test this ${noun}`;
-  if (action === "use") return `Only ${object.owner.name} or an admin can use this ${noun}`;
-  if (object.owner.id === "workspace") return `The workspace owns this ${noun}: only an admin can change it`;
-  return `Only its owner (${object.owner.name}) or an admin can change this ${noun}`;
+  if (object.target?.direction === "sink") return "Only a workspace owner can test or change the sink";
+  // A graph is run and changed by its Writers: never a role alone, but who it is shared with.
+  if (object.access !== undefined && action !== "use") {
+    return `Only its owner (${object.owner.name}), a workspace owner or someone it is shared with as Writer can change or run this ${noun}`;
+  }
+  if (action === "operate") return `Only a member can test this ${noun}`;
+  if (action === "use") return `Only ${object.owner.name} or a workspace owner can use this ${noun}`;
+  if (object.owner.id === "workspace") return `The workspace owns this ${noun}: only a workspace owner can change it`;
+  return `Only its owner (${object.owner.name}) or a workspace owner can change this ${noun}`;
 }

@@ -14,3 +14,4 @@ pub mod sealing;
 pub mod startup;
 pub mod storage_client;
 pub mod telemetry;
+pub mod workspaces;

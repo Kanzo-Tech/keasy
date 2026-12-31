@@ -4,7 +4,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::helpers::{ADMIN, EDITOR, Options, fake_s3, fake_storage, spawn_app, spawn_app_with};
+use crate::helpers::{MEMBER, OWNER, Options, fake_s3, fake_storage, spawn_app, spawn_app_with};
 use keasy_server::domain::Direction;
 
 /// A connection records its creator; an admin's change records the admin as
@@ -18,10 +18,10 @@ async fn a_connection_names_who_created_and_who_updated_it() {
     .await;
     let ana = app.token_profiled(
         "u-ana",
-        EDITOR,
+        MEMBER,
         json!({ "name": "Ana Duarte", "preferred_username": "ana" }),
     );
-    let bruno = app.token_profiled("u-bruno", ADMIN, json!({ "name": "Bruno" }));
+    let bruno = app.token_profiled("u-bruno", OWNER, json!({ "name": "Bruno" }));
 
     let (status, connection) = app
         .send(
@@ -76,7 +76,7 @@ async fn a_graph_names_its_creator_by_name_then_username_then_a_placeholder() {
         (json!({ "preferred_username": "ana" }), "ana"),
         (json!({}), "Unknown user"),
     ] {
-        let token = app.token_profiled("u-ana", EDITOR, profile);
+        let token = app.token_profiled("u-ana", MEMBER, profile);
         let (status, graph) = app
             .send(
                 Method::POST,
@@ -101,8 +101,8 @@ async fn a_graph_names_its_creator_by_name_then_username_then_a_placeholder() {
 async fn the_name_is_kept_from_when_it_was_written() {
     let app = spawn_app().await;
     app.connection("sink", Direction::Sink, "u-1").await;
-    let before = app.token_profiled("u-ana", EDITOR, json!({ "name": "Ana Duarte" }));
-    let after = app.token_profiled("u-ana", EDITOR, json!({ "name": "Ana D. Silva" }));
+    let before = app.token_profiled("u-ana", MEMBER, json!({ "name": "Ana Duarte" }));
+    let after = app.token_profiled("u-ana", MEMBER, json!({ "name": "Ana D. Silva" }));
 
     let (_, graph) = app
         .send(
@@ -122,8 +122,8 @@ async fn the_name_is_kept_from_when_it_was_written() {
 async fn a_dashboard_names_who_saved_it_first_and_last() {
     let app = spawn_app().await;
     app.connection("sink", Direction::Sink, "u-1").await;
-    let ana = app.token_profiled("u-ana", EDITOR, json!({ "name": "Ana Duarte" }));
-    let bruno = app.token_profiled("u-bruno", ADMIN, json!({ "name": "Bruno" }));
+    let ana = app.token_profiled("u-ana", MEMBER, json!({ "name": "Ana Duarte" }));
+    let bruno = app.token_profiled("u-bruno", OWNER, json!({ "name": "Bruno" }));
     let (_, graph) = app
         .send(
             Method::POST,
@@ -167,8 +167,8 @@ async fn a_dashboard_names_who_saved_it_first_and_last() {
 async fn rules_name_who_saved_them_first_and_last() {
     let app = spawn_app().await;
     app.connection("sink", Direction::Sink, "u-1").await;
-    let ana = app.token_profiled("u-ana", EDITOR, json!({ "name": "Ana Duarte" }));
-    let bruno = app.token_profiled("u-bruno", ADMIN, json!({ "name": "Bruno" }));
+    let ana = app.token_profiled("u-ana", MEMBER, json!({ "name": "Ana Duarte" }));
+    let bruno = app.token_profiled("u-bruno", OWNER, json!({ "name": "Bruno" }));
     let (_, graph) = app
         .send(
             Method::POST,
@@ -225,9 +225,11 @@ async fn a_declared_connection_is_the_bootstraps_and_the_workspace_owns_it() {
             .to_string(),
     )
     .unwrap();
-    keasy_server::bootstrap::ensure_declared(&app.db, file.path().to_str().unwrap()).await;
+    let workspace = app.provision().await;
+    keasy_server::bootstrap::ensure_declared(&app.db, workspace, file.path().to_str().unwrap())
+        .await;
 
-    let editor = app.token(EDITOR);
+    let editor = app.token(MEMBER);
     let (status, declared) = app
         .send(
             Method::GET,
@@ -251,7 +253,7 @@ async fn a_declared_connection_is_the_bootstraps_and_the_workspace_owns_it() {
         json!({ "use": true, "operate": true, "manage": false }),
         "every editor uses what the workspace owns; only an admin changes it"
     );
-    let admin = app.token_for("u-9", ADMIN);
+    let admin = app.token_for("u-9", OWNER);
     let (_, declared) = app
         .send(Method::GET, "/v1/connections/declared", &admin, json!(null))
         .await;

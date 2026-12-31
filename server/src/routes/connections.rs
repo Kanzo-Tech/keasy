@@ -9,9 +9,9 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::authentication::permission::Action;
-use crate::authentication::role::{Caller, Editor, Reader};
-use crate::connections::{Commit, Prober, named, persistence};
+use crate::authentication::permission::{Action, Authorized, Kind};
+use crate::authentication::role::{Caller, Member};
+use crate::connections::{Commit, Over, Prober, named, persistence};
 use crate::domain::{ConnectionView, Provenance, ResourceName, StorageTarget, ValidationReport};
 use crate::error::{Problem, Refusal};
 use crate::startup::AppState;
@@ -74,31 +74,40 @@ impl From<ObjectMeta> for FileEntry {
     }
 }
 
-/// Whether `caller` may make `proposed` the connection `current` was (a new
-/// one when `None`): manage it as it was, and manage the sink if it becomes
-/// the sink — an admin's alone. A source any editor makes, and owns.
-fn may_change(
+/// Whether `caller` may make `proposed` of the connection `current` was:
+/// manage it as it was, and manage the sink if it becomes the sink — an
+/// Owner's alone.
+fn may_change<'a>(
     caller: &Caller,
-    current: Option<&ConnectionView>,
+    current: &'a ConnectionView,
     proposed: &ConnectionView,
-) -> Result<(), Refusal> {
-    if let Some(current) = current {
-        caller.ensure(Action::Manage, current)?;
-    }
+) -> Result<Authorized<&'a ConnectionView>, Refusal> {
+    let may = caller.ensure(Action::Manage, current)?;
     if proposed.target.is_sink() {
-        caller.ensure(Action::Manage, proposed)?;
+        caller.check(Action::Manage, proposed)?;
     }
-    Ok(())
+    Ok(may)
 }
 
-#[utoipa::path(get, path = "/v1/connections", tag = "Connections", security(("bearer" = ["reader"])),
+/// Whether `caller` may create `proposed`: a source any member makes, and
+/// owns; the sink an Owner.
+fn may_create(caller: &Caller, proposed: &ConnectionView) -> Result<Authorized<Kind>, Refusal> {
+    caller.ensure_create(if proposed.target.is_sink() {
+        Kind::Sink
+    } else {
+        Kind::Source
+    })
+}
+
+#[utoipa::path(get, path = "/v1/connections", tag = "Connections", security(("bearer" = ["member"])),
     responses((status = 200, description = "The connections", body = Vec<ConnectionView>))
 )]
 pub async fn list_connections(
-    caller: Reader,
+    caller: Member,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let connections = persistence::list(&*state.db.read().await)?;
+    let mut tx = caller.begin(&state.db).await?;
+    let connections = persistence::list(&mut tx).await?;
     Ok(Json(
         connections
             .into_iter()
@@ -117,7 +126,7 @@ pub struct CreateQuery {
     pub dry_run: bool,
 }
 
-#[utoipa::path(post, path = "/v1/connections", tag = "Connections", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/connections", tag = "Connections", security(("bearer" = ["member"])),
     params(CreateQuery),
     request_body = CreateConnectionRequest,
     responses(
@@ -131,7 +140,7 @@ pub struct CreateQuery {
     )
 )]
 pub async fn create_connection(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Query(query): Query<CreateQuery>,
     Json(request): Json<CreateConnectionRequest>,
@@ -146,7 +155,7 @@ pub async fn create_connection(
 }
 
 async fn create(
-    caller: &Editor,
+    caller: &Member,
     state: &AppState,
     request: CreateConnectionRequest,
     commit: Commit,
@@ -159,9 +168,11 @@ async fn create(
         validation: None,
         can: Default::default(),
     };
-    may_change(caller, None, &proposed)?;
+    let may = may_create(caller, &proposed)?;
+    let mut tx = caller.begin(&state.db).await?;
     let view = crate::connections::create(
-        &state.db,
+        &mut tx,
+        &may,
         request.name,
         request.target,
         &caller.actor(),
@@ -172,10 +183,11 @@ async fn create(
         commit,
     )
     .await?;
+    tx.commit().await?;
     Ok(view.seen_by(caller))
 }
 
-#[utoipa::path(get, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["member"])),
     params(("name" = String, Path, description = "Connection name")),
     responses(
         (status = 200, description = "The connection", body = ConnectionView),
@@ -183,14 +195,15 @@ async fn create(
     )
 )]
 pub async fn get_connection(
-    caller: Reader,
+    caller: Member,
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    Ok(Json(named(&state.db, &name).await?.seen_by(&caller)))
+    let mut tx = caller.begin(&state.db).await?;
+    Ok(Json(named(&mut tx, &name).await?.seen_by(&caller)))
 }
 
-#[utoipa::path(patch, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["editor"])),
+#[utoipa::path(patch, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["member"])),
     params(("name" = String, Path, description = "Connection name")),
     request_body = UpdateConnectionRequest,
     responses(
@@ -203,12 +216,13 @@ pub async fn get_connection(
     )
 )]
 pub async fn update_connection(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(name): Path<String>,
     Json(request): Json<UpdateConnectionRequest>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let current = named(&state.db, &name).await?;
+    let mut tx = caller.begin(&state.db).await?;
+    let current = named(&mut tx, &name).await?;
     let mut updated = current.clone();
     if let Some(new_name) = request.name {
         updated.name = new_name;
@@ -216,25 +230,24 @@ pub async fn update_connection(
     if let Some(target) = request.target {
         updated.target = target;
     }
-    may_change(&caller, Some(&current), &updated)?;
-    Ok(Json(
-        crate::connections::save(
-            &state.db,
-            Some(&name),
-            updated,
-            &caller.actor(),
-            Some(Prober {
-                service: &state.storage,
-                token: &caller.token,
-            }),
-            Commit::Store,
-        )
-        .await?
-        .seen_by(&caller),
-    ))
+    let may = may_change(&caller, &current, &updated)?;
+    let saved = crate::connections::save(
+        &mut tx,
+        Over::Stored(may),
+        updated,
+        &caller.actor(),
+        Some(Prober {
+            service: &state.storage,
+            token: &caller.token,
+        }),
+        Commit::Store,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(saved.seen_by(&caller)))
 }
 
-#[utoipa::path(delete, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["editor"])),
+#[utoipa::path(delete, path = "/v1/connections/{name}", tag = "Connections", security(("bearer" = ["member"])),
     params(("name" = String, Path, description = "Connection name")),
     responses(
         (status = 204, description = "Deleted"),
@@ -244,17 +257,18 @@ pub async fn update_connection(
     )
 )]
 pub async fn delete_connection(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let current = named(&state.db, &name).await?;
-    caller.ensure(Action::Manage, &current)?;
-    persistence::delete(&*state.db.write().await, &name)?;
+    let mut tx = caller.begin(&state.db).await?;
+    let current = named(&mut tx, &name).await?;
+    persistence::delete(&mut tx, caller.ensure(Action::Manage, &current)?).await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(post, path = "/v1/connections/{name}/validate", tag = "Connections", security(("bearer" = ["editor"])),
+#[utoipa::path(post, path = "/v1/connections/{name}/validate", tag = "Connections", security(("bearer" = ["member"])),
     params(("name" = String, Path, description = "Connection name")),
     responses(
         (status = 200, description = "The probe's report, stored with the connection and naming who asked for it", body = ValidationReport),
@@ -268,21 +282,28 @@ pub async fn delete_connection(
 /// an admin the sink: testing operates a connection, it does not change it, so
 /// who asked is kept on the report and never as who updated the connection.
 pub async fn validate_connection(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<impl IntoResponse, Refusal> {
-    let connection = named(&state.db, &name).await?;
-    caller.ensure(Action::Operate, &connection)?;
+    let connection = named(&mut caller.begin(&state.db).await?, &name).await?;
+    caller.check(Action::Operate, &connection)?;
     let report =
         crate::connections::probe::connection(&state.storage, &caller.token, &connection.target)
             .await?
             .taken_by(&caller.actor());
-    persistence::set_validation(&*state.db.write().await, &name, &report)?;
+    let mut tx = caller.begin(&state.db).await?;
+    persistence::set_validation(
+        &mut tx,
+        caller.ensure(Action::Operate, &connection)?,
+        &report,
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(report))
 }
 
-#[utoipa::path(get, path = "/v1/connections/{name}/files", tag = "Connections", security(("bearer" = ["editor"])),
+#[utoipa::path(get, path = "/v1/connections/{name}/files", tag = "Connections", security(("bearer" = ["member"])),
     params(("name" = String, Path, description = "Connection name"), FilesQuery),
     responses(
         (status = 200, description = "The first `limit` objects under the connection's prefix, or under `prefix` within it", body = FileListing),
@@ -295,7 +316,7 @@ pub async fn validate_connection(
 /// What lies under a source is used, not read: an editor lists it, as an
 /// editor is vended a credential to read it. A reader reads curated outputs.
 pub async fn list_connection_files(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(name): Path<String>,
     Query(query): Query<FilesQuery>,
@@ -304,10 +325,10 @@ pub async fn list_connection_files(
         .map_err(|e| Refusal::invalid_field("prefix", e.to_string()))?;
     let limit = query.limit.unwrap_or(MAX_FILES).min(MAX_FILES);
     let url = {
-        let conn = state.db.read().await;
+        let mut tx = caller.begin(&state.db).await?;
         // The sink is reached through its graphs, here as when a credential is vended for it.
-        let source = crate::connections::source(&conn, &name)?;
-        caller.ensure(Action::Use, &source)?;
+        let source = crate::connections::source(&mut tx, &name).await?;
+        caller.check(Action::Use, &source)?;
         crate::connections::location(&source)?
     };
     let (files, truncated) =

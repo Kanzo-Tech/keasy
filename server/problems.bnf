@@ -19,6 +19,8 @@ base "tag:kanzo.tech,2026:problem/" .
 
 row auth/session-required       = 401 ; "Sign in required"                            ; - .
 row auth/keys-unavailable       = 503 ; "The identity provider is unreachable"        ; - .
+(* The request names no workspace: its path does not start with one. *)
+row workspace/unaddressed      = 404 ; "No workspace addressed"                       ; - .
 row rbac/no-membership          = 403 ; "Not a member of this workspace"              ; - .
 row rbac/insufficient-role      = 403 ; "Your role does not allow this"               ; - .
 (* The caller holds the role, but not this resource: another member's. *)
@@ -89,7 +91,7 @@ row rules/refused               = 422 ; "The rules could not be read"           
 (* No connection serves the model asked for: none is connected, or the one picked was removed. Nothing
    is relayed. *)
 row ai/not-configured           = 409 ; "No AI model is connected"                    ; - .
-(* No AI connection has that id: an admin edits or removes one that was removed. *)
+(* No AI connection has that id: a workspace owner edits or removes one that was removed. *)
 row ai/connection-not-found     = 404 ; "AI connection not found"                     ; - .
 (* The workspace's AI provider could not be reached: a wrong URL, or it is down. *)
 row ai/unreachable              = 502 ; "The AI provider could not be reached"        ; - .

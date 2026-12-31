@@ -1,13 +1,14 @@
 keasy {{ .Chart.AppVersion }} is installed as {{ .Release.Name }} in {{ include "orleap-common.lib.chart.namespace" . }}.
 
-Organizations:
-{{- range $alias, $_ := .Values.organizations }}
-  - {{ $alias }}: https://{{ $alias }}.{{ $.Values.domain }}  (server: {{ include "keasy.serverName" (dict "rootContext" $ "alias" $alias) }})
-{{- end }}
+Every organization is served at https://<alias>.{{ .Values.domain }}, by one server
+({{ include "orleap-common.lib.chart.fullname" . }}-server); a workspace is created the first time a member's token names
+its organization.
 
 Not deployed by this chart, and expected to exist:
   - Keycloak at {{ .Values.keycloak.url }}, realm `{{ .Values.keycloak.realm }}`, with keasy's
-    client `{{ .Values.oidc.clientId }}` and every organization above declared (kanzo-ui's auth-realm).
+    client `{{ .Values.oidc.clientId }}` and every organization declared (kanzo-ui's auth-realm).
+  - The Postgres database the server's URLs name, with keasy_migrator owning it and keasy_app
+    connecting to it (docs/design/multitenancy.md). Each pod migrates it before it serves.
 {{- if and .Values.authProxy.enabled .Values.authProxy.redisUrl }}
   - The session store at {{ .Values.authProxy.redisUrl }}.
 {{- end }}
@@ -17,7 +18,4 @@ No Ingress is enabled: route <alias>.{{ .Values.domain }} to the Service
 {{ include "orleap-common.lib.object.nameById" (dict "rootContext" . "collection" "services" "identifier" (ternary "auth-proxy" "web" (eq (toString .Values.authProxy.enabled) "true"))) }}, or set ingresses.main.enabled=true.
 {{- end }}
 
-Each server keeps its organization in a SQLite database on its own volume:
-  - it runs one replica and updates stop the old pod first (brief downtime);
-  - there are no migrations: a release that changes the schema says so;
-  - its secretKey seals the stored credentials, and losing it makes the volume unreadable.
+The server's secretKey seals the stored AI model keys: losing it makes them unreadable.

@@ -3,7 +3,7 @@ use serde::Serialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::authentication::role::Reader;
+use crate::authentication::role::Member;
 use crate::startup::AppState;
 
 /// The release this server was built from, as its tag spells it (`v0.1.0`): `images.yml` passes
@@ -22,11 +22,11 @@ pub struct Version {
     pub version: &'static str,
 }
 
-#[utoipa::path(get, path = "/v1/version", tag = "Version", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/version", tag = "Version", security(("bearer" = ["member"])),
     responses((status = 200, description = "The release this instance runs", body = Version))
 )]
 /// Every member reads it; nobody else needs to know which release to aim at.
-pub async fn get_version(_: Reader) -> Json<Version> {
+pub async fn get_version(_: Member) -> Json<Version> {
     Json(Version { version: RELEASE })
 }
 

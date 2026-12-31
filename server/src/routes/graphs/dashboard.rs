@@ -8,10 +8,10 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::authentication::permission::Action;
-use crate::authentication::role::{Editor, Reader};
+use crate::authentication::role::{Anyone, Member};
 use crate::domain::Dashboard;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::graphs::{any, dashboards};
+use crate::graphs::{any, dashboards, readable};
 use crate::startup::AppState;
 
 /// The most a saved dashboard may weigh, as stored JSON. A layout and its
@@ -25,7 +25,7 @@ pub struct PutDashboardRequest {
     pub spec: serde_json::Value,
 }
 
-#[utoipa::path(get, path = "/v1/graphs/{id}/dashboard", tag = "Graphs", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/graphs/{id}/dashboard", tag = "Graphs", security(("bearer" = ["guest"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 200, description = "The graph's saved dashboard, or null when none is saved", body = Option<Dashboard>),
@@ -33,15 +33,16 @@ pub struct PutDashboardRequest {
     )
 )]
 pub async fn get_dashboard(
-    _: Reader,
+    caller: Anyone,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Option<Dashboard>>, Refusal> {
-    any(&*state.db.read().await, &id)?;
-    Ok(Json(dashboards::get(&*state.db.read().await, &id)?))
+    let mut tx = caller.begin(&state.db).await?;
+    readable(&mut tx, &caller, &id).await?;
+    Ok(Json(dashboards::get(&mut tx, &id).await?))
 }
 
-#[utoipa::path(put, path = "/v1/graphs/{id}/dashboard", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(put, path = "/v1/graphs/{id}/dashboard", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     request_body = PutDashboardRequest,
     responses(
@@ -53,12 +54,11 @@ pub async fn get_dashboard(
 )]
 /// The dashboard is the graph's: who may change the graph may save it.
 pub async fn put_dashboard(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(payload): Json<PutDashboardRequest>,
 ) -> Result<Json<Dashboard>, Refusal> {
-    caller.ensure(Action::Manage, &any(&*state.db.read().await, &id)?)?;
     let serde_json::Value::Object(spec) = payload.spec else {
         return Err(Refusal::invalid("A dashboard spec is a JSON object"));
     };
@@ -71,12 +71,17 @@ pub async fn put_dashboard(
             format!("A dashboard spec is at most {MAX_SPEC_BYTES} bytes; this one is {size}"),
         ));
     }
-    Ok(Json(dashboards::put(
-        &*state.db.write().await,
-        &id,
+    let mut tx = caller.begin(&state.db).await?;
+    let graph = any(&mut tx, &id).await?;
+    let saved = dashboards::put(
+        &mut tx,
+        caller.ensure(Action::Manage, &graph)?,
         spec,
         &caller.actor(),
-    )?))
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(saved))
 }
 
 /// The routes this module serves.

@@ -28,8 +28,8 @@ impl Actor {
     }
 
     /// The workspace itself, as an owner: of what the instance declares, and —
-    /// later — of what someone who left made. Every editor uses and operates
-    /// what it owns; only an admin manages it.
+    /// later — of what someone who left made. Every member uses and operates
+    /// what it owns; only a workspace owner manages it.
     pub fn workspace() -> Self {
         Self {
             id: WORKSPACE.into(),

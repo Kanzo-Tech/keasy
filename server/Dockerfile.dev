@@ -13,7 +13,7 @@ RUN rustup toolchain install && cargo install cargo-watch
 
 # Manifests only: `src/` is bind-mounted, and deps compile once at runtime into
 # the persistent `server-target` + `cargo-registry` volumes (docker-compose.yml).
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY xtask ./xtask
 
 EXPOSE 8080

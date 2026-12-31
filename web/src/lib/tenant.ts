@@ -14,9 +14,13 @@ export function tenantOf(hostname: string | null | undefined): string | undefine
   return /^[a-z0-9-]+$/.test(label) ? label : undefined;
 }
 
-/** The organization's own server: `KEASY_API_URL`, with `{tenant}` standing for its alias. */
+/**
+ * Where the organization's API answers: `KEASY_API_URL`, with `{tenant}` standing for its alias. One
+ * server serves every workspace and reads which from the path's first segment
+ * (`http://server:8080/{tenant}`); the token, not the path, is what admits the caller there.
+ */
 export function serverOf(tenant: string): string {
   const template = process.env.KEASY_API_URL?.trim();
-  if (!template) throw new Error("KEASY_API_URL is required — it names each organization's server");
+  if (!template) throw new Error("KEASY_API_URL is required — it names where each organization's API answers");
   return template.replaceAll("{tenant}", tenant).replace(/\/$/, "");
 }

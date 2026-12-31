@@ -86,7 +86,7 @@ export interface paths {
         /** Every member reads which models their Ask and assistant may run on. */
         get: operations["get_ai_settings"];
         put?: never;
-        /** An admin connects an endpoint; every member may pick its models. */
+        /** An Owner connects an endpoint; every member may pick its models. */
         post: operations["create_ai_connection"];
         delete?: never;
         options?: never;
@@ -102,11 +102,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** An admin changes a connection; left out, its key is kept. */
+        /** An Owner changes a connection; left out, its key is kept. */
         put: operations["update_ai_connection"];
         post?: never;
         /**
-         * An admin removes a connection; a member who had picked one of its models
+         * An Owner removes a connection; a member who had picked one of its models
          *     is offered the rest.
          */
         delete: operations["delete_ai_connection"];
@@ -123,7 +123,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** An admin sets how many rows of each query a model reads, whichever model. */
+        /** An Owner sets how many rows of each query a model reads, whichever model. */
         put: operations["set_ai_rows"];
         post?: never;
         delete?: never;
@@ -244,6 +244,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Owner's view across graphs: who holds what beyond the default, for
+         *     Members and guests alike, or for guests alone.
+         */
+        get: operations["list_grants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/grants/{sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** The Owner takes someone off every graph at once. */
+        delete: operations["delete_grants"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs": {
         parameters: {
             query?: never;
@@ -280,6 +317,22 @@ export interface paths {
         patch: operations["edit_draft"];
         trace?: never;
     };
+    "/v1/graphs/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs/{id}/dashboard": {
         parameters: {
             query?: never;
@@ -292,6 +345,27 @@ export interface paths {
         put: operations["put_dashboard"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/graphs/{id}/grants/{sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * A Writer shares the graph: a Member, as Reader or Writer above the
+         *     workspace's default; someone outside, as Reader only, and only while the
+         *     Owner allows outside collaborators.
+         */
+        put: operations["put_grant"];
+        post?: never;
+        delete: operations["delete_grant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -412,11 +486,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Vend a credential over `scope` for `access`. Anyone in the workspace reads a
-         *     completed graph's dataset. An editor reads a source connection — Unity
+         * Vend a credential over `scope` for `access`. Whoever may read a graph — a
+         *     guest it was shared with included — reads its dataset once it completed. A
+         *     member reads a source connection — Unity
          *     Catalog's temporary path credentials over an external location — to build
-         *     a graph, and writes files into one that accepts uploads; they write a graph's dataset
-         *     while it runs, if they are its runner.
+         *     a graph, and writes files into one that accepts uploads; a graph's Writer
+         *     writes its dataset while it runs, if they are its runner.
          *     The credential is vended to the caller: their token goes with the ask.
          */
         post: operations["vend"];
@@ -443,6 +518,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The Owner replaces the workspace's settings whole: what a Member holds on a
+         *     graph nobody shared with them, whether Members create graphs, whether a
+         *     graph may be shared outside the workspace, and whether Members bring their
+         *     own AI keys.
+         */
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -452,6 +565,24 @@ export interface components {
          * @enum {string}
          */
         Access: "read" | "write";
+        /** @description What the caller may do on the Access page. */
+        AccessCan: {
+            /** @description Give and take grants on the graph: a Writer's. */
+            share: boolean;
+            /**
+             * @description Share it with someone outside the workspace: a Writer's, while the
+             *     Owner allows outside collaborators.
+             */
+            share_outside: boolean;
+        };
+        /** @description One person's role on the graph, and where it comes from. */
+        AccessEntry: {
+            because: components["schemas"]["Because"];
+            /** @description Outside the workspace: a guest. */
+            external: boolean;
+            principal: components["schemas"]["Principal"];
+            role: components["schemas"]["GraphAccess"];
+        };
         /** @description Someone who wrote a resource, or owns one. */
         Actor: {
             /** @description The Keycloak `sub`: what authorization compares. */
@@ -514,9 +645,15 @@ export interface components {
             rows: number;
         };
         /**
-         * @description How this instance looks, as its deployment declares it (`KEASY_BRANDING_FILE`).
-         *     Public: the web reads it to render the login page and the first paint,
-         *     before anyone has signed in.
+         * @description Where someone's role on a graph comes from.
+         * @enum {string}
+         */
+        Because: "owner" | "workspace_owner" | "default" | "grant";
+        /**
+         * @description How a workspace looks, as the deployment declares it (`KEASY_BRANDING_FILE`)
+         *     for every workspace it serves. Public: the web reads it to render the login
+         *     page and the first paint, before anyone has signed in. The look becomes each
+         *     workspace's own with its Settings (#229); until then one file serves all.
          */
         Branding: {
             /** @description The family a visitor starts with; absent leaves the web's own. */
@@ -530,11 +667,14 @@ export interface components {
             lock: boolean;
             /** @description The mark the shell shows: a URL or a path the web serves. */
             logo?: string | null;
-            /** @description This instance's display name (`KEASY_WORKSPACE_NAME`). */
+            /**
+             * @description The workspace's display name: its alias, until the organization's own
+             *     name reaches keasy (the members API, #223).
+             */
             name: string;
             /**
-             * @description The Keycloak organization this instance serves, by alias
-             *     (`KEASY_ORG_ALIAS`): which entry of a session's organizations is this one.
+             * @description The Keycloak organization the request addresses, by alias: which entry
+             *     of a session's organizations is this one.
              */
             organization: string;
             /** @description A theme stylesheet to inline on every page. */
@@ -545,7 +685,7 @@ export interface components {
          *     response: the interface draws what this says and does not re-derive it.
          */
         Can: {
-            /** @description Change, rename or delete it; a graph's rules and dashboard. */
+            /** @description Change, rename or delete it; a graph's rules, dashboard and who it is shared with. */
             manage: boolean;
             /** @description Test it, or run it (again). */
             operate: boolean;
@@ -572,14 +712,14 @@ export interface components {
         };
         ConnectionView: components["schemas"]["Provenance"] & {
             /**
-             * @description What the caller may do to it: test it (any editor; the sink, an admin),
-             *     and manage it (its owner or an admin; the sink, an admin).
+             * @description What the caller may do to it: test it (any member; the sink, a workspace owner),
+             *     and manage it (its owner or a workspace owner; the sink, a workspace owner).
              */
             can: components["schemas"]["Can"];
             name: string;
             /**
              * @description Who owns it: its creator, or the workspace for what the instance
-             *     declares. Its owner or an admin manages it; the sink is an admin's.
+             *     declares. Its owner or a workspace owner manages it; the sink is a workspace owner's.
              */
             owner: components["schemas"]["Actor"];
             target: components["schemas"]["StorageTarget"];
@@ -674,11 +814,32 @@ export interface components {
             /** @description More objects lie under the prefix than were listed. */
             truncated: boolean;
         };
+        /** @description A grant asked for. */
+        GrantRequest: {
+            /**
+             * @description What to call them until their own token says: the name the members API
+             *     gave. Kept only for someone the workspace has not seen.
+             */
+            name: string;
+            /** @description `reader` or `writer`; `writer` only to a member. */
+            role: components["schemas"]["GraphAccess"];
+        };
+        /** @description One graph a person holds a grant on. */
+        GrantedGraph: {
+            id: string;
+            name?: string | null;
+            role: components["schemas"]["GraphAccess"];
+        };
         Graph: components["schemas"]["Provenance"] & {
             /**
-             * @description What the caller may do to it: run it (again) — any editor — and manage
-             *     it — its owner or an admin. Worked out for each response: the
-             *     interface draws what this says and does not re-derive it.
+             * @description The caller's role on it: Writer or Reader, as `Caller::access` works it
+             *     out from the workspace role, the default access and their grant.
+             */
+            access: components["schemas"]["GraphAccess"];
+            /**
+             * @description What the caller may do to it: run it (again) and manage it, a Writer's
+             *     both. Worked out for each response: the interface draws what this says
+             *     and does not re-derive it.
              */
             can: components["schemas"]["Can"];
             /**
@@ -753,6 +914,18 @@ export interface components {
             started_at?: string | null;
             status: components["schemas"]["GraphStatus"];
         };
+        /**
+         * @description A role on one graph, or the lack of one, least first: a Writer reads too.
+         *     What a workspace gives its Members by default is one of these, `none`
+         *     included; a grant is Reader or Writer.
+         * @enum {string}
+         */
+        GraphAccess: "none" | "reader" | "writer";
+        /** @description Everyone who may read the graph, by name, each with their role and why. */
+        GraphAccessView: {
+            can: components["schemas"]["AccessCan"];
+            entries: components["schemas"]["AccessEntry"][];
+        };
         /** @description The folder a graph's output lands in under the sink: lowercase letters, digits and `-`, starting with a letter or digit. */
         GraphFolder: string;
         /**
@@ -800,6 +973,19 @@ export interface components {
         Operation: "list" | "write";
         /** @enum {string} */
         Outcome: "pass" | "fail" | "skip";
+        /** @description Every grant one person holds in the workspace. */
+        PersonGrants: {
+            external: boolean;
+            graphs: components["schemas"]["GrantedGraph"][];
+            name: string;
+            sub: string;
+        };
+        /** @description A person, as the workspace knows them. */
+        Principal: {
+            /** @description Their Keycloak `sub`. */
+            id: string;
+            name: string;
+        };
         /**
          * @description Every 4xx/5xx the server writes, and every problem it stores:
          *     `application/problem+json` (RFC 9457), with the extension members
@@ -883,10 +1069,10 @@ export interface components {
         /** @description A credential's, a connection's or a graph's name: no leading or trailing whitespace, and no `/`, `@`, `\` or control character. */
         ResourceName: string;
         /**
-         * @description A role this application declares on its Keycloak client.
+         * @description A role in a workspace, least first: an Owner is a Member too.
          * @enum {string}
          */
-        Role: "reader" | "editor" | "admin";
+        Role: "member" | "owner";
         /**
          * @description A graph's rules: one SHACL shapes graph, the Turtle file a member dropped,
          *     under the name it was dropped with. keasy hands it back as it was sent:
@@ -929,7 +1115,7 @@ export interface components {
          *     `area/kind-x` as `AreaKindX`.
          * @enum {string}
          */
-        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
+        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "workspace/unaddressed" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
         SetRowsRequest: {
             /** Format: int32 */
             rows: number;
@@ -941,7 +1127,7 @@ export interface components {
         StorageTarget: {
             direction?: components["schemas"]["Direction"];
             /**
-             * @description A source an editor may write files into, as a Unity Catalog volume
+             * @description A source a member may write files into, as a Unity Catalog volume
              *     granted WRITE VOLUME: where files brought from a computer land. Never
              *     a sink, whose writes are its graphs'.
              */
@@ -1001,6 +1187,35 @@ export interface components {
         Version: {
             /** @description The release tag, or `dev`. */
             version: string;
+        };
+        /** @description The workspace, as its caller sees it. */
+        Workspace: {
+            /** @description Its alias: the subdomain it is served at. */
+            alias: string;
+            can: components["schemas"]["WorkspaceCan"];
+            /** @description The Keycloak organization's id. */
+            id: string;
+            /** @description Its display name: its alias, until the organization's name reaches keasy. */
+            name: string;
+            /** @description The caller's role in it. */
+            role: components["schemas"]["Role"];
+            settings: components["schemas"]["WorkspaceSettings"];
+        };
+        /** @description What the caller may do to the workspace itself. */
+        WorkspaceCan: {
+            /** @description Change its settings: an Owner's. */
+            manage: boolean;
+        };
+        /** @description What the workspace's Owner decides about everyone else in it. */
+        WorkspaceSettings: {
+            /** @description What a Member holds on a graph nobody shared with them: Reader unless said (#225). */
+            default_graph_access: components["schemas"]["GraphAccess"];
+            /** @description Whether a Member who is not an Owner creates graphs (#232). */
+            members_create_graphs: boolean;
+            /** @description Whether a graph may be shared read-only with someone outside the workspace (#227). */
+            outside_collaborators: boolean;
+            /** @description Whether a Member may bring their own AI key. */
+            personal_ai: boolean;
         };
     };
     responses: {
@@ -1319,13 +1534,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This instance's declared look */
+            /** @description The addressed workspace's declared look */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description The request names no workspace (`workspace/unaddressed`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1778,7 +2002,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Neither its owner nor an Owner (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1807,6 +2031,50 @@ export interface operations {
             };
         };
     };
+    list_grants: {
+        parameters: {
+            query?: {
+                /** @description Only people outside the workspace. */
+                external?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every grant in the workspace, by person and graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonGrants"][];
+                };
+            };
+        };
+    };
+    delete_grants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every grant they held is gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_graphs: {
         parameters: {
             query?: never;
@@ -1816,7 +2084,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every graph in the workspace */
+            /** @description Every graph in the workspace the caller may read: all of them for an Owner, or for a Member while the workspace gives Members Reader; a guest's are those shared with them */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1920,7 +2188,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1983,7 +2251,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2003,6 +2271,47 @@ export interface operations {
             };
             /** @description Not a draft: `graph/not-draft` */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everyone who may read the graph, with their role and why */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphAccessView"];
+                };
+            };
+            /** @description The graph is not shared with the caller (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2089,6 +2398,101 @@ export interface operations {
             };
             /** @description The spec is larger than a dashboard may be */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Granted, replacing what they held */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Writer, or `none`, to someone outside the workspace (`data.field` is `role`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a Writer of the graph, or someone outside the workspace while the Owner allows no outside collaborators (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Their grant is gone, if they had one */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a Writer of the graph (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2327,7 +2731,7 @@ export interface operations {
                     "application/json": components["schemas"]["Graph"];
                 };
             };
-            /** @description Neither its runner, its owner nor an admin (`rbac/forbidden`) */
+            /** @description Neither its runner nor a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2390,7 +2794,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2450,7 +2854,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner */
+            /** @description A source by someone outside the workspace; a graph not shared with the caller, or written by anyone but its runner */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2513,6 +2917,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Version"];
+                };
+            };
+        };
+    };
+    get_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace the request addresses, with the caller's role and its settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceSettings"];
+            };
+        };
+        responses: {
+            /** @description Stored, whole */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSettings"];
+                };
+            };
+            /** @description A field missing, unknown or misspelled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

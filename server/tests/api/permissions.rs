@@ -6,7 +6,7 @@ use axum::http::{Method, StatusCode};
 use serde_json::json;
 
 use crate::helpers::{
-    ADMIN, EDITOR, Options, READER, TestApp, fake_s3, fake_storage, spawn_app, spawn_app_with,
+    MEMBER, OWNER, Options, TestApp, fake_s3, fake_storage, spawn_app, spawn_app_with,
 };
 use keasy_server::domain::Direction;
 
@@ -27,7 +27,9 @@ async fn seeded() -> TestApp {
         .to_string(),
     )
     .unwrap();
-    keasy_server::bootstrap::ensure_declared(&app.db, file.path().to_str().unwrap()).await;
+    let workspace = app.provision().await;
+    keasy_server::bootstrap::ensure_declared(&app.db, workspace, file.path().to_str().unwrap())
+        .await;
     app
 }
 
@@ -37,7 +39,7 @@ async fn seeded() -> TestApp {
 #[tokio::test]
 async fn an_editor_tests_what_the_workspace_owns_and_the_report_names_them() {
     let app = seeded().await;
-    let editor = app.token_profiled("u-2", EDITOR, json!({ "name": "Bruno" }));
+    let editor = app.token_profiled("u-2", MEMBER, json!({ "name": "Bruno" }));
 
     for (resource, path) in [("connection", "/v1/connections/data")] {
         let (status, before) = app.send(Method::GET, path, &editor, json!(null)).await;
@@ -81,7 +83,7 @@ async fn an_editor_tests_what_the_workspace_owns_and_the_report_names_them() {
         );
     }
 
-    let admin = app.token_for("u-9", ADMIN);
+    let admin = app.token_for("u-9", OWNER);
     let (status, renamed) = app
         .send(
             Method::PATCH,
@@ -97,57 +99,51 @@ async fn an_editor_tests_what_the_workspace_owns_and_the_report_names_them() {
     );
 }
 
-/// What lies under a source is used, not read: an editor lists it, a reader
-/// is refused, as a reader is refused a credential to read it.
+/// What lies under a source is a member's to use: a member lists it, and a
+/// guest — who holds a graph shared with them and nothing else here — is
+/// refused it, as they are refused the connection itself.
 #[tokio::test]
-async fn a_reader_is_refused_a_sources_files() {
+async fn a_guest_is_refused_a_sources_files() {
     let app = seeded().await;
-    let reader = app.token_for("u-3", READER);
-    let editor = app.token_for("u-2", EDITOR);
+    let member = app.token_for("u-2", MEMBER);
+    let guest = app.token_in("u-3", "globex", MEMBER);
 
     let (status, body) = app
         .send(
             Method::GET,
             "/v1/connections/data/files",
-            &reader,
-            json!(null),
-        )
-        .await;
-    assert_eq!(
-        (status, body["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("rbac/insufficient-role"))
-    );
-    let (status, body) = app
-        .send(
-            Method::GET,
-            "/v1/connections/data/files",
-            &editor,
+            &member,
             json!(null),
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-
-    let (status, connection) = app
-        .send(Method::GET, "/v1/connections/data", &reader, json!(null))
-        .await;
-    assert_eq!(status, StatusCode::OK, "a reader still sees the connection");
-    assert_eq!(
-        connection["can"],
-        json!({ "use": false, "operate": false, "manage": false })
-    );
+    for path in ["/v1/connections/data/files", "/v1/connections/data"] {
+        let (status, body) = app.send(Method::GET, path, &guest, json!(null)).await;
+        assert_eq!(
+            (status, body["code"].as_str()),
+            (StatusCode::FORBIDDEN, Some("rbac/no-membership")),
+            "{path}"
+        );
+    }
 }
 
-/// Running is operating: another editor runs, and runs again, a graph they do
-/// not own, without taking it. Stopping that run is its runner's, the owner's
-/// or an admin's — not a third editor's.
+/// Running is operating: a member the graph was shared with as Writer runs,
+/// and runs again, a graph they do not own, without taking it. Stopping that
+/// run is its runner's, the owner's or a workspace owner's — not a member's
+/// who only reads it, and who runs nothing.
 #[tokio::test]
-async fn an_editor_reruns_anothers_graph_and_its_owner_may_stop_it() {
+async fn a_writer_reruns_anothers_graph_and_its_owner_may_stop_it() {
     let app = spawn_app().await;
-    let owner = app.token_for("u-1", EDITOR);
-    let runner = app.token_for("u-2", EDITOR);
-    let bystander = app.token_for("u-3", EDITOR);
+    let owner = app.token_for("u-1", MEMBER);
+    let runner = app.token_for("u-2", MEMBER);
+    let bystander = app.token_for("u-3", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.submitted(&owner).await;
+    // Seen by the workspace first: a sub it has never seen is someone from
+    // outside, who is shared a graph to read and never to write.
+    app.send(Method::GET, "/v1/graphs", &runner, json!(null))
+        .await;
+    app.share(&owner, &id, "u-2", "writer").await;
 
     let (status, graph) = app.run(&runner, &id).await;
     assert_eq!(status, StatusCode::OK, "{graph}");
@@ -160,7 +156,7 @@ async fn an_editor_reruns_anothers_graph_and_its_owner_may_stop_it() {
     );
     assert_eq!(
         graph["can"],
-        json!({ "use": true, "operate": true, "manage": false })
+        json!({ "use": true, "operate": true, "manage": true })
     );
 
     let stop_path = format!("/v1/graphs/{id}/stop");
@@ -192,9 +188,11 @@ async fn an_editor_reruns_anothers_graph_and_its_owner_may_stop_it() {
         .await;
     assert_eq!(status, StatusCode::OK);
 
-    let (status, again) = app.run(&bystander, &id).await;
+    let (status, _) = app.run(&bystander, &id).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "a reader runs nothing");
+    let (status, again) = app.run(&runner, &id).await;
     assert_eq!(status, StatusCode::OK, "{again}");
-    assert_eq!(again["runner"]["id"], "u-3", "run again by a third editor");
+    assert_eq!(again["runner"]["id"], "u-2", "run again by its writer");
 }
 
 /// A connection is a location and nothing else: any editor makes one, owns
@@ -202,7 +200,7 @@ async fn an_editor_reruns_anothers_graph_and_its_owner_may_stop_it() {
 #[tokio::test]
 async fn an_editor_makes_a_connection_and_owns_it() {
     let app = seeded().await;
-    let editor = app.token_for("u-2", EDITOR);
+    let editor = app.token_for("u-2", MEMBER);
     let (status, body) = app
         .send(
             Method::POST,

@@ -2,7 +2,7 @@ use axum::http::{Method, StatusCode};
 use serde_json::json;
 
 use crate::helpers::{
-    ADMIN, Asked, EDITOR, Options, fake_s3, fake_storage, spawn_app, spawn_app_with,
+    Asked, MEMBER, OWNER, Options, fake_s3, fake_storage, spawn_app, spawn_app_with,
 };
 use keasy_server::domain::Direction;
 
@@ -11,8 +11,8 @@ use keasy_server::domain::Direction;
 #[tokio::test]
 async fn what_is_in_use_is_not_deleted() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
-    let owner = app.token_for("u-owner", ADMIN);
+    let member = app.token(MEMBER);
+    let owner = app.token_for("u-owner", OWNER);
     app.connection("data", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
 
@@ -45,7 +45,7 @@ async fn what_is_in_use_is_not_deleted() {
 #[tokio::test]
 async fn a_storage_location_never_overlaps_another() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("data", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
 
@@ -92,7 +92,7 @@ async fn a_sink_does_not_accept_uploads() {
         .send(
             Method::POST,
             "/v1/connections",
-            &app.token(ADMIN),
+            &app.token(OWNER),
             json!({ "name": "sink", "target": { "url": "s3://b/out/", "direction": "sink", "uploads": true } }),
         )
         .await;
@@ -144,7 +144,7 @@ async fn a_listing_stays_under_its_prefix_and_says_when_it_was_cut() {
         ..Options::default()
     })
     .await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("data", Direction::Source, "u-1").await;
 
     let (app, member) = (&app, &member);
@@ -222,8 +222,8 @@ async fn a_connection_is_probed_and_listed_with_what_the_storage_service_vends_t
         ..Options::default()
     })
     .await;
-    let editor = app.token(EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let editor = app.token(MEMBER);
+    let admin = app.token_for("u-9", OWNER);
 
     let (status, body) = app
         .send(
@@ -281,7 +281,7 @@ async fn a_connection_outside_the_deployments_storage_is_refused() {
         ..Options::default()
     })
     .await;
-    let editor = app.token(EDITOR);
+    let editor = app.token(MEMBER);
     for (url, code) in [
         ("s3://elsewhere/data/", "store/undeclared"),
         ("az://container/data/", "request/invalid"),
@@ -320,7 +320,7 @@ async fn a_connection_is_tested_before_it_is_created_and_nothing_is_stored() {
         ..Options::default()
     })
     .await;
-    let editor = app.token(EDITOR);
+    let editor = app.token(MEMBER);
     let test = |body: serde_json::Value| {
         let (app, editor) = (&app, &editor);
         async move {

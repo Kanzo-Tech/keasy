@@ -19,7 +19,9 @@ export default async function MainLayout({
 }>) {
   // A token that does not verify, or keys that cannot be had, is sent to the problem page with its code, by `required`.
   const session = await auth.session({ required: true });
-  if (!can(session, "reader")) forbidden();
+  // A member here. A guest — someone outside shown a graph — is refused by the server's every route
+  // but the graphs shared with them (#238), and has no page here yet.
+  if (!can(session, "member")) forbidden();
 
   // The person's own choice, read back on the server so a reload starts where they left it.
   const defaultOpen = parseSidebarCookie((await cookies()).get(SIDEBAR_COOKIE_NAME)?.value);

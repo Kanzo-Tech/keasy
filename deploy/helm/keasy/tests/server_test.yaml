@@ -1,0 +1,98 @@
+suite: one server for every organization
+release:
+  name: t
+templates:
+  - templates/common.yaml
+values:
+  - ../ci/orgs-values.yaml
+tests:
+  - it: runs the server as a rolling Deployment of several replicas, kept up by a budget
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.replicas
+          value: 2
+      - notExists:
+          path: spec.strategy
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: keasy-database
+                key: url
+
+  - it: migrates as keasy_migrator before the server starts
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].args
+          value: [migrate]
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: KEASY_DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: keasy-database
+                key: migrator-url
+
+  - it: points the web at the server, under the organization in the host
+    documentSelector:
+      path: spec.selector.matchLabels["app.kubernetes.io/component"]
+      value: web
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_API_URL
+            value: http://t-keasy-server:8080/{tenant}
+
+  - it: tells the server its storage service and the hosts an AI model may live on
+    documentSelector:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: server
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_STORAGE_URL
+            value: http://storage.storage.svc:8090
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEASY_AI_HOSTS
+            value: api.openai.com,api.mistral.ai
+
+  - it: routes each listed organization's host to the edge
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: acme.keasy.example.com
+      - equal:
+          path: spec.rules[1].host
+          value: globex.keasy.example.com
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: t-keasy-auth-proxy
+
+  - it: routes every organization with one wildcard host when none is listed
+    set:
+      organizations: []
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: "*.keasy.example.com"

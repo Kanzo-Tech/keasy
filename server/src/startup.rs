@@ -24,23 +24,25 @@ use utoipa::openapi::extensions::ExtensionsBuilder;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::authentication::middleware::{AuthenticatedUser, bearer_required};
+use crate::authentication::middleware::{AuthenticatedUser, address, bearer_required};
 use crate::authentication::role::Role;
 use crate::authentication::token::{SharedValidator, Validator};
-use crate::configuration::{BrandingSettings, DatabaseSettings, Rate, Settings};
+use crate::configuration::{BrandingSettings, Rate, Settings};
 use crate::database::Database;
 use crate::error::{Problem, ProblemData, Refusal, ServerCode};
 use crate::routes;
+use crate::sealing::SecretKey;
 use crate::storage_client::StorageService;
+use secrecy::ExposeSecret;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: Database,
-    /// The Keycloak organization this instance serves (`KEASY_ORG_ALIAS`).
-    pub org_alias: String,
-    /// This instance's display name (`KEASY_WORKSPACE_NAME`).
-    pub workspace_name: String,
-    /// This instance's declared look (`KEASY_BRANDING_FILE`).
+    /// Seals the workspaces' AI model keys (`KEASY_SECRET_KEY`).
+    pub secret_key: SecretKey,
+    /// What every new workspace starts with (`KEASY_BOOTSTRAP_FILE`).
+    pub bootstrap_file: Option<Arc<str>>,
+    /// The declared look (`KEASY_BRANDING_FILE`).
     pub branding: Arc<BrandingSettings>,
     /// Verifies the bearer token every protected request carries.
     pub auth: SharedValidator,
@@ -58,19 +60,18 @@ pub struct Application {
 }
 
 impl Application {
-    /// Open the stores, ensure what the bootstrap file declares and bind. The
-    /// bind happens here so a caller that asked for port 0 can learn the port.
+    /// Open the database and bind. The bind happens here so a caller that
+    /// asked for port 0 can learn the port.
     pub async fn build(settings: Settings) -> Result<Self, String> {
         let Settings {
             application,
             database,
             oidc,
         } = settings;
-        let db = get_database(&database).await?;
-
-        if let Some(path) = &application.bootstrap_file {
-            crate::bootstrap::ensure_declared(&db, path).await;
-        }
+        let db = Database::connect(database.url.expose_secret(), database.max_connections)
+            .await
+            .map_err(|e| format!("failed to open the database: {e}"))?;
+        info!("Database opened");
 
         // Built without touching the network: Keycloak is routinely not up yet, and
         // the keys are fetched on the first request that needs them.
@@ -89,8 +90,8 @@ impl Application {
 
         let state = AppState {
             db,
-            org_alias: application.org_alias,
-            workspace_name: application.workspace_name,
+            secret_key: database.secret_key,
+            bootstrap_file: application.bootstrap_file.map(Arc::from),
             branding: Arc::new(application.branding),
             auth,
             storage: StorageService::new(application.storage_url),
@@ -121,23 +122,14 @@ impl Application {
         shutdown: impl Future<Output = ()> + Send + 'static,
     ) -> Result<(), String> {
         info!(port = self.port, "Keasy server listening");
-        axum::serve(self.listener, self.router)
+        // The workspace comes off the path before routing (`address`), so the
+        // router matches `/v1/…` whichever workspace a request names.
+        let app = tower::ServiceExt::<Request<Body>>::map_request(self.router, address);
+        axum::serve(self.listener, axum::ServiceExt::into_make_service(app))
             .with_graceful_shutdown(shutdown)
             .await
             .map_err(|e| format!("server error: {e}"))
     }
-}
-
-/// The instance database.
-pub async fn get_database(settings: &DatabaseSettings) -> Result<Database, String> {
-    std::fs::create_dir_all(&settings.data_dir)
-        .map_err(|e| format!("failed to create data dir {:?}: {e}", settings.data_dir))?;
-
-    let path = settings.path();
-    let db = Database::open(&path, settings.secret_key.clone())
-        .map_err(|e| format!("failed to open the database: {e}"))?;
-    info!(path = %path.display(), "Database opened");
-    Ok(db)
 }
 
 /// Every route, once: the public ones, and those behind a verified token. Each
@@ -157,7 +149,9 @@ fn routes() -> (OpenApiRouter<AppState>, OpenApiRouter<AppState>) {
         .merge(routes::graphs::rules::router())
         .merge(routes::connections::router())
         .merge(routes::conversations::router())
-        .merge(routes::version::router());
+        .merge(routes::version::router())
+        .merge(routes::workspace::router())
+        .merge(routes::access::router());
     (public, protected)
 }
 

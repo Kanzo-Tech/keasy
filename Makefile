@@ -1,6 +1,6 @@
 # keasy is one set of compose files (compose.yaml, the system): `make dev` runs it with
 # compose.override.yaml. Anything else is plain `docker compose` — `docker compose logs -f web`,
-# `docker compose restart acme-server` — which reads the development files on its own.
+# `docker compose restart server` — which reads the development files on its own.
 #
 # The dev image is deps-only: `server/src` and `web/src` are mounted and hot-reloaded (cargo-watch,
 # Next HMR), so editing code needs nothing. `make dev` again after changing dependencies or a

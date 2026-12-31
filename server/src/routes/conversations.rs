@@ -12,9 +12,10 @@ use serde::Deserialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::authentication::permission::Action;
-use crate::authentication::role::{Editor, Reader};
+use crate::authentication::permission::{Action, Kind};
+use crate::authentication::role::Member;
 use crate::conversations;
+use crate::database::Tx;
 use crate::domain::Conversation;
 use crate::error::{Problem, Refusal, ServerCode};
 use crate::startup::AppState;
@@ -55,12 +56,13 @@ fn messages(messages: serde_json::Value) -> Result<Vec<serde_json::Value>, Refus
 
 /// The conversation, whoever started it: everyone who reads the graph built
 /// from it reads what was decided.
-pub fn any(conn: &rusqlite::Connection, id: &str) -> Result<Conversation, Refusal> {
-    conversations::get(conn, id)?
+pub async fn any(tx: &mut Tx, id: &str) -> Result<Conversation, Refusal> {
+    conversations::get(tx, id)
+        .await?
         .ok_or_else(|| Refusal::new(ServerCode::ConversationNotFound, "No such conversation"))
 }
 
-#[utoipa::path(get, path = "/v1/conversations/{id}", tag = "Conversations", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/conversations/{id}", tag = "Conversations", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Conversation ID")),
     responses(
         (status = 200, description = "The conversation, its messages as they were last saved", body = Conversation),
@@ -68,23 +70,23 @@ pub fn any(conn: &rusqlite::Connection, id: &str) -> Result<Conversation, Refusa
     )
 )]
 pub async fn get_conversation(
-    caller: Reader,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Conversation>, Refusal> {
-    let conversation = any(&*state.db.read().await, &id)?;
-    caller.ensure(Action::Read, &conversation)?;
+    let conversation = any(&mut caller.begin(&state.db).await?, &id).await?;
+    caller.check(Action::Read, &conversation)?;
     Ok(Json(conversation))
 }
 
-#[utoipa::path(put, path = "/v1/conversations/{id}", tag = "Conversations", security(("bearer" = ["editor"])),
+#[utoipa::path(put, path = "/v1/conversations/{id}", tag = "Conversations", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Conversation ID: a UUID the client makes, as the AI SDK's chat ids are")),
     request_body = SaveMessagesRequest,
     responses(
         (status = 200, description = "The messages, replaced whole", body = Conversation),
         (status = 201, description = "The conversation, started with these messages", body = Conversation),
         (status = 400, description = "The id is not a UUID, or the messages are not a JSON array (`data.field`)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Neither its owner nor an admin (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Neither its owner nor an Owner (`rbac/forbidden`)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A graph was built from it (`conversation/built`): carry on in another id", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The messages are heavier than a conversation may be", body = Problem, content_type = "application/problem+json"),
     )
@@ -94,7 +96,7 @@ pub async fn get_conversation(
 /// chat's id the client's own. Whole, not appended: an earlier answer taken
 /// again replaces the turns after it, and a save sent twice is one save.
 pub async fn save_conversation(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(payload): Json<SaveMessagesRequest>,
@@ -106,18 +108,19 @@ pub async fn save_conversation(
         ));
     }
     let messages = messages(payload.messages)?;
-    let existing = conversations::get(&*state.db.read().await, &id)?;
-    if let Some(existing) = &existing {
-        caller.ensure(Action::Manage, existing)?;
-    }
-    let status = if existing.is_some() {
-        StatusCode::OK
-    } else {
-        StatusCode::CREATED
+    let mut tx = caller.begin(&state.db).await?;
+    let existing = conversations::get(&mut tx, &id).await?;
+    let new = caller.ensure_create(Kind::Conversation)?;
+    let (over, status) = match &existing {
+        Some(existing) => (
+            conversations::Over::Stored(caller.ensure(Action::Manage, existing)?),
+            StatusCode::OK,
+        ),
+        None => (conversations::Over::New(&new), StatusCode::CREATED),
     };
-    if let Some(saved) =
-        conversations::save(&*state.db.write().await, &id, &messages, &caller.actor())?
+    if let Some(saved) = conversations::save(&mut tx, over, &id, &messages, &caller.actor()).await?
     {
+        tx.commit().await?;
         return Ok((status, Json(saved)));
     }
     Err(Refusal::new(

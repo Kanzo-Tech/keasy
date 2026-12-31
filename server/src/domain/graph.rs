@@ -1,5 +1,5 @@
 use crate::authentication::permission::{Action, Can, Kind, Securable};
-use crate::authentication::role::Caller;
+use crate::authentication::role::{Caller, GraphAccess};
 use serde::{Deserialize, Serialize};
 
 use super::{Access, Actor, GraphFolder, Provenance, ResourceName, StorageLocation, now_iso8601};
@@ -75,10 +75,16 @@ pub struct Graph {
     /// Who created the graph, and when. Taken from the token, never the body.
     #[serde(flatten)]
     pub provenance: Provenance,
-    /// What the caller may do to it: run it (again) — any editor — and manage
-    /// it — its owner or an admin. Worked out for each response: the
-    /// interface draws what this says and does not re-derive it.
+    /// What the caller may do to it: run it (again) and manage it, a Writer's
+    /// both. Worked out for each response: the interface draws what this says
+    /// and does not re-derive it.
     pub can: Can,
+    /// The caller's role on it: Writer or Reader, as `Caller::access` works it
+    /// out from the workspace role, the default access and their grant.
+    pub access: GraphAccess,
+    /// The caller's own grant on it, as stored: what `access` is worked out from.
+    #[serde(skip)]
+    pub granted: GraphAccess,
     /// Whether the caller may stop the run under way — its runner, the
     /// graph's owner or an admin — worked out for each response; false when
     /// nothing runs.
@@ -203,6 +209,8 @@ impl Graph {
             },
             conversation: None,
             can: Can::default(),
+            access: GraphAccess::None,
+            granted: GraphAccess::None,
             can_stop: false,
             id,
         }
@@ -312,6 +320,7 @@ impl Graph {
     /// filled in.
     pub fn seen_by(mut self, caller: &Caller) -> Self {
         self.can = caller.can(&self);
+        self.access = caller.access(&self);
         self.can_stop = self.may_stop(caller);
         self
     }
@@ -354,6 +363,10 @@ impl Securable for Graph {
 
     fn owner(&self) -> &Actor {
         &self.owner
+    }
+
+    fn granted(&self) -> GraphAccess {
+        self.granted
     }
 }
 
@@ -419,15 +432,23 @@ impl From<Transition> for Refusal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::authentication::role::{AccessToken, Roles};
+    use crate::authentication::role::{AccessToken, Role, WorkspaceRef, WorkspaceSettings};
     use serde_json::json;
 
     fn caller(sub: &str, role: &str) -> Caller {
         Caller {
             user_id: sub.into(),
             name: sub.into(),
-            roles: Roles::from_claim([role]),
             token: AccessToken::from("t"),
+            workspace: WorkspaceRef {
+                id: uuid::Uuid::nil(),
+                alias: "acme".into(),
+            },
+            role: Some(match role {
+                "owner" => Role::Owner,
+                _ => Role::Member,
+            }),
+            settings: WorkspaceSettings::default(),
         }
     }
 
@@ -505,7 +526,7 @@ mod tests {
             Err(Transition::NeverRun)
         );
         assert_eq!(
-            graph.stop(&caller("u-1", "admin")),
+            graph.stop(&caller("u-1", "owner")),
             Err(Transition::NeverRun)
         );
     }
@@ -574,11 +595,11 @@ mod tests {
     #[test]
     fn a_run_is_stopped_by_its_runner_the_graphs_owner_or_an_admin() {
         let mut graph = running("u-1");
-        graph.stop(&caller("u-owner", "editor")).unwrap();
+        graph.stop(&caller("u-owner", "member")).unwrap();
         assert!(graph.cancel_requested);
         assert!(
             running("u-1")
-                .seen_by(&caller("u-owner", "editor"))
+                .seen_by(&caller("u-owner", "member"))
                 .can_stop
         );
     }
@@ -587,25 +608,25 @@ mod tests {
     fn a_run_is_stopped_by_its_runner_or_an_admin() {
         let mut graph = running("u-1");
         assert_eq!(
-            graph.stop(&caller("u-2", "editor")),
+            graph.stop(&caller("u-2", "member")),
             Err(Transition::NotRunner)
         );
         assert!(!graph.cancel_requested);
-        graph.stop(&caller("u-1", "editor")).unwrap();
+        graph.stop(&caller("u-1", "member")).unwrap();
         assert!(graph.cancel_requested);
 
         let mut graph = running("u-1");
-        graph.stop(&caller("u-9", "admin")).unwrap();
+        graph.stop(&caller("u-9", "owner")).unwrap();
         assert!(graph.cancel_requested);
         graph.report("u-1", GraphStatus::Cancelled, None).unwrap();
         assert!(!graph.cancel_requested, "an end answers the request");
 
         assert_eq!(
-            idle().stop(&caller("u-1", "admin")),
+            idle().stop(&caller("u-1", "owner")),
             Err(Transition::NotRunning)
         );
         assert_eq!(
-            ended(GraphStatus::Completed).stop(&caller("u-1", "admin")),
+            ended(GraphStatus::Completed).stop(&caller("u-1", "owner")),
             Err(Transition::Ended)
         );
     }
@@ -613,16 +634,16 @@ mod tests {
     #[test]
     fn who_may_stop_is_drawn_for_each_caller() {
         let graph = running("u-1");
-        assert!(graph.clone().seen_by(&caller("u-1", "editor")).can_stop);
-        assert!(graph.clone().seen_by(&caller("u-9", "admin")).can_stop);
-        assert!(!graph.seen_by(&caller("u-2", "editor")).can_stop);
-        assert!(!idle().seen_by(&caller("u-9", "admin")).can_stop);
+        assert!(graph.clone().seen_by(&caller("u-1", "member")).can_stop);
+        assert!(graph.clone().seen_by(&caller("u-9", "owner")).can_stop);
+        assert!(!graph.seen_by(&caller("u-2", "member")).can_stop);
+        assert!(!idle().seen_by(&caller("u-9", "owner")).can_stop);
     }
 
     #[test]
     fn the_output_is_read_once_completed_and_written_by_the_runner_while_running() {
-        let me = caller("u-1", "editor");
-        let them = caller("u-2", "admin");
+        let me = caller("u-1", "member");
+        let them = caller("u-2", "owner");
         assert_eq!(idle().may(Access::Read, &me), Err(Transition::NotCompleted));
         assert_eq!(
             ended(GraphStatus::Completed).may(Access::Read, &them),

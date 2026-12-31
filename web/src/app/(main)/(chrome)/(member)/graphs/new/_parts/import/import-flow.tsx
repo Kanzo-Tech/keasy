@@ -37,7 +37,7 @@ import { startRun } from "@/app/(main)/(chrome)/graphs/[id]/_parts/use-browser-g
 import { GraphOutput } from "@/components/graph-output";
 import { freshFolder } from "../folder";
 import { AddData } from "./add-data";
-import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { EditorHeader } from "@/app/(main)/(chrome)/(member)/_parts/editor-header";
 
 interface Picked {
   /** `@connection/path`, as the import names it. */

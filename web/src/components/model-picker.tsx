@@ -5,7 +5,7 @@ import { Button, EmptyContent, EmptyDescription, EmptyHeader, EmptyIndicator, Em
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
 import { Sparkles } from "lucide-react";
-import { modelId, pickModel, useAiSettings, usePicked } from "@/lib/ai";
+import { modelId, pickModel, useOffered, usePicked } from "@/lib/ai";
 import { WORKSPACE_SETTINGS } from "@/lib/settings";
 
 /**
@@ -16,14 +16,14 @@ import { WORKSPACE_SETTINGS } from "@/lib/settings";
  * an owner, the one who can use it; a member is not offered a page that would turn them away.
  */
 export function ModelPicker() {
-  const { connections } = useAiSettings();
+  const { connections, mine } = useOffered();
   const picked = usePicked();
   const owner = useSession().can("owner");
   const router = useRouter();
   if (!picked) return null;
   const offered: ModelConnection[] = connections
     .filter((c) => c.models.length > 0)
-    .map((c) => ({ id: c.id, name: c.name, local: c.local, to: c.to, models: c.models.map((m) => ({ id: modelId(c, m), name: m })) }));
+    .map((c) => ({ id: c.id, name: mine.has(c.id) ? `${c.name} · your key` : c.name, local: c.local, to: c.to, models: c.models.map((m) => ({ id: modelId(c, m), name: m })) }));
   return (
     <ModelSelector
       connections={offered}

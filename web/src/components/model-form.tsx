@@ -35,21 +35,22 @@ import { MakeScreen } from "@/components/make-screen";
 import { $api } from "@/lib/api/client";
 import { AI_PROVIDERS, type AiConnection, type AiProvider, providerOf } from "@/lib/ai";
 import { coded } from "@/lib/errors";
-import { WORKSPACE_SETTINGS } from "@/lib/settings";
+import { PERSONAL_SETTINGS, WORKSPACE_SETTINGS } from "@/lib/settings";
 import { UnsavedChangesGuard } from "@/lib/ui/unsaved-changes-guard";
 
-const META = { invalidates: ["/v1/ai/connections"] } as const;
 
 /**
  * Adding or changing a model, on a screen of its own as New connection is: back, its name and the
  * actions in the header, the form at the full width. What it asks for depends on where the model
  * runs — Anthropic and OpenAI need only their key, a local server its URL, its key optional — and
  * the models are typed as the provider names them: a provider's `GET /models` is not one shape
- * (Anthropic's takes headers its chat completions do not).
+ * (Anthropic's takes headers its chat completions do not). `personal`: a model of the person's own
+ * (`/v1/me/ai/connections`, the same request and view), its key sealed under their own key and used
+ * by them alone, before the workspace's; otherwise the workspace's, an Owner's to add.
  */
-export function ModelForm({ connection }: { connection?: AiConnection }) {
+export function ModelForm({ connection, personal = false }: { connection?: AiConnection; personal?: boolean }) {
   const router = useRouter();
-  const BACK = { href: `${WORKSPACE_SETTINGS}/models`, label: "Back to models" };
+  const BACK = { href: `${personal ? PERSONAL_SETTINGS : WORKSPACE_SETTINGS}/models`, label: "Back to models" };
   const [provider, setProvider] = useState<AiProvider>(connection ? providerOf(connection.base_url) : "anthropic");
   const [name, setName] = useState(connection?.name ?? "");
   const [baseUrl, setBaseUrl] = useState(connection && providerOf(connection.base_url) === "local" ? connection.base_url : "");
@@ -61,16 +62,23 @@ export function ModelForm({ connection }: { connection?: AiConnection }) {
   const dirty = !connection && (!!apiKey || models.length > 0 || !!baseUrl);
 
   const done = { onSuccess: () => router.push(BACK.href) };
-  const meta = { ...META, success: "Model saved", failure: "The model was not saved" };
-  const create = $api.useMutation("post", "/v1/ai/connections", { meta });
-  const update = $api.useMutation("put", "/v1/ai/connections/{id}", { meta });
+  const meta = {
+    invalidates: ["/v1/ai/connections", "/v1/me/ai/connections"],
+    success: "Model saved",
+    failure: "The model was not saved",
+  } as const;
+  const createShared = $api.useMutation("post", "/v1/ai/connections", { meta });
+  const updateShared = $api.useMutation("put", "/v1/ai/connections/{id}", { meta });
+  const createMine = $api.useMutation("post", "/v1/me/ai/connections", { meta });
+  const updateMine = $api.useMutation("put", "/v1/me/ai/connections/{id}", { meta });
+  const create = personal ? createMine : createShared;
+  const update = personal ? updateMine : updateShared;
   // A stored key is kept only while the provider it was given for is.
   const keyKept = !!connection?.has_key && providerOf(connection.base_url) === provider;
   const needsKey = provider !== "local" && !keyKept;
   // Left out, a stored key is kept; empty, removed — as a key given for another provider is.
   const body = { name: sentName, base_url: url, models, ...(apiKey.trim() ? { api_key: apiKey } : keyKept || !connection ? {} : { api_key: "" }) };
   const ready = !!url && models.length > 0 && (!needsKey || !!apiKey.trim());
-  // A key of your own has no route yet (#230): the screen is drawn, and saves nothing.
   const save = () =>
     connection ? update.mutate({ params: { path: { id: connection.id } }, body }, done) : create.mutate({ body }, done);
   // The toast names the failure; what to change — a host the deployment does not allow, and who can
@@ -87,10 +95,14 @@ export function ModelForm({ connection }: { connection?: AiConnection }) {
         </Button>
       }
       back={BACK}
-      description="Every member can use it. What it asks for depends on where the model runs, and every call goes through keasy's server, which holds the key."
+      description={
+        personal
+          ? "Used by you alone, before the workspace's models. It is sealed with your own key, and every call goes through keasy's server."
+          : "Every member can use it. What it asks for depends on where the model runs, and every call goes through keasy's server, which holds the key."
+      }
       name={{ value: name, onValueChange: setName, placeholder: shape.label }}
       onSubmit={() => ready && save()}
-      title={connection ? `Edit ${connection.name}` : "Add a model"}
+      title={connection ? `Edit ${connection.name}` : personal ? "Add your own model" : "Add a model"}
     >
           <RadioGroup
             aria-label="Provider"

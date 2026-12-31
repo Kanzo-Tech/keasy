@@ -1,61 +1,89 @@
 "use client";
 
-import { useMemo } from "react";
-import { Badge, SectionBody, SectionRoot } from "@kanzo-tech/ui";
-import type { ColumnDef } from "@kanzo-tech/ui/table";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { KeyRound } from "lucide-react";
+import { Badge, MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
+import { useRouter } from "@kanzo-tech/navigation/next";
 import { Where } from "@/components/ai-where";
 import { Boundary, Loading } from "@/components/boundary";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { nameColumn } from "@/components/resource-columns";
 import { ResourceTable } from "@/components/resource-list";
 import { SettingsTitle } from "@/components/settings-frame";
-import { $api, type Schemas } from "@/lib/api/client";
+import { $api } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
-import { AI_PROVIDERS, providerOf } from "@/lib/ai";
+import { type AiConnection, AI_PROVIDERS, providerOf, useAiSettings } from "@/lib/ai";
 import { useBranding } from "@/lib/branding-context";
+import { PERSONAL_SETTINGS } from "@/lib/settings";
 
-type Connection = Schemas["AiConnectionView"];
-
-const QUERY = $api.queryOptions("get", "/v1/ai/connections");
+/** A model you can use here: the workspace's, inherited, or one of your own. */
+type Row = AiConnection & { yours: boolean };
 
 /**
- * **Your settings › Models** — what you can use in this workspace: its models, inherited with
- * nothing to set up, as GitHub Copilot and Cursor inherit the organization's. A model of your own,
- * used before them and by you alone (#230, *Members can use their own AI keys*), is not offered
- * yet: the server keeps no personal key, and an example row in its place would be invented data.
- * *What would reverse it:* the server's personal models — then they are rows here beside these,
- * with *From* telling them apart, and *Add your key* the create.
+ * **Your settings › Models** — what you can use in this workspace, in one table: its models,
+ * inherited with nothing to set up, and your own (`/v1/me/ai/connections`), asked before them and by
+ * you alone. As GitHub Copilot and Cursor do it: the organization's are inherited, yours add to them,
+ * and the organization decides whether yours are taken (*Members can use their own AI keys*). While
+ * it does not, yours stay listed — you may still delete them — and no new one is offered.
  */
 export default function PersonalModelsPage() {
   const workspace = useBranding().name;
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
   return (
     <SectionRoot>
-      <SettingsTitle description={`${workspace}'s models are yours to use, with nothing to set up.`} title="Models" />
+      <SettingsTitle
+        description={
+          allowed
+            ? `${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`
+            : `${workspace}'s models are yours to use with nothing to set up. ${workspace} uses its own models only, so a key of yours is not taken here.`
+        }
+        title="Models"
+      />
       <SectionBody className="overflow-hidden" scale="page">
         <Boundary
           fallback={
             <Loading>
-              <Models loading rows={[]} />
+              <Models allowed={allowed} loading rows={[]} workspace={workspace} />
             </Loading>
           }
         >
-          <Inherited />
+          <Listed allowed={allowed} workspace={workspace} />
         </Boundary>
       </SectionBody>
     </SectionRoot>
   );
 }
 
-function Inherited() {
-  const { connections } = settled(useSuspenseQuery(QUERY));
-  return <Models rows={connections} />;
+function Listed({ workspace, allowed }: { workspace: string; allowed: boolean }) {
+  const { connections } = useAiSettings();
+  const mine = settled($api.useSuspenseQuery("get", "/v1/me/ai/connections")).connections;
+  const rows = useMemo<Row[]>(
+    () => [...mine.map((c) => ({ ...c, yours: true })), ...connections.map((c) => ({ ...c, yours: false }))],
+    [mine, connections],
+  );
+  return <Models allowed={allowed} rows={rows} workspace={workspace} />;
 }
 
-function Models({ rows, loading }: { rows: Connection[]; loading?: boolean }) {
-  const columns = useMemo<ColumnDef<Connection>[]>(
+function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace: string; allowed: boolean; loading?: boolean }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<Row | null>(null);
+  const { mutate: remove } = $api.useMutation("delete", "/v1/me/ai/connections/{id}", {
+    meta: { success: "Model deleted", failure: "The model was not deleted", invalidates: ["/v1/me/ai/connections"] },
+  });
+  const columns = useMemo<ColumnDef<Row>[]>(
     () => [
-      nameColumn((c) => c.name),
-      { id: "provider", accessorFn: (c) => AI_PROVIDERS[providerOf(c.base_url)].label, header: "Provider" },
+      nameColumn((r) => r.name),
+      {
+        id: "from",
+        accessorFn: (r) => (r.yours ? "Your key" : workspace),
+        header: "From",
+        filterFn: facetFilterFn,
+        cell: ({ row }) => (
+          <Badge variant={row.original.yours ? "info" : "outline"}>{row.original.yours ? "Your key" : workspace}</Badge>
+        ),
+      },
+      { id: "provider", accessorFn: (r) => AI_PROVIDERS[providerOf(r.base_url)].label, header: "Provider" },
       {
         id: "models",
         header: "Models",
@@ -70,8 +98,42 @@ function Models({ rows, loading }: { rows: Connection[]; loading?: boolean }) {
         ),
       },
       { id: "where", header: "Reached at", cell: ({ row }) => <Where connection={row.original} /> },
+      actionsColumn<Row>({
+        label: (row) => `Actions for ${row.original.name}`,
+        menu: (row) =>
+          row.original.yours ? (
+            <>
+              {allowed && (
+                <MenuItem onSelect={() => router.push(`${PERSONAL_SETTINGS}/models/${row.original.id}`)} value="edit">
+                  Edit
+                </MenuItem>
+              )}
+              <MenuItem onSelect={() => setDeleting(row.original)} value="delete" variant="destructive">
+                Delete
+              </MenuItem>
+            </>
+          ) : null,
+      }),
     ],
-    [],
+    [workspace, allowed, router],
   );
-  return <ResourceTable columns={columns} loading={loading} noun="models" rows={rows} />;
+  return (
+    <>
+      <ResourceTable
+        columns={columns}
+        create={allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined}
+        filters={<DataTableFacetFilter column="from" label="From" />}
+        loading={loading}
+        noun="models"
+        rows={rows}
+      />
+      <ConfirmDelete
+        description={(r) => `${r.name} and the key sealed for it go. The workspace's models stay.`}
+        onClose={() => setDeleting(null)}
+        onDelete={(r) => remove({ params: { path: { id: r.id } } })}
+        target={deleting}
+        title="Delete your model?"
+      />
+    </>
+  );
 }

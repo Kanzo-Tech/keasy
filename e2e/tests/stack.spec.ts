@@ -39,7 +39,7 @@ test("05 with the API down every list shows a problem, not an empty state", asyn
     }
     const admin = await browser.newContext({ storageState: ".auth/admin.json", baseURL });
     const adminPage = await admin.newPage();
-    for (const path of ["/settings/storage"]) {
+    for (const path of ["/organization/settings/general"]) {
       await adminPage.goto(path);
       await expectProblem(adminPage, "api/unreachable", { within: 35_000 });
     }

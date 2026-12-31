@@ -6,6 +6,7 @@ import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
 import { Sparkles } from "lucide-react";
 import { modelId, pickModel, useAiSettings, usePicked } from "@/lib/ai";
+import { WORKSPACE_SETTINGS } from "@/lib/settings";
 
 /**
  * The workspace's models in `@kanzo-tech/ai`'s `ModelSelector`, for Ask and for the Assistant alike:
@@ -26,7 +27,7 @@ export function ModelPicker() {
   return (
     <ModelSelector
       connections={offered}
-      onManage={admin ? () => router.push("/settings/ai") : undefined}
+      onManage={admin ? () => router.push(`${WORKSPACE_SETTINGS}/models`) : undefined}
       onValueChange={pickModel}
       value={picked.id}
     />
@@ -48,7 +49,7 @@ export function NoModel({ what }: { what: string }) {
       </EmptyHeader>
       <EmptyContent className="flex-row justify-center">
         <Button asChild size="sm" variant="outline">
-          <Link href="/settings/ai">Open model settings</Link>
+          <Link href={`${WORKSPACE_SETTINGS}/models`}>Open model settings</Link>
         </Button>
       </EmptyContent>
     </EmptyRoot>

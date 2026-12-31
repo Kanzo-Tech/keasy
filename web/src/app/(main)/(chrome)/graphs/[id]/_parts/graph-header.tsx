@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Compass, Copy, Ellipsis, Pencil, Play, RotateCcw, Square, Trash2 } from "lucide-react";
+import { Compass, Copy, Ellipsis, Pencil, Play, RotateCcw, Square, Trash2, Users } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -179,6 +179,10 @@ export function GraphHeader({ id }: { id: string }) {
                 </Button>
               </MenuTrigger>
               <MenuContent>
+                <MenuItem onSelect={() => router.push(`/graphs/${id}/access`)} value="access">
+                  <Users />
+                  Access
+                </MenuItem>
                 {/* An import has no recipe to edit in the studio: it is imported again, not copied. */}
                 {graph.script !== undefined && (
                   <MenuItem disabled={duplicate.isPending} onSelect={copy} value="duplicate">

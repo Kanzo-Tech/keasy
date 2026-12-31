@@ -34,8 +34,8 @@ test.describe("a member with no role", () => {
   });
 });
 
-test("an editor asking for the workspace's storage is sent to preferences", async ({ page }) => {
-  await page.goto("/settings/storage");
+test("someone who is not an Owner, asking for the workspace's settings, is sent to their own", async ({ page }) => {
+  await page.goto("/organization/settings/general");
   await expect(page).toHaveURL(/\/settings\/preferences$/);
 });
 

@@ -14,12 +14,13 @@ import { ValidationBadge } from "@/components/validation-badge";
 import { $api, connectionsQuery } from "@/lib/api/client";
 import type { Connection } from "@/lib/connections";
 import { blocked } from "@/lib/permissions";
+import { WORKSPACE_SETTINGS } from "@/lib/settings";
 
 const CHANGES = ["/v1/connections"] as const;
 
 /**
  * The storage connections: those a program reads from, and the one graphs are written to, which an
- * admin edits on Workspace storage. A connection is a location and nothing more: what a
+ * Owner edits in Settings › General. A connection is a location and nothing more: what a
  * file in it is — data or a vocabulary — its format says (docs/design/assistant.md, *A dataset's
  * vocabulary is a file beside it*).
  */
@@ -83,8 +84,8 @@ export default function ConnectionsPage() {
         menu: (row) =>
           row.original.target.direction === "sink" ? (
             admin ? (
-              <MenuItem onSelect={() => router.push("/settings/storage")} value="storage">
-                Edit in Workspace storage
+              <MenuItem onSelect={() => router.push(`${WORKSPACE_SETTINGS}/general`)} value="storage">
+                Edit in Settings › General
               </MenuItem>
             ) : null
           ) : editor ? (
@@ -128,7 +129,7 @@ export default function ConnectionsPage() {
         />
         {/* Only a source is offered Delete, and no graph's record names the sources its program reads,
             so the warning cannot say which graphs read this one; the sink, which graphs do name, is
-            edited on Workspace storage, and the server refuses its delete with the graphs it holds. */}
+            edited in Settings › General, and the server refuses its delete with the graphs it holds. */}
         <ConfirmDelete
           description={(c) => `${c.name} and its record go. The files at ${c.target.url} stay there.`}
           onClose={() => setDeleting(null)}

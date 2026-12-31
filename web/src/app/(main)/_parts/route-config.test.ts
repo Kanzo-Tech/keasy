@@ -30,12 +30,13 @@ describe("getSidebarRoutes", () => {
     expect(getSidebarRoutes().map((r) => r.path)).toEqual(["/", "/graphs", "/connections"]);
   });
 
-  it("names the admin's settings", () => {
-    expect(generateBreadcrumbs("/settings/storage").at(-1)?.name).toBe("Workspace storage");
-    expect(generateBreadcrumbs("/settings/members").at(-1)?.name).toBe("Members");
+  it("names every settings section, under the context it is in", () => {
+    expect(generateBreadcrumbs("/organization/settings/members").map((c) => c.name)).toEqual(["Dashboard", "Workspace settings", "Members"]);
+    expect(generateBreadcrumbs("/settings/models").map((c) => c.name)).toEqual(["Dashboard", "Settings", "Models"]);
   });
 
-  it("names the model settings", () => {
-    expect(generateBreadcrumbs("/settings/ai").at(-1)?.name).toBe("Models");
+  it("names a stored model by what the screen does to it", () => {
+    expect(generateBreadcrumbs("/organization/settings/models/abc").at(-1)?.name).toBe("Edit model");
+    expect(generateBreadcrumbs("/organization/settings/models/new").at(-1)?.name).toBe("Add model");
   });
 });

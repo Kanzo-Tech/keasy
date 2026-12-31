@@ -1,6 +1,6 @@
 import "client-only";
 
-import { HttpError, type paths } from "@keasy/api";
+import type { paths } from "@keasy/api";
 import { isProblem } from "@kanzo-tech/shared";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "@kanzo-tech/ui";
@@ -41,7 +41,7 @@ export function invalidate(...resources: readonly GetPath[]): Promise<void> {
 /**
  * Every failed query and mutation passes through the caches' own `onError`, which runs beside
  * whatever the call site does. A `mutations.onError` default would not: a mutation with an
- * `onError` of its own replaces it, and an expired session read as a toast instead of a sign-in.
+ * `onError` of its own replaces it, and a lost membership read as a toast instead of a way home.
  */
 const mutationCache = new MutationCache({
   onSuccess: async (_data, _variables, _context, mutation) => {
@@ -79,17 +79,11 @@ export const queryClient = new QueryClient({
 });
 
 /**
- * A session that ended answers 401 — from the edge, or from the forwarder for a token it refused —
- * and the page is loaded again, which the edge turns into a sign-in that comes back here. A
- * workspace the person holds no role in any more sends them home.
+ * A workspace the person holds no role in any more sends them home. A session that ended never
+ * reaches here: its request waits for the person to sign in again (`session.ts`).
  */
 function handleAuthError(error: unknown) {
-  if (leaving || !(isProblem(error) || error instanceof HttpError)) return;
-  if (error.status === 401) {
-    leaving = true;
-    window.location.reload();
-  } else if (isProblem(error, "rbac/no-membership")) {
-    leaving = true;
-    window.location.href = "/";
-  }
+  if (leaving || !isProblem(error, "rbac/no-membership")) return;
+  leaving = true;
+  window.location.href = "/";
 }

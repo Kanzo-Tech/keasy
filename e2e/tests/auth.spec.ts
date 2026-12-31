@@ -1,5 +1,6 @@
 import { expect, test } from "../support/fixtures";
 
+import { enterPassword, enterUsername } from "../support/auth/sign-in";
 import { SOURCE } from "../support/stack/api";
 import { restart, stop, up } from "../support/stack/compose";
 import { expectProblem } from "../support/stack/problem";
@@ -30,14 +31,26 @@ test("08 with Keycloak down a web that cannot fetch the realm's keys lands on /a
 test.describe("an Owner's session", () => {
   test.use({ storageState: ".auth/owner.json" });
 
-  test("10 a session that expired mid-way sends a mutation back to sign in", async ({ page }) => {
+  test("10 a session that ended mid-way keeps the page, and the mutation goes through once signed in again", async ({ page }) => {
     // Testing a location is a mutation an Owner may make on its page.
     await page.goto(`/external-data/${encodeURIComponent(SOURCE)}`);
     await page.getByRole("button", { name: "Test" }).waitFor();
-    // The edge answers the API 401 for a request with no session, and the page loads again, which the
-    // edge sends to Keycloak's form: its own session went with the cookies.
+    // Every cookie gone, the edge's and Keycloak's: the edge answers the API 401, and the page stays
+    // where it is with the mutation held (web/src/lib/api/session.ts) instead of loading again.
     await page.context().clearCookies();
     await page.getByRole("button", { name: "Test" }).click();
-    await expect(page).toHaveURL(/localhost:8080/, { timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: "Your session has ended" })).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/external-data\//);
+    // The sign-in is a tab of its own; Keycloak's session went with the cookies, so it asks.
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Sign in again" }).click();
+    const popup = await opened;
+    await expect(popup).toHaveURL(/localhost:8080/, { timeout: 15_000 });
+    await enterUsername(popup, "ana");
+    await enterPassword(popup);
+    // Back: the tab closes itself, the notice goes, and the held mutation is sent and answers.
+    await popup.waitForEvent("close", { timeout: 30_000 });
+    await expect(page.getByText("Your session has ended")).toBeHidden({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/external-data\//);
   });
 });

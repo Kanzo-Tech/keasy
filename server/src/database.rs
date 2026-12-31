@@ -42,9 +42,6 @@ pub enum DbError {
     Sql(#[from] sqlx::Error),
     #[error("stored JSON: {0}")]
     Json(#[from] serde_json::Error),
-    /// A sealed value that does not open: the AI model's key under another key.
-    #[error("stored secret: {0}")]
-    Secret(String),
 }
 
 pub type DbResult<T> = Result<T, DbError>;

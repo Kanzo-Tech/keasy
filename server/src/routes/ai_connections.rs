@@ -22,6 +22,7 @@ use crate::authentication::role::{Caller, Member, Owner};
 use crate::configuration::AiHosts;
 use crate::domain::Actor;
 use crate::error::{Problem, Refusal, ServerCode};
+use crate::secrets::KeyName;
 use crate::startup::AppState;
 
 /// One connection as anyone may see it: never its key, only whether there is
@@ -206,7 +207,7 @@ pub(crate) async fn place(base_url: &str) -> (bool, String) {
 async fn view(c: AiConnection) -> AiConnectionView {
     let (local, to) = place(&c.base_url).await;
     AiConnectionView {
-        has_key: c.api_key.is_some(),
+        has_key: c.sealed_key.is_some(),
         id: c.id,
         name: c.name,
         base_url: c.base_url,
@@ -236,7 +237,7 @@ pub async fn get_ai_settings(
     let (stored, rows) = {
         let mut tx = caller.begin(&state.db).await?;
         (
-            ai_connections::list(&mut tx, &state.secret_key).await?,
+            ai_connections::list(&mut tx).await?,
             ai_connections::rows(&mut tx).await?,
         )
     };
@@ -256,23 +257,33 @@ async fn store(
     let name = name(&request.name)?;
     let base_url = base_url(&request.base_url, &state.ai_hosts)?;
     let models = models(&request.models)?;
-    let api_key = given(request.api_key).unwrap_or_else(|| existing.and_then(|c| c.api_key));
+    // A new key is sealed before anything is stored: with the secrets service
+    // down, nothing changes and the owner is told why.
+    let sealed_key = match given(request.api_key) {
+        Some(Some(key)) => Some(
+            state
+                .secrets
+                .seal(&KeyName::workspace(caller.workspace.id), &key)
+                .await?,
+        ),
+        Some(None) => None,
+        None => existing.and_then(|c| c.sealed_key),
+    };
     let mut tx = caller.begin(&state.db).await?;
     ai_connections::put(
         &mut tx,
         &may,
-        &state.secret_key,
         id,
         &NewAiConnection {
             name: &name,
             base_url: &base_url,
-            api_key: api_key.as_ref(),
+            sealed_key: sealed_key.as_deref(),
             models: &models,
         },
         by,
     )
     .await?;
-    let stored = ai_connections::get(&mut tx, &state.secret_key, id)
+    let stored = ai_connections::get(&mut tx, id)
         .await?
         .ok_or_else(Refusal::internal)?;
     tx.commit().await?;
@@ -284,6 +295,7 @@ async fn store(
     responses(
         (status = 201, description = "Stored, the key sealed", body = AiConnectionView),
         (status = 400, description = "No name, not an http(s) root, a host the deployment does not allow, or no model", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored", body = Problem, content_type = "application/problem+json"),
     )
 )]
 /// An Owner connects an endpoint; every member may pick its models.
@@ -304,6 +316,7 @@ pub async fn create_ai_connection(
         (status = 200, description = "Stored, the key sealed", body = AiConnectionView),
         (status = 400, description = "No name, not an http(s) root, a host the deployment does not allow, or no model", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such connection", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "A key given while the secrets service does not answer (`secrets/unavailable`): nothing is stored", body = Problem, content_type = "application/problem+json"),
     )
 )]
 /// An Owner changes a connection; left out, its key is kept.
@@ -313,7 +326,7 @@ pub async fn update_ai_connection(
     Path(id): Path<String>,
     Json(request): Json<AiConnectionRequest>,
 ) -> Result<Json<AiConnectionView>, Refusal> {
-    let existing = ai_connections::get(&mut caller.begin(&state.db).await?, &state.secret_key, &id)
+    let existing = ai_connections::get(&mut caller.begin(&state.db).await?, &id)
         .await?
         .ok_or_else(not_found)?;
     Ok(Json(

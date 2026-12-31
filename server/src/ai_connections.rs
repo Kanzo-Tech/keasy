@@ -1,19 +1,20 @@
 //! The models a workspace runs Ask and the assistant on: connections to
 //! OpenAI-compatible endpoints, each with the models it serves and the key it
-//! takes. An admin sets them; every member's calls go through the server, which
-//! alone holds the keys. A connection is local (Ollama, LM Studio or vLLM on the
+//! takes. An owner sets them; every member's calls go through the server, which
+//! alone opens the keys. A key is kept sealed by the platform's secrets service
+//! under the workspace's own Transit key (`secrets`), as the ciphertext it
+//! answers; this module stores and reads that ciphertext and never a key. A connection is local (Ollama, LM Studio or vLLM on the
 //! server's network) or a provider's; which it is the server finds out when it
 //! reads them (`routes::ai_connections::place`), never stored, never declared.
 
-use secrecy::zeroize::Zeroizing;
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::SecretString;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use crate::authentication::permission::Authorized;
-use crate::database::{DbError, DbResult, Tx};
+use crate::database::{DbResult, Tx};
 use crate::domain::Actor;
-use crate::sealing::{self, SecretKey};
+use crate::secrets::{KeyName, Secrets, SecretsError};
 
 /// The rows of each query the model reads when an admin has set none: a
 /// breakdown by year, country or category arrives whole, a long list cut.
@@ -22,32 +23,44 @@ pub const ROWS: u32 = 100;
 /// The most an admin may set: as many as a query reads in the page at all.
 pub const ROWS_MAX: u32 = 1000;
 
-/// What a connection's key is sealed to: its own id, so a key copied into
-/// another row does not open.
-fn aad(id: &str) -> String {
-    format!("ai-connection:{id}")
-}
-
-/// One connection, its key open: the server's alone.
+/// One connection, its key sealed.
 pub struct AiConnection {
     pub id: String,
     /// What the admin calls it: *Ollama*, *Anthropic*.
     pub name: String,
     /// The root of the OpenAI-compatible API, without a trailing `/`.
     pub base_url: String,
+    /// The key, sealed under the workspace's Transit key (`vault:v1:…`);
     /// `None` for an endpoint that takes no key.
-    pub api_key: Option<SecretString>,
+    pub sealed_key: Option<String>,
     /// The models offered, as the provider names them.
     pub models: Vec<String>,
     pub updated_by: Actor,
     pub updated_at: String,
 }
 
-/// What an admin stores: everything but who and when.
+impl AiConnection {
+    /// The key, opened by the secrets service: what a call to the provider
+    /// carries, and nothing else ever holds.
+    pub async fn key(
+        &self,
+        secrets: &Secrets,
+        workspace: uuid::Uuid,
+    ) -> Result<Option<SecretString>, SecretsError> {
+        match &self.sealed_key {
+            Some(sealed) => Ok(Some(
+                secrets.open(&KeyName::workspace(workspace), sealed).await?,
+            )),
+            None => Ok(None),
+        }
+    }
+}
+
+/// What an owner stores: everything but who and when, the key already sealed.
 pub struct NewAiConnection<'a> {
     pub name: &'a str,
     pub base_url: &'a str,
-    pub api_key: Option<&'a SecretString>,
+    pub sealed_key: Option<&'a str>,
     pub models: &'a [String],
 }
 
@@ -65,81 +78,50 @@ impl Authorized<Models> {
 const COLUMNS: &str =
     "id, name, base_url, api_key, models, updated_by, updated_by_name, updated_at";
 
-fn read(row: &PgRow) -> sqlx::Result<(AiConnection, Option<Vec<u8>>)> {
-    Ok((
-        AiConnection {
-            id: row.try_get("id")?,
-            name: row.try_get("name")?,
-            base_url: row.try_get("base_url")?,
-            api_key: None,
-            models: crate::database::json_column(row, "models")?,
-            updated_by: Actor {
-                id: row.try_get("updated_by")?,
-                name: row.try_get("updated_by_name")?,
-            },
-            updated_at: row.try_get("updated_at")?,
+fn read(row: &PgRow) -> sqlx::Result<AiConnection> {
+    Ok(AiConnection {
+        id: row.try_get("id")?,
+        name: row.try_get("name")?,
+        base_url: row.try_get("base_url")?,
+        sealed_key: row.try_get("api_key")?,
+        models: crate::database::json_column(row, "models")?,
+        updated_by: Actor {
+            id: row.try_get("updated_by")?,
+            name: row.try_get("updated_by_name")?,
         },
-        row.try_get("api_key")?,
-    ))
+        updated_at: row.try_get("updated_at")?,
+    })
 }
 
-/// The connection with its key opened, or the failure to open it.
-fn opened(
-    (mut connection, sealed): (AiConnection, Option<Vec<u8>>),
-    key: &SecretKey,
-) -> DbResult<AiConnection> {
-    connection.api_key = sealed
-        .map(|blob| {
-            let plain = Zeroizing::new(
-                sealing::open(&blob, &aad(&connection.id), key).map_err(DbError::Secret)?,
-            );
-            let text = String::from_utf8(plain.to_vec())
-                .map_err(|_| DbError::Secret("the sealed key is not text".into()))?;
-            Ok::<_, DbError>(SecretString::from(text))
-        })
-        .transpose()?;
-    Ok(connection)
-}
-
-/// Every connection, by name, each key opened.
-pub async fn list(tx: &mut Tx, key: &SecretKey) -> DbResult<Vec<AiConnection>> {
-    let rows = sqlx::query(&format!(
+/// Every connection, by name.
+pub async fn list(tx: &mut Tx) -> DbResult<Vec<AiConnection>> {
+    Ok(sqlx::query(&format!(
         "SELECT {COLUMNS} FROM ai_connections ORDER BY lower(name), id"
     ))
     .try_map(|r: PgRow| read(&r))
     .fetch_all(&mut **tx)
-    .await?;
-    rows.into_iter().map(|row| opened(row, key)).collect()
+    .await?)
 }
 
-/// The connection `id`, its key opened.
-pub async fn get(tx: &mut Tx, key: &SecretKey, id: &str) -> DbResult<Option<AiConnection>> {
-    sqlx::query(&format!(
+/// The connection `id`.
+pub async fn get(tx: &mut Tx, id: &str) -> DbResult<Option<AiConnection>> {
+    Ok(sqlx::query(&format!(
         "SELECT {COLUMNS} FROM ai_connections WHERE id = $1"
     ))
     .bind(id)
     .try_map(|r: PgRow| read(&r))
     .fetch_optional(&mut **tx)
-    .await?
-    .map(|row| opened(row, key))
-    .transpose()
+    .await?)
 }
 
-/// Store connection `id` as `new` says, creating or replacing it; its key sealed.
+/// Store connection `id` as `new` says, creating or replacing it.
 pub async fn put(
     tx: &mut Tx,
     _: &Authorized<Models>,
-    key: &SecretKey,
     id: &str,
     new: &NewAiConnection<'_>,
     by: &Actor,
 ) -> DbResult<()> {
-    let sealed = new
-        .api_key
-        .map(|k| {
-            sealing::seal(k.expose_secret().as_bytes(), &aad(id), key).map_err(DbError::Secret)
-        })
-        .transpose()?;
     sqlx::query(
         "INSERT INTO ai_connections (id, name, base_url, api_key, models, updated_by, updated_by_name, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -155,7 +137,7 @@ pub async fn put(
     .bind(id)
     .bind(new.name)
     .bind(new.base_url)
-    .bind(sealed)
+    .bind(new.sealed_key)
     .bind(serde_json::to_value(new.models)?)
     .bind(&by.id)
     .bind(&by.name)
@@ -209,13 +191,13 @@ mod tests {
     fn new<'a>(
         name: &'a str,
         base_url: &'a str,
-        api_key: Option<&'a SecretString>,
+        sealed_key: Option<&'a str>,
         models: &'a [String],
     ) -> NewAiConnection<'a> {
         NewAiConnection {
             name,
             base_url,
-            api_key,
+            sealed_key,
             models,
         }
     }
@@ -233,29 +215,33 @@ mod tests {
     #[tokio::test]
     async fn a_workspace_starts_with_no_connection_and_the_default_rows() {
         let mut tx = tx().await;
-        assert!(
-            list(&mut tx, &SecretKey::for_tests())
-                .await
-                .unwrap()
-                .is_empty()
-        );
+        assert!(list(&mut tx).await.unwrap().is_empty());
         assert_eq!(rows(&mut tx).await.unwrap(), ROWS);
     }
 
+    /// The row keeps the ciphertext the secrets service answered, and opens it
+    /// there, under the workspace's key alone.
     #[tokio::test]
-    async fn the_key_is_stored_sealed_and_opens_whole() {
-        let (mut tx, key) = (tx().await, SecretKey::for_tests());
-        let secret = SecretString::from("sk-test-123");
+    async fn the_key_is_kept_sealed_and_opens_under_the_workspaces_key() {
+        let mut tx = tx().await;
+        let secrets = crate::secrets::fake::secrets().await;
+        let acme = uuid::Uuid::from_u128(7);
+        let sealed = secrets
+            .seal(
+                &KeyName::workspace(acme),
+                &SecretString::from("sk-test-123"),
+            )
+            .await
+            .unwrap();
         let models = vec!["gpt-4o-mini".to_string()];
         put(
             &mut tx,
             &owner(),
-            &key,
             "c-1",
             &new(
                 "OpenAI",
                 "https://api.openai.com/v1",
-                Some(&secret),
+                Some(&sealed),
                 &models,
             ),
             &ana(),
@@ -263,26 +249,42 @@ mod tests {
         .await
         .unwrap();
 
-        let stored: Vec<u8> = sqlx::query_scalar("SELECT api_key FROM ai_connections")
-            .fetch_one(&mut *tx)
-            .await
-            .unwrap();
-        assert!(!String::from_utf8_lossy(&stored).contains("sk-test-123"));
-
-        let c = get(&mut tx, &key, "c-1").await.unwrap().unwrap();
-        assert_eq!(c.api_key.unwrap().expose_secret(), "sk-test-123");
+        let c = get(&mut tx, "c-1").await.unwrap().unwrap();
+        assert_eq!(c.sealed_key.as_deref(), Some(sealed.as_str()));
         assert_eq!(c.models, models);
         assert_eq!(c.updated_by, ana());
+        use secrecy::ExposeSecret;
+        let key = c.key(&secrets, acme).await.unwrap().unwrap();
+        assert_eq!(key.expose_secret(), "sk-test-123");
+        assert!(c.key(&secrets, uuid::Uuid::from_u128(8)).await.is_err());
+    }
+
+    /// Only ciphertext goes in the column: a key written as plaintext, by a
+    /// slip anywhere, is refused by the database itself.
+    #[tokio::test]
+    async fn the_column_refuses_a_key_that_is_not_sealed() {
+        let mut tx = tx().await;
+        let m = vec!["m".to_string()];
+        assert!(
+            put(
+                &mut tx,
+                &owner(),
+                "a",
+                &new("A", "https://a/v1", Some("sk-plain"), &m),
+                &ana(),
+            )
+            .await
+            .is_err()
+        );
     }
 
     #[tokio::test]
     async fn connections_are_listed_by_name_and_each_is_replaced_or_removed_alone() {
-        let (mut tx, key) = (tx().await, SecretKey::for_tests());
+        let mut tx = tx().await;
         let m = vec!["m".to_string()];
         put(
             &mut tx,
             &owner(),
-            &key,
             "b",
             &new("ollama", "http://ollama:11434/v1", None, &m),
             &ana(),
@@ -292,14 +294,13 @@ mod tests {
         put(
             &mut tx,
             &owner(),
-            &key,
             "a",
             &new("Anthropic", "https://api.anthropic.com/v1", None, &m),
             &ana(),
         )
         .await
         .unwrap();
-        let names: Vec<String> = list(&mut tx, &key)
+        let names: Vec<String> = list(&mut tx)
             .await
             .unwrap()
             .into_iter()
@@ -310,54 +311,16 @@ mod tests {
         put(
             &mut tx,
             &owner(),
-            &key,
             "b",
             &new("Ollama", "http://ollama:11434/v1", None, &m),
             &ana(),
         )
         .await
         .unwrap();
-        assert_eq!(
-            get(&mut tx, &key, "b").await.unwrap().unwrap().name,
-            "Ollama"
-        );
+        assert_eq!(get(&mut tx, "b").await.unwrap().unwrap().name, "Ollama");
         assert!(delete(&mut tx, &owner(), "a").await.unwrap());
         assert!(!delete(&mut tx, &owner(), "a").await.unwrap());
-        assert_eq!(list(&mut tx, &key).await.unwrap().len(), 1);
-    }
-
-    #[tokio::test]
-    async fn a_key_moved_to_another_connection_does_not_open() {
-        let (mut tx, key) = (tx().await, SecretKey::for_tests());
-        let secret = SecretString::from("sk-1");
-        let m = vec!["m".to_string()];
-        put(
-            &mut tx,
-            &owner(),
-            &key,
-            "a",
-            &new("A", "https://a/v1", Some(&secret), &m),
-            &ana(),
-        )
-        .await
-        .unwrap();
-        put(
-            &mut tx,
-            &owner(),
-            &key,
-            "b",
-            &new("B", "https://b/v1", None, &m),
-            &ana(),
-        )
-        .await
-        .unwrap();
-        sqlx::query("UPDATE ai_connections SET api_key = (SELECT api_key FROM ai_connections WHERE id = 'a') WHERE id = 'b'")
-            .execute(&mut *tx)
-            .await
-            .unwrap();
-        assert!(get(&mut tx, &key, "b").await.is_err());
-        let other = SecretKey::from_base64("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=").unwrap();
-        assert!(get(&mut tx, &other, "a").await.is_err());
+        assert_eq!(list(&mut tx).await.unwrap().len(), 1);
     }
 
     #[tokio::test]

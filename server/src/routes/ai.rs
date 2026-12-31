@@ -68,11 +68,11 @@ pub struct Upstream {
 }
 
 impl Upstream {
-    fn of(c: AiConnection, model: &str) -> Self {
+    fn of(c: AiConnection, model: &str, key: Option<SecretString>) -> Self {
         Self {
             base_url: c.base_url,
             model: model.to_string(),
-            key: c.api_key,
+            key,
         }
     }
 }
@@ -135,7 +135,7 @@ pub async fn chat_completions(
         )
     };
     let (id, model) = request.model.split_once(':').ok_or_else(unserved)?;
-    let stored = ai_connections::get(&mut caller.begin(&state.db).await?, &state.secret_key, id)
+    let stored = ai_connections::get(&mut caller.begin(&state.db).await?, id)
         .await?
         .filter(|c| c.models.iter().any(|m| m == model))
         .ok_or_else(unserved)?;
@@ -146,7 +146,10 @@ pub async fn chat_completions(
             "The connection's host is not one this deployment allows (KEASY_AI_HOSTS)",
         ));
     }
-    let upstream = Upstream::of(stored, model);
+    // Opened per call, never cached: every open is in the secrets service's
+    // audit log, and with it down only a model that takes a key is refused.
+    let key = stored.key(&state.secrets, caller.workspace.id).await?;
+    let upstream = Upstream::of(stored, model, key);
     let body = request.body(&upstream.model)?;
     info!(user = %caller.user_id, model = %upstream.model, "AI call relayed");
     relay(&upstream, &body, IDLE).await

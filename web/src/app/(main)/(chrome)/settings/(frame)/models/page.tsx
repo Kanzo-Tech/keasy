@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound, Sparkles } from "lucide-react";
-import { Badge, MenuItem } from "@kanzo-tech/ui";
+import { Info, KeyRound, Sparkles } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle, Badge, MenuItem } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Where } from "@/components/ai-where";
@@ -29,38 +29,49 @@ type Row = AiConnection & { yours: boolean };
  */
 export default function PersonalModelsPage() {
   const workspace = useBranding().name;
-  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
+  // Every read is under the boundary: a suspense query above it runs in the server's render, where
+  // its relative URL has no origin, and the page answers 500.
   return (
     <SettingsPage
-      description={
-        allowed
-          ? `${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`
-          : `${workspace}'s models are yours to use with nothing to set up. ${workspace} uses its own models only, so a key of yours is not taken here.`
-      }
+      description={`${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`}
       title="Models"
       table
     >
       <Boundary
         fallback={
           <Loading>
-            <Models allowed={allowed} loading rows={[]} workspace={workspace} />
+            <Models allowed={false} loading rows={[]} workspace={workspace} />
           </Loading>
         }
       >
-        <Listed allowed={allowed} workspace={workspace} />
+        <Listed workspace={workspace} />
       </Boundary>
     </SettingsPage>
   );
 }
 
-function Listed({ workspace, allowed }: { workspace: string; allowed: boolean }) {
+function Listed({ workspace }: { workspace: string }) {
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
   const { connections } = useAiSettings();
   const mine = settled($api.useSuspenseQuery("get", "/v1/me/ai/connections")).connections;
   const rows = useMemo<Row[]>(
     () => [...mine.map((c) => ({ ...c, yours: true })), ...connections.map((c) => ({ ...c, yours: false }))],
     [mine, connections],
   );
-  return <Models allowed={allowed} rows={rows} workspace={workspace} />;
+  return (
+    <>
+      {!allowed && (
+        <Alert className="mb-4" variant="info">
+          <Info />
+          <AlertTitle>{workspace} uses its own models only</AlertTitle>
+          <AlertDescription>
+            A key of yours is not taken here, so none can be added. An Owner can let members use their own.
+          </AlertDescription>
+        </Alert>
+      )}
+      <Models allowed={allowed} rows={rows} workspace={workspace} />
+    </>
+  );
 }
 
 function Models({

@@ -15,7 +15,9 @@ import {
   Input,
   NativeSelect,
   NativeSelectOption,
+  Spinner,
 } from "@kanzo-tech/ui";
+import { Boundary, Loading } from "@/components/boundary";
 import { MakeScreen } from "@/components/make-screen";
 import { useBranding } from "@/lib/branding-context";
 import { $api, http, invalidate } from "@/lib/api/client";
@@ -37,6 +39,22 @@ import { ProblemView } from "@/components/problem-view";
  */
 export default function ShareGraphPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  // Its reads are under the boundary: a suspense query above it runs in the server's render, where
+  // its relative URL has no origin, and the page answers 500.
+  return (
+    <Boundary
+      fallback={
+        <Loading>
+          <Spinner className="m-auto" />
+        </Loading>
+      }
+    >
+      <Share id={id} />
+    </Boundary>
+  );
+}
+
+function Share({ id }: { id: string }) {
   const workspace = useBranding().name;
   const [people, setPeople] = useState("");
   const [role, setRole] = useState<"writer" | "reader">("reader");

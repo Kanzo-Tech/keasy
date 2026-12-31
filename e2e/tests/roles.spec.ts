@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "../support/fixtures";
 
 import { signIn } from "../support/auth/sign-in";
@@ -19,6 +21,30 @@ test.describe("a member with no role", () => {
 test("someone who is not an Owner, asking for the workspace's settings, is sent to their own", async ({ page }) => {
   await page.goto("/organization/settings/general");
   await expect(page).toHaveURL(/\/settings\/preferences$/);
+});
+
+/**
+ * Every Settings page its sidebar offers renders on the server: a suspense query outside a boundary
+ * fails there (its URL is relative, and the server has no origin to resolve it against) and answers
+ * 500, which the browser then recovers from, so only the document's own status shows it. The pages
+ * are the sidebar's links, not a list kept here.
+ */
+async function settingsRender(page: Page, from: string) {
+  await page.goto(from);
+  const links = page.getByRole("complementary", { name: "Settings" }).getByRole("link");
+  await expect(links.first()).toBeVisible();
+  const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  for (const href of hrefs) expect((await page.request.get(href)).status(), href).toBe(200);
+  return hrefs;
+}
+
+test("every Settings page renders on the server, for a member and an Owner", async ({ page, browser, baseURL }) => {
+  expect(await settingsRender(page, "/settings/preferences")).toContain("/settings/models");
+  const owner = await browser.newContext({ storageState: ".auth/owner.json", baseURL });
+  const ownerPage = await owner.newPage();
+  expect(await settingsRender(ownerPage, "/settings/preferences")).toContain("/settings/models");
+  expect(await settingsRender(ownerPage, "/organization/settings/general")).toContain("/organization/settings/models");
+  await owner.close();
 });
 
 test("a member is shown why they may not test or delete a seeded location; an Owner tests it", async ({ page, env, browser, baseURL }) => {

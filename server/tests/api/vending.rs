@@ -1,12 +1,12 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::helpers::{ADMIN, EDITOR, READER, TestApp, spawn_app};
-use keasy_server::domain::Direction;
+use crate::helpers::Direction;
+use crate::helpers::{MEMBER, OWNER, TestApp, spawn_app};
 
 async fn workspace() -> (TestApp, String) {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
     app.uploads("uploads", "u-1").await;
@@ -25,7 +25,7 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink" }),
+            json!({ "script": "x" }),
         )
         .await;
     let graph = json!({ "job": graph["id"] });
@@ -44,14 +44,15 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
     let source = json!({ "connection": "source" });
     assert_eq!(
         app.vend(&member, sink, "read").await.0,
-        StatusCode::BAD_REQUEST
+        StatusCode::FORBIDDEN,
+        "the managed storage's outputs are reached through their graphs"
     );
-    // A source is written only where it accepts uploads, and only by an
-    // editor: their ask passes every check, to a storage service this app has
-    // none of.
+    // A location is written only with WRITE FILES, as the workspace's
+    // Members hold on uploads: their ask passes every check, to a storage
+    // service this app has none of.
     assert_eq!(
         app.vend(&member, source.clone(), "write").await.0,
-        StatusCode::BAD_REQUEST
+        StatusCode::FORBIDDEN
     );
     let uploads = json!({ "connection": "uploads" });
     assert_eq!(
@@ -59,7 +60,7 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
         StatusCode::BAD_GATEWAY
     );
     assert_eq!(
-        app.vend(&app.token_for("u-3", READER), uploads, "write")
+        app.vend(&app.token_in("u-3", "globex", MEMBER), uploads, "write")
             .await
             .0,
         StatusCode::FORBIDDEN
@@ -71,32 +72,34 @@ async fn a_credential_is_vended_only_for_what_the_state_allows() {
         StatusCode::NOT_FOUND
     );
 
-    // Reading is everyone's, so another editor meets the graph's state like its
-    // creator does; writing is the runner's, and nothing runs it.
-    let theirs = app.token_for("u-2", EDITOR);
+    // Reading is every member's, so another member meets the graph's state like
+    // its creator does; writing is a Writer's, which they are not.
+    let theirs = app.token_for("u-2", MEMBER);
     assert_eq!(
         app.vend(&theirs, graph.clone(), "read").await.0,
         StatusCode::CONFLICT
     );
     assert_eq!(
         app.vend(&theirs, graph.clone(), "write").await,
-        conflict("graph/not-running")
+        (StatusCode::FORBIDDEN, Some("rbac/forbidden".to_owned()))
     );
 
-    // A reader explores outputs; building from a source is an editor's.
-    let reader = app.token_for("u-3", READER);
+    // A guest explores the output shared with them; a source is a member's.
+    let id = graph["job"].as_str().unwrap();
+    app.share(&member, id, "u-3", "reader").await;
+    let guest = app.token_in("u-3", "globex", MEMBER);
     assert_eq!(
-        app.vend(&reader, source.clone(), "read").await,
+        app.vend(&guest, source.clone(), "read").await,
         (StatusCode::FORBIDDEN, Some("rbac/forbidden".to_owned()))
     );
     assert_eq!(
-        app.vend(&reader, graph.clone(), "read").await,
+        app.vend(&guest, graph.clone(), "read").await,
         conflict("graph/not-completed"),
-        "a reader reads any graph, once it has completed"
+        "a guest reads the graph shared with them, once it has completed"
     );
 
-    // An admin is an editor too, and may change anyone's graph.
-    let admin = app.token_for("u-9", ADMIN);
+    // A workspace owner writes every graph.
+    let admin = app.token_for("u-9", OWNER);
     assert_eq!(
         app.vend(&admin, source, "read").await.0,
         StatusCode::BAD_GATEWAY,
@@ -132,7 +135,7 @@ async fn the_storage_service_vends_to_the_caller_for_exactly_the_scopes_location
         ..crate::helpers::Options::default()
     })
     .await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.running(&member).await;

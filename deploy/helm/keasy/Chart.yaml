@@ -1,14 +1,14 @@
 apiVersion: v2
 name: keasy
 description: >-
-  keasy on Kubernetes: the one web that serves every organization, the edge in
-  front of it (oauth2-proxy), and one server per organization. Keycloak, the
-  realm declarations and the session store are the platform's and are not
-  deployed here.
+  keasy on Kubernetes: the one web and the one server that serve every
+  organization, and the edge in front of them (oauth2-proxy). Keycloak, the
+  realm declarations, the Postgres database and the session store are the
+  platform's and are not deployed here.
 type: application
 
 # The chart's own version, bumped on every change to the chart.
-version: 0.3.0
+version: 0.4.0
 
 # The keasy release this chart ships by default, and the fallback tag of the
 # web and server images (ghcr.io/kanzo-tech/keasy-{web,server}).
@@ -27,7 +27,7 @@ maintainers:
 
 dependencies:
   # Every Kubernetes object is rendered by this library from values; the
-  # per-organization servers are added to those values by templates/_helpers.tpl.
+  # server is added to those values by templates/_helpers.tpl.
   # Pinned to a minor: patches arrive on `helm dependency update`, breaking
   # changes do not.
   - name: orleap-common

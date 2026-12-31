@@ -28,14 +28,11 @@ pub async fn liveness() -> StatusCode {
 /// condition: a realm outage would otherwise restart every instance at once,
 /// and requests already say `auth/keys-unavailable` on their own.
 pub async fn readiness(State(state): State<AppState>) -> Result<StatusCode, Refusal> {
-    let answer = tokio::time::timeout(READY_WITHIN, async {
-        state.db.read().await.query_row("SELECT 1", [], |_| Ok(()))
-    })
-    .await;
+    let answer = tokio::time::timeout(READY_WITHIN, state.db.ping()).await;
     match answer {
-        Ok(Ok(())) => Ok(StatusCode::OK),
-        Ok(Err(e)) => {
-            tracing::warn!(error = %e, "readiness: the database refused");
+        Ok(true) => Ok(StatusCode::OK),
+        Ok(false) => {
+            tracing::warn!("readiness: the database refused");
             Err(not_ready())
         }
         Err(_) => {

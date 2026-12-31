@@ -4,7 +4,7 @@ import { api, createGraph } from "../support/stack/api";
 import { stop, up, without } from "../support/stack/compose";
 import { expectProblem } from "../support/stack/problem";
 
-test("03 a storage service that accepts and never answers ends the run as store/silent", async ({ page }) => {
+test("03 a storage service that accepts and never answers ends the run as store/silent", async ({ page, browser, baseURL }) => {
   test.setTimeout(300_000);
   const id = await createGraph(page, { name: "e2e silent store" });
   stop("storage");
@@ -20,7 +20,7 @@ test("03 a storage service that accepts and never answers ends the run as store/
   }
 });
 
-test("04 a store that refuses to vend ends the run as store/refused", async ({ page }) => {
+test("04 a store that refuses to vend ends the run as store/refused", async ({ page, browser, baseURL }) => {
   test.setTimeout(300_000);
   const id = await createGraph(page, { name: "e2e refused store" });
   await without(["s3"], async () => {
@@ -30,14 +30,20 @@ test("04 a store that refuses to vend ends the run as store/refused", async ({ p
   });
 });
 
-test("05 with the API down every list shows a problem, not an empty state", async ({ page }) => {
+test("05 with the API down every list shows a problem, not an empty state", async ({ page, browser, baseURL }) => {
   test.setTimeout(600_000);
-  await without(["acme-server"], async () => {
-    // Settings' Models reads the workspace's models for anyone, so it stands for the settings' lists.
-    for (const path of ["/graphs", "/connections", "/", "/settings/models"]) {
+  await without(["server"], async () => {
+    for (const path of ["/graphs", "/connections", "/"]) {
       await page.goto(path);
       await expectProblem(page, "api/unreachable", { within: 35_000 });
     }
+    const owner = await browser.newContext({ storageState: ".auth/owner.json", baseURL });
+    const ownerPage = await owner.newPage();
+    for (const path of ["/organization/settings/models"]) {
+      await ownerPage.goto(path);
+      await expectProblem(ownerPage, "api/unreachable", { within: 35_000 });
+    }
+    await owner.close();
   });
   // The server came back with no realm keys cached; its first fetch can miss and start the
   // re-fetch cooldown, refusing with auth/keys-unavailable for a while. The next scenario is not
@@ -50,7 +56,7 @@ test("05 with the API down every list shows a problem, not an empty state", asyn
     .toBe(200);
 });
 
-test("21 a file listing that fails is store/refused, not an empty folder", async ({ page }) => {
+test("21 a file listing that fails is store/refused, not an empty folder", async ({ page, browser, baseURL }) => {
   test.setTimeout(300_000);
   await without(["s3"], async () => {
     // Import's Add from a connection lists every source's files.

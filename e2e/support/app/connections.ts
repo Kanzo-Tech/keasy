@@ -38,7 +38,7 @@ export class RowMenu extends ComponentHarness {
 
 /**
  * **Connections** — the page's table of storage connections: searched by name,
- * each row with its ⋯ menu (Test, Delete) for an editor, and none for a reader.
+ * each row with its ⋯ menu (Test, Delete) for a member.
  */
 export class ConnectionsPage extends ComponentHarness {
   static readonly by: By = { css: "body" };
@@ -58,13 +58,5 @@ export class ConnectionsPage extends ComponentHarness {
     const trigger = await this.locatorFor({ role: "button", name: `Actions for ${name}` }, `${name} has no actions`)();
     await trigger.click();
     return this.env.getHarness(RowMenu);
-  }
-
-  /** Whether the row `name` offers a menu at all: a reader's rows offer none. */
-  async hasActions(name: string): Promise<boolean> {
-    const search = await this.locatorFor({ role: "textbox", name: /Search connections/ }, "the connections have no search")();
-    await search.fill(name);
-    await this.locatorFor({ role: "cell", name }, `no connection ${name}`)();
-    return (await this.host.find({ role: "button", name: `Actions for ${name}` })).length > 0;
   }
 }

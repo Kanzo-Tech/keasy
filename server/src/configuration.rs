@@ -1,10 +1,10 @@
 //! Everything the server is told, read from the environment: `KEASY_*`. The
 //! image carries no config files. The server verifies tokens against the
-//! realm's public keys, and the storage service vends; the one secret it holds
-//! is the key that seals the workspace's AI model key (`KEASY_SECRET_KEY`).
+//! realm's public keys, and the storage service vends; the secrets it holds are
+//! its database's URL (`KEASY_DATABASE_URL`) and the key that seals the
+//! workspaces' AI model keys (`KEASY_SECRET_KEY`).
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
 
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
@@ -21,14 +21,9 @@ pub struct ApplicationSettings {
     /// `0.0.0.0:8080`, the port every compose file maps. Port 0 (a test's)
     /// binds a free port, which [`crate::startup::Application::port`] reports.
     pub bind_addr: SocketAddr,
-    /// Display name of this workspace. Read from `KEASY_WORKSPACE_NAME`,
-    /// default `"Workspace"`. The switcher's name for this instance.
-    pub workspace_name: String,
-    /// The Keycloak organization this instance serves, by alias. Read from
-    /// `KEASY_ORG_ALIAS`, required: a token's roles count only inside it.
-    pub org_alias: String,
-    /// The connections to ensure at boot, in the API's own request format.
-    /// Read from `KEASY_BOOTSTRAP_FILE`.
+    /// The connections every new workspace starts with, in the API's own
+    /// request format, ensured when its first member arrives. Read from
+    /// `KEASY_BOOTSTRAP_FILE`.
     pub bootstrap_file: Option<String>,
     /// How this instance looks: declared by the operator, the same for every
     /// visitor, public.
@@ -216,26 +211,39 @@ impl BrandingSettings {
 }
 
 pub struct DatabaseSettings {
-    /// Read from `KEASY_DATA_DIR`, default `./data`.
-    pub data_dir: PathBuf,
-    /// Seals the AI model's key. Read from `KEASY_SECRET_KEY` (or `_FILE`). Required.
+    /// The `keasy` database, as `keasy_app`: `KEASY_DATABASE_URL` (or `_FILE`),
+    /// required. `keasy-server migrate` reads the same variable, set to the
+    /// migrator's URL.
+    pub url: SecretString,
+    /// The most connections this server holds: `KEASY_DATABASE_CONNECTIONS`,
+    /// default 10. Every replica holds its own, under the role's `CONNECTION
+    /// LIMIT` on the shared Postgres server.
+    pub max_connections: u32,
+    /// Seals the AI models' keys. Read from `KEASY_SECRET_KEY` (or `_FILE`). Required.
     pub secret_key: SecretKey,
 }
 
 impl DatabaseSettings {
     pub fn from_env() -> Result<Self, String> {
         Ok(Self {
-            data_dir: PathBuf::from(
-                std::env::var("KEASY_DATA_DIR").unwrap_or_else(|_| "./data".to_string()),
-            ),
+            url: database_url()?,
+            max_connections: match nonblank("KEASY_DATABASE_CONNECTIONS") {
+                None => 10,
+                Some(n) => n
+                    .parse()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or("KEASY_DATABASE_CONNECTIONS must be a positive number")?,
+            },
             secret_key: secret_key("KEASY_SECRET_KEY")?,
         })
     }
+}
 
-    /// The instance database file.
-    pub fn path(&self) -> PathBuf {
-        self.data_dir.join("keasy.db")
-    }
+/// `KEASY_DATABASE_URL` (or the file `KEASY_DATABASE_URL_FILE` names).
+pub fn database_url() -> Result<SecretString, String> {
+    resolve_secret("KEASY_DATABASE_URL")?
+        .ok_or_else(|| "KEASY_DATABASE_URL is required — the keasy database on Postgres".into())
 }
 
 /// This API's audience — what the tenant client's audience mapper names (the
@@ -268,11 +276,6 @@ pub fn get_configuration() -> Result<Settings, String> {
     Ok(Settings {
         application: ApplicationSettings {
             bind_addr: SocketAddr::from(([0, 0, 0, 0], 8080)),
-            workspace_name: nonblank("KEASY_WORKSPACE_NAME")
-                .unwrap_or_else(|| "Workspace".to_string()),
-            org_alias: nonblank("KEASY_ORG_ALIAS").ok_or(
-                "KEASY_ORG_ALIAS is required — it names the organization this instance serves",
-            )?,
             bootstrap_file: nonblank("KEASY_BOOTSTRAP_FILE"),
             branding: BrandingSettings::from_env()?,
             storage_url: nonblank("KEASY_STORAGE_URL")

@@ -1,78 +1,81 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::helpers::{ADMIN, EDITOR, READER, spawn_app};
-use keasy_server::domain::Direction;
+use crate::helpers::Direction;
+use crate::helpers::{MEMBER, OWNER, spawn_app};
 
-/// A graph needs a destination, and it must be the sink.
+/// A graph lands under the managed storage, and a workspace with none set
+/// refuses it.
 #[tokio::test]
-async fn a_graph_goes_to_the_sink_or_is_refused() {
+async fn a_graph_goes_to_the_managed_storage_or_is_refused() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("source", Direction::Source, "u-1").await;
     app.connection("sink", Direction::Sink, "u-1").await;
 
-    let create = |sink: Option<&str>| {
-        let mut body = json!({ "script": "x" });
-        if let Some(sink) = sink {
-            body["sink_connection"] = json!(sink);
-        }
-        app.send(Method::POST, "/v1/graphs", &member, body)
+    let create = || {
+        app.send(
+            Method::POST,
+            "/v1/graphs",
+            &member,
+            json!({ "script": "x" }),
+        )
     };
-
-    assert_eq!(create(None).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-    let (status, body) = create(Some("source")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["code"], "graph/invalid-destination");
-    assert_eq!(create(Some("gone")).await.0, StatusCode::BAD_REQUEST);
-    let (status, graph) = create(Some("sink")).await;
-    assert_eq!(status, StatusCode::CREATED);
-    assert_eq!(graph["sink_connection"], json!("sink"));
+    let (status, graph) = create().await;
+    assert_eq!(status, StatusCode::CREATED, "{graph}");
+    assert_eq!(graph["location"], json!("sink"));
+    app.execute("UPDATE workspaces SET managed_location = NULL", &[])
+        .await;
+    let (status, body) = create().await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("graph/no-managed-storage"))
+    );
 }
 
-/// The work in a workspace is shared: everyone lists and reads a graph, and
-/// every editor runs it. Its owner or an admin changes and deletes it; another
-/// editor is refused with `rbac/forbidden` — the graph exists for them, it is
-/// not theirs to change.
+/// The work in a workspace is shared to read: every member lists and reads a
+/// graph, as the workspace's default access, Reader, lets them. Its owner, a
+/// workspace owner or a member it was shared with as Writer runs, changes and
+/// deletes it; another member is refused with `rbac/forbidden` — the graph
+/// exists for them, it is not theirs to change.
 #[tokio::test]
-async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_admin() {
+async fn a_graph_is_read_by_every_member_and_changed_by_its_writers() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let reader = app.token_for("u-3", READER);
-    let admin = app.token_for("u-9", ADMIN);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let owner = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     assert_eq!(
-        graph["can"],
-        json!({ "use": true, "operate": true, "manage": true })
+        (&graph["can"], &graph["access"]),
+        (
+            &json!({ "use": true, "operate": true, "manage": true }),
+            &json!("writer")
+        )
     );
     assert_eq!(graph["owner"]["id"], "u-1");
     let id = graph["id"].as_str().unwrap().to_string();
     let path = format!("/v1/graphs/{id}");
 
-    for (who, token, operate, manage) in [
-        ("another editor", &theirs, true, false),
-        ("a reader", &reader, false, false),
-        ("an admin", &admin, true, true),
-    ] {
+    let sees = async |who: &str, token: &str, access: &str, writes: bool| {
         let (_, listed) = app
             .send(Method::GET, "/v1/graphs", token, json!(null))
             .await;
         assert_eq!(listed.as_array().unwrap().len(), 1, "{who} lists it");
-        let can = json!({ "use": true, "operate": operate, "manage": manage });
-        assert_eq!(listed[0]["can"], can, "{who}");
+        let can = json!({ "use": true, "operate": writes, "manage": writes });
+        assert_eq!(
+            (&listed[0]["can"], listed[0]["access"].as_str()),
+            (&can, Some(access)),
+            "{who}"
+        );
         let (status, read) = app.send(Method::GET, &path, token, json!(null)).await;
         assert_eq!((status, &read["can"]), (StatusCode::OK, &can), "{who}");
-    }
+    };
+    sees("another member", &theirs, "reader", false).await;
+    sees("a workspace owner", &owner, "writer", true).await;
 
     for (verb, route, body) in [
         (Method::PATCH, path.clone(), json!({ "name": "stolen" })),
@@ -81,6 +84,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
             format!("{path}/submit"),
             json!({ "folder": "f" }),
         ),
+        (Method::POST, format!("{path}/run"), json!(null)),
         (Method::DELETE, path.clone(), json!(null)),
     ] {
         let (status, body) = app.send(verb.clone(), &route, &theirs, body).await;
@@ -92,7 +96,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
     }
 
     let (status, edited) = app
-        .send(Method::PATCH, &path, &admin, json!({ "name": "renamed" }))
+        .send(Method::PATCH, &path, &owner, json!({ "name": "renamed" }))
         .await;
     assert_eq!(
         (status, edited["name"].as_str()),
@@ -100,8 +104,15 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
     );
     assert_eq!(
         edited["created_by"]["id"], "u-1",
-        "an admin's edit keeps who made it"
+        "a workspace owner's edit keeps who made it"
     );
+
+    app.share(&mine, &id, "u-2", "writer").await;
+    sees("a member it was shared with", &theirs, "writer", true).await;
+    let (status, _) = app
+        .send(Method::PATCH, &path, &theirs, json!({ "name": "shared" }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 /// A failed run keeps the problem the browser reported, whole: the web
@@ -109,7 +120,7 @@ async fn a_graph_is_read_by_all_run_by_editors_and_changed_by_its_owner_or_an_ad
 #[tokio::test]
 async fn a_failed_run_keeps_its_problem_whole() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let id = app.running(&member).await;
@@ -140,11 +151,11 @@ async fn a_failed_run_keeps_its_problem_whole() {
 #[tokio::test]
 async fn a_graph_writes_to_a_folder_of_its_own() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let draft = |folder: Option<&str>| {
-        let mut body = json!({ "script": "x", "sink_connection": "sink" });
+        let mut body = json!({ "script": "x" });
         if let Some(folder) = folder {
             body["folder"] = json!(folder);
         }
@@ -242,16 +253,11 @@ async fn a_graph_writes_to_a_folder_of_its_own() {
 #[tokio::test]
 async fn a_graph_keeps_one_dashboard() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     let path = format!("/v1/graphs/{}/dashboard", graph["id"].as_str().unwrap());
 
@@ -306,16 +312,11 @@ async fn a_graph_keeps_one_dashboard() {
 #[tokio::test]
 async fn a_graph_keeps_one_shapes_graph_of_rules() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, graph) = app
-        .send(
-            Method::POST,
-            "/v1/graphs",
-            &mine,
-            json!({ "script": "x", "sink_connection": "sink" }),
-        )
+        .send(Method::POST, "/v1/graphs", &mine, json!({ "script": "x" }))
         .await;
     let path = format!("/v1/graphs/{}/rules", graph["id"].as_str().unwrap());
 
@@ -481,7 +482,7 @@ async fn a_graph_keeps_one_shapes_graph_of_rules() {
 #[tokio::test]
 async fn a_misspelled_name_is_refused_on_its_field() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     for name in [" lead", "a/b", "@x", ""] {
@@ -490,7 +491,7 @@ async fn a_misspelled_name_is_refused_on_its_field() {
                 Method::POST,
                 "/v1/graphs",
                 &member,
-                json!({ "script": "x", "sink_connection": "sink", "name": name }),
+                json!({ "script": "x", "name": name }),
             )
             .await;
         assert_eq!(
@@ -513,7 +514,7 @@ async fn a_misspelled_name_is_refused_on_its_field() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink", "name": "People" }),
+            json!({ "script": "x", "name": "People" }),
         )
         .await;
     assert_eq!(draft["name"], "People");
@@ -533,23 +534,20 @@ async fn a_misspelled_name_is_refused_on_its_field() {
 #[tokio::test]
 async fn submitting_a_draft_makes_it_the_graph_in_place() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let (_, draft) = app
         .send(
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "sink_connection": "sink" }),
+            json!({ "script": "x" }),
         )
         .await;
     let id = draft["id"].as_str().unwrap().to_string();
     let hour_ago = "2000-01-01T00:00:00Z";
-    app.db
-        .write()
-        .await
-        .execute("UPDATE graphs SET created_at = ?1", [hour_ago])
-        .unwrap();
+    app.execute("UPDATE graphs SET created_at = $1", &[hour_ago])
+        .await;
     let submit = format!("/v1/graphs/{id}/submit");
 
     let (status, body) = app.send(Method::POST, &submit, &member, json!({})).await;
@@ -606,7 +604,7 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
         (status, body["code"].as_str()),
         (StatusCode::CONFLICT, Some("graph/not-draft"))
     );
-    let theirs = app.token_for("u-2", EDITOR);
+    let theirs = app.token_for("u-2", MEMBER);
     let (status, _) = app.send(Method::POST, &submit, &theirs, json!({})).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -616,15 +614,14 @@ async fn submitting_a_draft_makes_it_the_graph_in_place() {
 #[tokio::test]
 async fn submitting_onto_a_taken_folder_leaves_the_draft() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let create = |body: serde_json::Value| app.send(Method::POST, "/v1/graphs", &member, body);
-    let (_, held) =
-        create(json!({ "script": "x", "sink_connection": "sink", "folder": "people" })).await;
+    let (_, held) = create(json!({ "script": "x", "folder": "people" })).await;
     let held = format!("/v1/graphs/{}/submit", held["id"].as_str().unwrap());
     app.send(Method::POST, &held, &member, json!({})).await;
     let (_, draft) = create(json!({
-        "script": "x", "sink_connection": "sink", "name": "Mine",
+        "script": "x", "name": "Mine",
     }))
     .await;
     let path = format!("/v1/graphs/{}", draft["id"].as_str().unwrap());
@@ -660,7 +657,7 @@ async fn submitting_onto_a_taken_folder_leaves_the_draft() {
 #[tokio::test]
 async fn a_run_reports_forward_and_every_end_is_dated() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     for target in ["completed", "failed", "cancelled", "draft", "idle"] {
@@ -698,14 +695,14 @@ async fn a_run_reports_forward_and_every_end_is_dated() {
 
 /// Running is asked for, once: the caller becomes the runner, and of two runs
 /// asked at once one starts and the other is `graph/already-running`. A draft
-/// is submitted before it runs; a graph is run by any editor — running
-/// operates it — and never by a reader.
+/// is submitted before it runs; a graph is run by whoever writes it — running
+/// operates it — and never by a member who only reads it.
 #[tokio::test]
 async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
 
     let (_, draft) = app
@@ -713,7 +710,7 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
             Method::POST,
             "/v1/graphs",
             &mine,
-            json!({ "script": "x", "sink_connection": "sink", "folder": "f" }),
+            json!({ "script": "x", "folder": "f" }),
         )
         .await;
     assert_eq!(
@@ -723,12 +720,12 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
     );
 
     let id = app.submitted(&mine).await;
-    let reader = app.token_for("u-3", READER);
     assert_eq!(
-        app.run(&reader, &id).await.0,
+        app.run(&theirs, &id).await.0,
         StatusCode::FORBIDDEN,
-        "a reader runs nothing"
+        "a member who reads it does not run it"
     );
+    app.share(&mine, &id, "u-2", "writer").await;
 
     let ((first, a), (second, b)) = tokio::join!(app.run(&theirs, &id), app.run(&admin, &id));
     let mut answers = [(first, a), (second, b)];
@@ -750,8 +747,8 @@ async fn a_graph_runs_once_at_a_time_for_whoever_started_it() {
 #[tokio::test]
 async fn only_the_runner_reports_and_writes() {
     let app = spawn_app().await;
-    let creator = app.token_for("u-1", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let creator = app.token_for("u-1", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.submitted(&creator).await;
     let (status, _) = app.run(&admin, &id).await;
@@ -789,9 +786,9 @@ async fn only_the_runner_reports_and_writes() {
 #[tokio::test]
 async fn a_run_is_stopped_by_its_runner_or_an_admin_through_its_runner() {
     let app = spawn_app().await;
-    let runner = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let admin = app.token_for("u-9", ADMIN);
+    let runner = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let admin = app.token_for("u-9", OWNER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let beat = |id: String| {
         let runner = runner.clone();
@@ -866,7 +863,7 @@ async fn a_run_is_stopped_by_its_runner_or_an_admin_through_its_runner() {
 #[tokio::test]
 async fn running_again_writes_over_the_last_output() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.running(&member).await;
     let (_, done) = app
@@ -891,7 +888,7 @@ async fn running_again_writes_over_the_last_output() {
 #[tokio::test]
 async fn a_graph_says_where_its_output_lands() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let id = app.submitted(&member).await;
     let (_, graph) = app
@@ -919,27 +916,21 @@ async fn a_graph_says_where_its_output_lands() {
 #[tokio::test]
 async fn a_graph_imports_rdf_in_place_of_a_program() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let import =
         json!({ "files": ["@cpi/data/graph.ttl", "@cpi/more.nt"], "names": { "Phase": "Stage" } });
 
     for (body, field) in [
-        (json!({ "sink_connection": "sink" }), "script"),
+        (json!({}), "script"),
+        (json!({ "script": "x", "import": import }), "script"),
+        (json!({ "import": { "files": [] } }), "import"),
         (
-            json!({ "script": "x", "import": import, "sink_connection": "sink" }),
-            "script",
-        ),
-        (
-            json!({ "import": { "files": [] }, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["cpi/graph.ttl"] } }),
             "import",
         ),
         (
-            json!({ "import": { "files": ["cpi/graph.ttl"] }, "sink_connection": "sink" }),
-            "import",
-        ),
-        (
-            json!({ "import": { "files": ["@cpi/graph.csv"] }, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["@cpi/graph.csv"] } }),
             "import",
         ),
     ] {
@@ -958,7 +949,7 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "import": import, "sink_connection": "sink", "folder": "cpi" }),
+            json!({ "import": import, "folder": "cpi" }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{draft}");
@@ -1033,7 +1024,7 @@ async fn a_graph_imports_rdf_in_place_of_a_program() {
 #[tokio::test]
 async fn a_program_keeps_its_documents_beside_it() {
     let app = spawn_app().await;
-    let member = app.token(EDITOR);
+    let member = app.token(MEMBER);
     app.connection("sink", Direction::Sink, "u-1").await;
     let documents = json!({ "types.shexj": "{\"type\":\"Schema\"}" });
 
@@ -1042,7 +1033,7 @@ async fn a_program_keeps_its_documents_beside_it() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "import": { "files": ["@cpi/graph.ttl"] }, "documents": documents, "sink_connection": "sink" }),
+            json!({ "import": { "files": ["@cpi/graph.ttl"] }, "documents": documents }),
         )
         .await;
     assert_eq!(
@@ -1056,7 +1047,7 @@ async fn a_program_keeps_its_documents_beside_it() {
             Method::POST,
             "/v1/graphs",
             &member,
-            json!({ "script": "x", "documents": documents, "sink_connection": "sink" }),
+            json!({ "script": "x", "documents": documents }),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{draft}");

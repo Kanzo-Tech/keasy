@@ -8,9 +8,9 @@ import { api, CONNECTIONS } from "./api";
  * *What would reverse it:* a demo that reads a fixture.
  */
 
-/** The suite's connections over its fixtures, declared by the editor (creating needs one). */
+/** The suite's connections over its fixtures, declared by the member (creating needs one). */
 setup("declare the suite's connections", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ storageState: ".auth/editor.json", baseURL });
+  const context = await browser.newContext({ storageState: ".auth/member.json", baseURL });
   const page = await context.newPage();
   for (const connection of CONNECTIONS) {
     // 409: a previous run declared it.

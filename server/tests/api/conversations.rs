@@ -1,7 +1,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use crate::helpers::{EDITOR, READER, spawn_app};
+use crate::helpers::{MEMBER, spawn_app};
 
 /// A conversation is saved whole after each reply under the id the client made
 /// — the first save starts it — and read back as it was saved: messages are a
@@ -10,9 +10,9 @@ use crate::helpers::{EDITOR, READER, spawn_app};
 #[tokio::test]
 async fn a_conversation_is_saved_whole_and_read_back() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    let reader = app.token_for("u-3", READER);
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    let reader = app.token_for("u-3", MEMBER);
     let id = "5d1e8f4a-2b7c-4e6d-8a9f-0c1b2d3e4f50";
     let path = format!("/v1/conversations/{id}");
 
@@ -95,9 +95,9 @@ async fn a_conversation_is_saved_whole_and_read_back() {
 #[tokio::test]
 async fn a_graph_keeps_the_conversation_it_was_built_from() {
     let app = spawn_app().await;
-    let mine = app.token_for("u-1", EDITOR);
-    let theirs = app.token_for("u-2", EDITOR);
-    app.connection("sink", keasy_server::domain::Direction::Sink, "u-1")
+    let mine = app.token_for("u-1", MEMBER);
+    let theirs = app.token_for("u-2", MEMBER);
+    app.connection("sink", crate::helpers::Direction::Sink, "u-1")
         .await;
     let id = "7a2c9e10-4b3d-4f8e-9c1a-2d3e4f5a6b70";
     app.send(
@@ -109,8 +109,7 @@ async fn a_graph_keeps_the_conversation_it_was_built_from() {
     .await;
 
     let create = |token: &str, conversation: &str| {
-        let body =
-            json!({ "script": "x", "sink_connection": "sink", "conversation": conversation });
+        let body = json!({ "script": "x", "conversation": conversation });
         let token = token.to_string();
         let app = &app;
         async move { app.send(Method::POST, "/v1/graphs", &token, body).await }

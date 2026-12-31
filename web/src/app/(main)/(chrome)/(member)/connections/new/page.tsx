@@ -45,7 +45,7 @@ import { ProblemView } from "@/components/problem-view";
 import { Boundary, Loading } from "@/components/boundary";
 import { settled } from "@/lib/api/settled";
 import { type Place, type Provider, parsePlace, placeName, placeUrl } from "./place";
-import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { EditorHeader } from "@/app/(main)/(chrome)/(member)/_parts/editor-header";
 
 /**
  * The three clouds' logos are Devicon's plain set (MIT, devicon.dev), one family drawn in one colour,

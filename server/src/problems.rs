@@ -18,6 +18,9 @@ pub enum ServerCode {
     AuthSessionRequired,
     #[serde(rename = "auth/keys-unavailable")]
     AuthKeysUnavailable,
+    /// The request names no workspace: its path does not start with one.
+    #[serde(rename = "workspace/unaddressed")]
+    WorkspaceUnaddressed,
     #[serde(rename = "rbac/no-membership")]
     RbacNoMembership,
     #[serde(rename = "rbac/insufficient-role")]
@@ -73,11 +76,12 @@ pub enum ServerCode {
     /// The runner's own tab lost the run (it reloaded, or closed and came back) and its runner ended it, to run it again. Stored as the graph's problem; reported by the runner, never raised by the server.
     #[serde(rename = "graph/interrupted")]
     GraphInterrupted,
-    #[serde(rename = "graph/invalid-destination")]
-    GraphInvalidDestination,
+    /// A graph is created under the workspace's managed storage, and the workspace has none set.
+    #[serde(rename = "graph/no-managed-storage")]
+    GraphNoManagedStorage,
     #[serde(rename = "graph/no-destination")]
     GraphNoDestination,
-    /// Another graph that is not a draft writes to that folder of the sink; `field` is `folder`.
+    /// Another graph that is not a draft writes to that folder of the managed storage; `field` is `folder`.
     #[serde(rename = "graph/folder-taken")]
     GraphFolderTaken,
     #[serde(rename = "conversation/not-found")]
@@ -85,21 +89,23 @@ pub enum ServerCode {
     /// A graph was built from the conversation: it is that graph's record, and is not saved over.
     #[serde(rename = "conversation/built")]
     ConversationBuilt,
-    #[serde(rename = "connection/not-found")]
-    ConnectionNotFound,
-    /// A connection of that name exists already, or a second sink.
+    #[serde(rename = "location/not-found")]
+    LocationNotFound,
+    #[serde(rename = "credential/not-found")]
+    CredentialNotFound,
+    /// A row of that name exists already.
     #[serde(rename = "resource/already-exists")]
     ResourceAlreadyExists,
     /// Still used: `dependents` names what uses it.
     #[serde(rename = "resource/in-use")]
     ResourceInUse,
-    /// A storage connection's location lies within another's, or holds one: `dependents` names them. Locations never overlap, so a prefix has one owner.
-    #[serde(rename = "connection/overlaps")]
-    ConnectionOverlaps,
-    /// A connection was probed and did not pass.
+    /// An external location's URL lies within another's, or holds one: `dependents` names them. Locations never overlap (Unity Catalog's rule), so a prefix has one set of grants.
+    #[serde(rename = "location/overlaps")]
+    LocationOverlaps,
+    /// An external location or a storage credential was tested and did not pass.
     #[serde(rename = "probe/failed")]
     ProbeFailed,
-    /// A location none of the deployment's storage locations holds: the storage service opens only what the organization granted, and its admin declares where that is.
+    /// A URL the location's credential cannot open: in another cloud than the credential's, a whole bucket, or a path that climbs.
     #[serde(rename = "store/undeclared")]
     StoreUndeclared,
     /// The store answered and refused: to vend, or to list.
@@ -114,7 +120,7 @@ pub enum ServerCode {
     /// No connection serves the model asked for: none is connected, or the one picked was removed. Nothing is relayed.
     #[serde(rename = "ai/not-configured")]
     AiNotConfigured,
-    /// No AI connection has that id: an admin edits or removes one that was removed.
+    /// No AI connection has that id: a workspace owner edits or removes one that was removed.
     #[serde(rename = "ai/connection-not-found")]
     AiConnectionNotFound,
     /// The workspace's AI provider could not be reached: a wrong URL, or it is down.
@@ -134,6 +140,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => "auth/session-required",
             Self::AuthKeysUnavailable => "auth/keys-unavailable",
+            Self::WorkspaceUnaddressed => "workspace/unaddressed",
             Self::RbacNoMembership => "rbac/no-membership",
             Self::RbacInsufficientRole => "rbac/insufficient-role",
             Self::RbacForbidden => "rbac/forbidden",
@@ -155,15 +162,16 @@ impl ServerCode {
             Self::GraphAlreadyRunning => "graph/already-running",
             Self::GraphAbandoned => "graph/abandoned",
             Self::GraphInterrupted => "graph/interrupted",
-            Self::GraphInvalidDestination => "graph/invalid-destination",
+            Self::GraphNoManagedStorage => "graph/no-managed-storage",
             Self::GraphNoDestination => "graph/no-destination",
             Self::GraphFolderTaken => "graph/folder-taken",
             Self::ConversationNotFound => "conversation/not-found",
             Self::ConversationBuilt => "conversation/built",
-            Self::ConnectionNotFound => "connection/not-found",
+            Self::LocationNotFound => "location/not-found",
+            Self::CredentialNotFound => "credential/not-found",
             Self::ResourceAlreadyExists => "resource/already-exists",
             Self::ResourceInUse => "resource/in-use",
-            Self::ConnectionOverlaps => "connection/overlaps",
+            Self::LocationOverlaps => "location/overlaps",
             Self::ProbeFailed => "probe/failed",
             Self::StoreUndeclared => "store/undeclared",
             Self::StoreRefused => "store/refused",
@@ -183,6 +191,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => "Sign in required",
             Self::AuthKeysUnavailable => "The identity provider is unreachable",
+            Self::WorkspaceUnaddressed => "No workspace addressed",
             Self::RbacNoMembership => "Not a member of this workspace",
             Self::RbacInsufficientRole => "Your role does not allow this",
             Self::RbacForbidden => "Not allowed",
@@ -204,17 +213,18 @@ impl ServerCode {
             Self::GraphAlreadyRunning => "The graph is running already",
             Self::GraphAbandoned => "The run was abandoned",
             Self::GraphInterrupted => "The run was interrupted",
-            Self::GraphInvalidDestination => "Not a valid destination",
+            Self::GraphNoManagedStorage => "The workspace has no managed storage",
             Self::GraphNoDestination => "No destination",
             Self::GraphFolderTaken => "Another graph writes to that folder",
             Self::ConversationNotFound => "Conversation not found",
             Self::ConversationBuilt => "A graph was built from this conversation",
-            Self::ConnectionNotFound => "Connection not found",
+            Self::LocationNotFound => "External location not found",
+            Self::CredentialNotFound => "Storage credential not found",
             Self::ResourceAlreadyExists => "It exists already",
             Self::ResourceInUse => "Still in use",
-            Self::ConnectionOverlaps => "The location overlaps another",
+            Self::LocationOverlaps => "The location overlaps another",
             Self::ProbeFailed => "Validation failed",
-            Self::StoreUndeclared => "Not in this deployment's storage",
+            Self::StoreUndeclared => "Not a path the credential reaches",
             Self::StoreRefused => "The store refused",
             Self::StoreSilent => "The store did not answer in time",
             Self::RulesRefused => "The rules could not be read",
@@ -232,6 +242,7 @@ impl ServerCode {
         match self {
             Self::AuthSessionRequired => Some(401),
             Self::AuthKeysUnavailable => Some(503),
+            Self::WorkspaceUnaddressed => Some(404),
             Self::RbacNoMembership => Some(403),
             Self::RbacInsufficientRole => Some(403),
             Self::RbacForbidden => Some(403),
@@ -253,15 +264,16 @@ impl ServerCode {
             Self::GraphAlreadyRunning => Some(409),
             Self::GraphAbandoned => None,
             Self::GraphInterrupted => None,
-            Self::GraphInvalidDestination => Some(400),
+            Self::GraphNoManagedStorage => Some(409),
             Self::GraphNoDestination => Some(400),
             Self::GraphFolderTaken => Some(409),
             Self::ConversationNotFound => Some(404),
             Self::ConversationBuilt => Some(409),
-            Self::ConnectionNotFound => Some(404),
+            Self::LocationNotFound => Some(404),
+            Self::CredentialNotFound => Some(404),
             Self::ResourceAlreadyExists => Some(409),
             Self::ResourceInUse => Some(409),
-            Self::ConnectionOverlaps => Some(409),
+            Self::LocationOverlaps => Some(409),
             Self::ProbeFailed => Some(422),
             Self::StoreUndeclared => Some(400),
             Self::StoreRefused => Some(502),

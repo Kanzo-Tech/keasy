@@ -11,10 +11,10 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::authentication::permission::Action;
-use crate::authentication::role::{Editor, Reader};
+use crate::authentication::role::{Anyone, Member};
 use crate::domain::Rules;
 use crate::error::{Problem, Refusal, ServerCode};
-use crate::graphs::{any, rules};
+use crate::graphs::{any, readable, rules};
 use crate::startup::AppState;
 
 /// The most a saved shapes graph may weigh, in UTF-8 bytes of Turtle: the
@@ -31,7 +31,7 @@ pub struct PutRulesRequest {
     pub shapes: String,
 }
 
-#[utoipa::path(get, path = "/v1/graphs/{id}/rules", tag = "Graphs", security(("bearer" = ["reader"])),
+#[utoipa::path(get, path = "/v1/graphs/{id}/rules", tag = "Graphs", security(("bearer" = ["guest"])),
     params(("id" = String, Path, description = "Graph ID")),
     responses(
         (status = 200, description = "The graph's rules, or null when none are saved", body = Option<Rules>),
@@ -39,15 +39,16 @@ pub struct PutRulesRequest {
     )
 )]
 pub async fn get_rules(
-    _: Reader,
+    caller: Anyone,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Option<Rules>>, Refusal> {
-    any(&*state.db.read().await, &id)?;
-    Ok(Json(rules::get(&*state.db.read().await, &id)?))
+    let mut tx = caller.begin(&state.db).await?;
+    readable(&mut tx, &caller, &id).await?;
+    Ok(Json(rules::get(&mut tx, &id).await?))
 }
 
-#[utoipa::path(put, path = "/v1/graphs/{id}/rules", tag = "Graphs", security(("bearer" = ["editor"])),
+#[utoipa::path(put, path = "/v1/graphs/{id}/rules", tag = "Graphs", security(("bearer" = ["member"])),
     params(("id" = String, Path, description = "Graph ID")),
     request_body = PutRulesRequest,
     responses(
@@ -60,12 +61,11 @@ pub async fn get_rules(
 )]
 /// The rules are the graph's: who may change the graph may save them.
 pub async fn put_rules(
-    caller: Editor,
+    caller: Member,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(payload): Json<PutRulesRequest>,
 ) -> Result<Json<Rules>, Refusal> {
-    caller.ensure(Action::Manage, &any(&*state.db.read().await, &id)?)?;
     let size = payload.shapes.len();
     if size > MAX_SHAPES_BYTES {
         return Err(Refusal::new(
@@ -75,13 +75,18 @@ pub async fn put_rules(
     }
     named(&payload.name)?;
     read(&payload.shapes)?;
-    Ok(Json(rules::put(
-        &*state.db.write().await,
-        &id,
+    let mut tx = caller.begin(&state.db).await?;
+    let graph = any(&mut tx, &id).await?;
+    let saved = rules::put(
+        &mut tx,
+        caller.ensure(Action::Manage, &graph)?,
         &payload.name,
         &payload.shapes,
         &caller.actor(),
-    )?))
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(saved))
 }
 
 /// The longest file name the common file systems keep, in bytes.

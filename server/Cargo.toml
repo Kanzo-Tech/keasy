@@ -19,8 +19,12 @@ tokio = { version = "1", features = ["full"] }
 axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-uuid = { version = "1", features = ["v4"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+# The one database, Postgres, shared by every workspace with Row-Level Security under each row
+# (src/database.rs). Queries are checked at runtime, not compile time: a `query!` needs a live
+# database or a committed `.sqlx` cache in every build, the image's included, for a persistence
+# layer whose every query a test runs against Postgres anyway.
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json", "migrate", "macros"] }
 tower-http = { version = "0.6", features = ["trace", "set-header", "catch-panic"] }
 tower = { version = "0.5", features = ["util"] }
 tower_governor = "0.8"
@@ -54,7 +58,14 @@ utoipa-axum = "0.2"
 # The branding file: the theme generator's YAML, read as-is.
 serde_norway = "0.9"
 
+# `testing`: `database::scratch`, a database of its own per test and the
+# witnesses fixtures are stored with. The integration tests turn it on by
+# depending on this crate with it; nothing else does.
+[features]
+testing = []
+
 [dev-dependencies]
+keasy-server = { path = ".", features = ["testing"] }
 rcgen = "0.13"
 tempfile = "3"
 regex = "1"

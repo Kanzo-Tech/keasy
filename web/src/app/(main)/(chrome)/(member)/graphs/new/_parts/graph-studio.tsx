@@ -54,7 +54,7 @@ import { useGraphEditorStore } from "./graph-editor-store";
 import { everyFile } from "./sources";
 import { type EditorApi, type Review, StudioEditor } from "./studio-editor";
 import { useBuild } from "./use-build";
-import { EditorHeader } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { EditorHeader } from "@/app/(main)/(chrome)/(member)/_parts/editor-header";
 import { DOCK_MIN } from "@/lib/dock";
 
 /** Quiet before the draft writes itself. Long enough that a pause in typing is

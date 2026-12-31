@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { SectionDescription, SectionHeader, SectionTitle, SectionTitleGroup } from "@kanzo-tech/ui";
-import { EditorHeader, type EditorName } from "@/app/(main)/(chrome)/(editor)/_parts/editor-header";
+import { EditorHeader, type EditorName } from "@/app/(main)/(chrome)/(member)/_parts/editor-header";
 
 /**
  * A settings screen that makes something — invite, a credential —, laid out as New connection is:

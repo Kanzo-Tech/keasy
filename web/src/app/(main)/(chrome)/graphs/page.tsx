@@ -22,7 +22,7 @@ type GraphStatus = Schemas["GraphStatus"];
 const STATUS_ITEMS = (Object.keys(STATUS) as GraphStatus[]).map((value) => ({ value, label: STATUS[value].label }));
 
 export default function GraphsPage() {
-  const editor = useSession().can("editor");
+  const member = useSession().can("member");
   const [deleting, setDeleting] = useState<Graph | null>(null);
 
   const { mutate: deleteGraph } = $api.useMutation("delete", "/v1/graphs/{id}", {
@@ -57,9 +57,9 @@ export default function GraphsPage() {
       createdByColumn(),
       actionsColumn<Graph>({
         label: (row) => `Actions for ${row.original.name ?? row.original.id}`,
-        // A reader is offered nothing; an editor is shown what this graph denies them, and why.
+        // A guest is offered nothing; a member is shown what this graph denies them, and why.
         menu: (row) =>
-          editor ? (
+          member ? (
             <BlockedMenuItem
               disabled={row.original.status === "running"}
               onSelect={() => setDeleting(row.original)}
@@ -72,7 +72,7 @@ export default function GraphsPage() {
           ) : null,
       }),
     ],
-    [editor],
+    [member],
   );
 
   return (
@@ -80,8 +80,8 @@ export default function GraphsPage() {
       <SectionBody className="overflow-hidden" scale="page">
         <ResourceList
           columns={columns}
-          create={editor ? { label: `New ${lower(WORDS.graph)}`, href: "/graphs/new" } : undefined}
-          also={editor ? [{ label: "Import RDF", href: "/graphs/new/import", icon: <Import /> }] : undefined}
+          create={member ? { label: `New ${lower(WORDS.graph)}`, href: "/graphs/new" } : undefined}
+          also={member ? [{ label: "Import RDF", href: "/graphs/new/import", icon: <Import /> }] : undefined}
           empty={{
             icon: <Network />,
             title: `No ${lower(WORDS.graphs)} yet`,

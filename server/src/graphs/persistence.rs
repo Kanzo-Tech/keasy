@@ -1,116 +1,103 @@
-//! The `graphs` table.
+//! The `graphs` table, and what the caller was granted on each graph.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use sqlx::Row;
+use sqlx::postgres::PgRow;
 
+use crate::authentication::permission::{Authorized, Kind};
+use crate::authentication::role::GraphAccess;
 use crate::database::{
-    DbError, DbResult, constraint, created_columns, enum_column, json_column_opt, owner_columns,
+    DbError, DbResult, Tx, Violated, created_columns, enum_column, json_column_opt, owner_columns,
+    violated,
 };
 use crate::domain::{Actor, Graph};
 use crate::error::{Problem, ServerCode};
 
-const COLUMNS: &str = "id, name, status, created_at, started_at, completed_at, heartbeat_at, \
-                       runner, runner_name, cancel_requested, problem, owner, owner_name, \
-                       created_by, created_by_name, sink_connection, folder, script, conversation";
-
-/// What a read selects: the row, and the graph's import and documents beside it
-/// (`graph_imports`, `graph_documents`).
+/// What a read selects: the row, and the caller's own grant on it.
 const SELECTED: &str = "id, name, status, created_at, started_at, completed_at, heartbeat_at, \
                         runner, runner_name, cancel_requested, problem, owner, owner_name, \
-                        created_by, created_by_name, sink_connection, folder, script, conversation, \
-                        (SELECT spec FROM graph_imports WHERE graph_id = graphs.id) AS import, \
-                        (SELECT spec FROM graph_documents WHERE graph_id = graphs.id) AS documents";
-
-/// Store `graph`'s import beside its row, or none.
-fn put_import(conn: &Connection, graph: &Graph) -> DbResult<()> {
-    match &graph.import {
-        Some(import) => conn.execute(
-            "INSERT INTO graph_imports (graph_id, spec) VALUES (?1, ?2)
-             ON CONFLICT (graph_id) DO UPDATE SET spec = excluded.spec",
-            params![graph.id, serde_json::to_string(import)?],
-        )?,
-        None => conn.execute("DELETE FROM graph_imports WHERE graph_id = ?1", [&graph.id])?,
-    };
-    Ok(())
-}
-
-/// Store `graph`'s documents beside its row, or none.
-fn put_documents(conn: &Connection, graph: &Graph) -> DbResult<()> {
-    if graph.documents.is_empty() {
-        conn.execute(
-            "DELETE FROM graph_documents WHERE graph_id = ?1",
-            [&graph.id],
-        )?;
-    } else {
-        conn.execute(
-            "INSERT INTO graph_documents (graph_id, spec) VALUES (?1, ?2)
-             ON CONFLICT (graph_id) DO UPDATE SET spec = excluded.spec",
-            params![graph.id, serde_json::to_string(&graph.documents)?],
-        )?;
-    }
-    Ok(())
-}
+                        created_by, created_by_name, location, path, folder, script, import, \
+                        documents, conversation, \
+                        (SELECT role FROM graph_grants g \
+                         WHERE g.graph_id = graphs.id AND g.sub = app_sub()) AS granted";
 
 /// What the schema refused about `graph`, said in its terms.
-fn refused(graph: &Graph, e: rusqlite::Error) -> DbError {
-    use rusqlite::ffi;
-    match constraint(&e) {
-        Some(ffi::SQLITE_CONSTRAINT_UNIQUE) => DbError::FolderTaken(format!(
+fn refused(graph: &Graph, e: sqlx::Error) -> DbError {
+    match violated(&e) {
+        Some(Violated::Unique("graphs_one_folder")) => DbError::FolderTaken(format!(
             "another graph writes to the folder {:?} already",
             graph.folder.as_deref().unwrap_or_default()
         )),
-        Some(ffi::SQLITE_CONSTRAINT_CHECK) => DbError::Invalid(
+        Some(Violated::Check) => DbError::Invalid(
             "a graph that is not a draft needs a folder, and a run a runner".into(),
         ),
+        Some(Violated::ForeignKey) => DbError::Invalid(format!(
+            "no external location {:?} to write under",
+            graph.location
+        )),
         _ => e.into(),
     }
 }
 
-pub fn insert(conn: &Connection, graph: &Graph) -> DbResult<()> {
-    conn.execute(
-        &format!(
-            "INSERT INTO graphs ({COLUMNS})
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19)"
-        ),
-        params![
-            graph.id,
-            graph.name,
-            graph.status.as_ref(),
-            graph.provenance.created_at,
-            graph.started_at,
-            graph.completed_at,
-            graph.heartbeat_at,
-            graph.runner.as_ref().map(|r| &r.id),
-            graph.runner.as_ref().map(|r| &r.name),
-            graph.cancel_requested,
-            graph
-                .problem
-                .as_ref()
-                .map(serde_json::to_string)
-                .transpose()?,
-            graph.owner.id,
-            graph.owner.name,
-            graph.provenance.created_by.id,
-            graph.provenance.created_by.name,
-            graph.sink_connection,
-            graph.folder,
-            graph.script,
-            graph.conversation,
-        ],
-    )
-    .map_err(|e| refused(graph, e))?;
-    put_import(conn, graph)?;
-    put_documents(conn, graph)
+/// `graph`'s documents as stored: none when it has none.
+fn documents(graph: &Graph) -> DbResult<Option<serde_json::Value>> {
+    Ok(if graph.documents.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_value(&graph.documents)?)
+    })
 }
 
-pub fn get(conn: &Connection, id: &str) -> DbResult<Option<Graph>> {
-    Ok(conn
-        .query_row(
-            &format!("SELECT {SELECTED} FROM graphs WHERE id = ?1"),
-            [id],
-            row_to_graph,
-        )
-        .optional()?)
+pub async fn insert(tx: &mut Tx, _: &Authorized<Kind>, graph: &Graph) -> DbResult<()> {
+    sqlx::query(
+        "INSERT INTO graphs (id, name, status, created_at, started_at, completed_at, heartbeat_at,
+                             runner, runner_name, cancel_requested, problem, owner, owner_name,
+                             created_by, created_by_name, location, path, folder, script, import,
+                             documents, conversation)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+                 $19, $20, $21, $22)",
+    )
+    .bind(&graph.id)
+    .bind(&graph.name)
+    .bind(graph.status.as_ref())
+    .bind(&graph.provenance.created_at)
+    .bind(&graph.started_at)
+    .bind(&graph.completed_at)
+    .bind(&graph.heartbeat_at)
+    .bind(graph.runner.as_ref().map(|r| &r.id))
+    .bind(graph.runner.as_ref().map(|r| &r.name))
+    .bind(graph.cancel_requested)
+    .bind(&graph.problem)
+    .bind(&graph.owner.id)
+    .bind(&graph.owner.name)
+    .bind(&graph.provenance.created_by.id)
+    .bind(&graph.provenance.created_by.name)
+    .bind(&graph.location)
+    .bind(&graph.path)
+    .bind(&graph.folder)
+    .bind(&graph.script)
+    .bind(
+        graph
+            .import
+            .as_ref()
+            .map(serde_json::to_value)
+            .transpose()?,
+    )
+    .bind(documents(graph)?)
+    .bind(&graph.conversation)
+    .execute(&mut **tx)
+    .await
+    .map_err(|e| refused(graph, e))?;
+    Ok(())
+}
+
+pub async fn get(tx: &mut Tx, id: &str) -> DbResult<Option<Graph>> {
+    Ok(
+        sqlx::query(&format!("SELECT {SELECTED} FROM graphs WHERE id = $1"))
+            .bind(id)
+            .try_map(|r: PgRow| row_to_graph(&r))
+            .fetch_optional(&mut **tx)
+            .await?,
+    )
 }
 
 /// Store `graph` over its row, if the row is still as `was` read it — in the
@@ -118,40 +105,40 @@ pub fn get(conn: &Connection, id: &str) -> DbResult<Option<Graph>> {
 /// made from one reading only the first lands. False when the row moved on
 /// meanwhile; the caller reads it again. Refused whole: a refused write leaves
 /// the row as it was.
-pub fn write(conn: &Connection, graph: &Graph, was: &Graph) -> DbResult<bool> {
-    let written = conn
-        .execute(
-            "UPDATE graphs SET name = ?1, status = ?2, started_at = ?3, completed_at = ?4,
-                             problem = ?5, script = ?6, folder = ?7,
-                             heartbeat_at = ?9, runner = ?10, runner_name = ?11,
-                             cancel_requested = ?12
-             WHERE id = ?8 AND status = ?13 AND runner IS ?14",
-            params![
-                graph.name,
-                graph.status.as_ref(),
-                graph.started_at,
-                graph.completed_at,
-                graph
-                    .problem
-                    .as_ref()
-                    .map(serde_json::to_string)
-                    .transpose()?,
-                graph.script,
-                graph.folder,
-                graph.id,
-                graph.heartbeat_at,
-                graph.runner.as_ref().map(|r| &r.id),
-                graph.runner.as_ref().map(|r| &r.name),
-                graph.cancel_requested,
-                was.status.as_ref(),
-                was.runner.as_ref().map(|r| &r.id),
-            ],
-        )
-        .map_err(|e| refused(graph, e))?;
-    if written == 1 {
-        put_import(conn, graph)?;
-        put_documents(conn, graph)?;
-    }
+pub async fn write(tx: &mut Tx, graph: &Graph, was: &Graph) -> DbResult<bool> {
+    let written = sqlx::query(
+        "UPDATE graphs SET name = $1, status = $2, started_at = $3, completed_at = $4,
+                           problem = $5, script = $6, folder = $7,
+                           heartbeat_at = $9, runner = $10, runner_name = $11,
+                           cancel_requested = $12, import = $15, documents = $16
+         WHERE id = $8 AND status = $13 AND runner IS NOT DISTINCT FROM $14",
+    )
+    .bind(&graph.name)
+    .bind(graph.status.as_ref())
+    .bind(&graph.started_at)
+    .bind(&graph.completed_at)
+    .bind(&graph.problem)
+    .bind(&graph.script)
+    .bind(&graph.folder)
+    .bind(&graph.id)
+    .bind(&graph.heartbeat_at)
+    .bind(graph.runner.as_ref().map(|r| &r.id))
+    .bind(graph.runner.as_ref().map(|r| &r.name))
+    .bind(graph.cancel_requested)
+    .bind(was.status.as_ref())
+    .bind(was.runner.as_ref().map(|r| &r.id))
+    .bind(
+        graph
+            .import
+            .as_ref()
+            .map(serde_json::to_value)
+            .transpose()?,
+    )
+    .bind(documents(graph)?)
+    .execute(&mut **tx)
+    .await
+    .map_err(|e| refused(graph, e))?
+    .rows_affected();
     Ok(written == 1)
 }
 
@@ -167,20 +154,25 @@ pub const LEASE: std::time::Duration = std::time::Duration::from_secs(60);
 ///
 /// Run before every read of graphs rather than on a schedule: a tab that closed
 /// cannot say so, and the next person to look is the only one who can notice.
-pub fn sweep(conn: &Connection, now: jiff::Timestamp) -> DbResult<usize> {
-    let problem = serde_json::to_string(&Problem::new(
+pub async fn sweep(tx: &mut Tx, now: jiff::Timestamp) -> DbResult<u64> {
+    let problem = serde_json::to_value(Problem::new(
         ServerCode::GraphAbandoned,
         format!(
             "Nothing ran this graph for {} s: the tab that ran it closed",
             LEASE.as_secs()
         ),
     ))?;
-    Ok(conn.execute(
-        "UPDATE graphs SET status = 'failed', completed_at = ?1, problem = ?2, cancel_requested = 0
+    Ok(sqlx::query(
+        "UPDATE graphs SET status = 'failed', completed_at = $1, problem = $2, cancel_requested = false
          WHERE status = 'running'
-           AND COALESCE(heartbeat_at, started_at, created_at) < ?3",
-        params![spell(now), problem, lapsed(now)],
-    )?)
+           AND COALESCE(heartbeat_at, started_at, created_at) < $3",
+    )
+    .bind(spell(now))
+    .bind(problem)
+    .bind(lapsed(now))
+    .execute(&mut **tx)
+    .await?
+    .rows_affected())
 }
 
 /// A timestamp as the table stores it.
@@ -196,64 +188,80 @@ fn lapsed(now: jiff::Timestamp) -> String {
 /// Renew the lease of `id`, run by `runner`, if it has not lapsed: the
 /// runner's beat, one statement. Whether the run is asked to stop, or `None`
 /// when there was nothing to renew, and the caller reads the row to say why.
-pub fn renew(
-    conn: &Connection,
+pub async fn renew(
+    tx: &mut Tx,
     id: &str,
     runner: &str,
     now: jiff::Timestamp,
 ) -> DbResult<Option<bool>> {
-    Ok(conn
-        .query_row(
-            "UPDATE graphs SET heartbeat_at = ?1
-             WHERE id = ?2 AND runner = ?3 AND status = 'running'
-               AND COALESCE(heartbeat_at, started_at, created_at) >= ?4
-             RETURNING cancel_requested",
-            params![spell(now), id, runner, lapsed(now)],
-            |row| row.get(0),
-        )
-        .optional()?)
+    Ok(sqlx::query_scalar(
+        "UPDATE graphs SET heartbeat_at = $1
+         WHERE id = $2 AND runner = $3 AND status = 'running'
+           AND COALESCE(heartbeat_at, started_at, created_at) >= $4
+         RETURNING cancel_requested",
+    )
+    .bind(spell(now))
+    .bind(id)
+    .bind(runner)
+    .bind(lapsed(now))
+    .fetch_optional(&mut **tx)
+    .await?)
 }
 
-/// Every graph in the workspace, the newest first: the work is shared.
-pub fn list(conn: &Connection) -> DbResult<Vec<Graph>> {
-    let graphs = conn
-        .prepare(&format!(
-            "SELECT {SELECTED} FROM graphs ORDER BY created_at DESC"
-        ))?
-        .query_map([], row_to_graph)?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(graphs)
+/// Every graph in the workspace, the newest first. Who may see each is the
+/// caller's to filter: a Member with no default access, or a guest, sees some.
+pub async fn list(tx: &mut Tx) -> DbResult<Vec<Graph>> {
+    Ok(sqlx::query(&format!(
+        "SELECT {SELECTED} FROM graphs ORDER BY created_at DESC, id"
+    ))
+    .try_map(|r: PgRow| row_to_graph(&r))
+    .fetch_all(&mut **tx)
+    .await?)
 }
 
-pub fn delete(conn: &Connection, id: &str) -> DbResult<()> {
-    conn.execute("DELETE FROM graphs WHERE id = ?1", [id])?;
+pub async fn delete(tx: &mut Tx, graph: Authorized<&Graph>) -> DbResult<()> {
+    sqlx::query("DELETE FROM graphs WHERE id = $1")
+        .bind(&graph.object().id)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
-fn row_to_graph(row: &rusqlite::Row<'_>) -> rusqlite::Result<Graph> {
+fn row_to_graph(row: &PgRow) -> sqlx::Result<Graph> {
+    let granted: Option<String> = row.try_get("granted")?;
     Ok(Graph {
-        id: row.get("id")?,
-        name: row.get("name")?,
+        id: row.try_get("id")?,
+        name: row.try_get("name")?,
         status: enum_column(row, "status")?,
-        started_at: row.get("started_at")?,
-        completed_at: row.get("completed_at")?,
-        heartbeat_at: row.get("heartbeat_at")?,
-        runner: match (row.get("runner")?, row.get("runner_name")?) {
+        started_at: row.try_get("started_at")?,
+        completed_at: row.try_get("completed_at")?,
+        heartbeat_at: row.try_get("heartbeat_at")?,
+        runner: match (row.try_get("runner")?, row.try_get("runner_name")?) {
             (Some(id), Some(name)) => Some(Actor { id, name }),
             _ => None,
         },
-        cancel_requested: row.get("cancel_requested")?,
-        problem: json_column_opt(row, "problem")?,
+        cancel_requested: row.try_get("cancel_requested")?,
+        problem: row.try_get("problem")?,
         owner: owner_columns(row)?,
         provenance: created_columns(row)?,
-        sink_connection: row.get("sink_connection")?,
-        folder: row.get("folder")?,
+        location: row.try_get("location")?,
+        path: row.try_get("path")?,
+        folder: row.try_get("folder")?,
         output: None,
-        script: row.get("script")?,
+        script: row.try_get("script")?,
         import: json_column_opt(row, "import")?,
         documents: json_column_opt(row, "documents")?.unwrap_or_default(),
-        conversation: row.get("conversation")?,
+        conversation: row.try_get("conversation")?,
         can: Default::default(),
+        access: GraphAccess::None,
+        granted: granted
+            .map(|g| g.parse())
+            .transpose()
+            .map_err(|_| sqlx::Error::ColumnDecode {
+                index: "granted".into(),
+                source: "unknown graph role".into(),
+            })?
+            .unwrap_or_default(),
         can_stop: false,
     })
 }
@@ -261,14 +269,40 @@ fn row_to_graph(row: &rusqlite::Row<'_>) -> rusqlite::Result<Graph> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::database::scratch;
     use crate::domain::{GraphFolder, GraphStatus};
 
-    fn conn() -> Connection {
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
-        crate::database::apply_schema(&conn).unwrap();
-        crate::connections::persistence::tests::seed_sink(&conn, "sink");
-        conn
+    async fn conn() -> Tx {
+        let db = scratch::open().await;
+        let acme = scratch::workspace(&db, "acme").await;
+        let mut tx = scratch::tx(&db, acme, "u-1").await;
+        crate::external_locations::persistence::tests::seed_managed(&mut tx, "sink").await;
+        tx
+    }
+
+    /// Run what is expected to fail in a savepoint and undo it: a failed
+    /// statement aborts the whole transaction otherwise, as it does the server's
+    /// request, which answers the refusal and rolls back.
+    async fn refused<T>(
+        conn: &mut Tx,
+        attempt: impl AsyncFnOnce(&mut Tx) -> Result<T, DbError>,
+    ) -> DbError {
+        sqlx::raw_sql("SAVEPOINT refused")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+        let Err(error) = attempt(conn).await else {
+            panic!("expected a refusal")
+        };
+        sqlx::raw_sql("ROLLBACK TO SAVEPOINT refused")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+        error
+    }
+
+    fn may() -> Authorized<Kind> {
+        Authorized::new(Kind::Graph)
     }
 
     fn actor(id: &str) -> crate::domain::Actor {
@@ -281,7 +315,7 @@ mod tests {
     fn graph(owner: &str) -> Graph {
         Graph::new(
             None,
-            "sink".into(),
+            ("sink".into(), String::new()),
             None,
             crate::domain::Recipe::Program("x".into()),
             actor(owner),
@@ -294,7 +328,7 @@ mod tests {
             status,
             ..Graph::new(
                 None,
-                "sink".into(),
+                ("sink".into(), String::new()),
                 Some(GraphFolder::parse(folder).unwrap()),
                 crate::domain::Recipe::Program("x".into()),
                 actor("u-1"),
@@ -304,105 +338,116 @@ mod tests {
 
     /// One folder, one graph's output: drafts may share it, and the folder is
     /// free again once its graph is gone.
-    #[test]
-    fn a_folder_holds_one_graphs_output() {
-        let conn = conn();
-        insert(&conn, &filed(GraphStatus::Draft, "people")).unwrap();
-        insert(&conn, &filed(GraphStatus::Draft, "people")).unwrap();
+    #[tokio::test]
+    async fn a_folder_holds_one_graphs_output() {
+        let mut conn = conn().await;
+        insert(&mut conn, &may(), &filed(GraphStatus::Draft, "people"))
+            .await
+            .unwrap();
+        insert(&mut conn, &may(), &filed(GraphStatus::Draft, "people"))
+            .await
+            .unwrap();
         let first = filed(GraphStatus::Idle, "people");
-        insert(&conn, &first).unwrap();
+        insert(&mut conn, &may(), &first).await.unwrap();
 
         let second = filed(GraphStatus::Idle, "people");
         assert!(matches!(
-            insert(&conn, &second),
-            Err(DbError::FolderTaken(_))
+            refused(&mut conn, async |c| insert(c, &may(), &second).await).await,
+            DbError::FolderTaken(_)
         ));
-        insert(&conn, &filed(GraphStatus::Idle, "orders")).unwrap();
+        insert(&mut conn, &may(), &filed(GraphStatus::Idle, "orders"))
+            .await
+            .unwrap();
 
-        delete(&conn, &first.id).unwrap();
-        insert(&conn, &second).unwrap();
+        delete(&mut conn, Authorized::new(&first)).await.unwrap();
+        insert(&mut conn, &may(), &second).await.unwrap();
     }
 
     /// Only a draft goes without a folder, and it cannot leave draft without one.
-    #[test]
-    fn only_a_draft_goes_without_a_folder() {
-        let conn = conn();
+    #[tokio::test]
+    async fn only_a_draft_goes_without_a_folder() {
+        let mut conn = conn().await;
         let mut idle = graph("u-1");
         idle.status = GraphStatus::Idle;
-        assert!(matches!(insert(&conn, &idle), Err(DbError::Invalid(_))));
+        assert!(matches!(
+            refused(&mut conn, async |c| insert(c, &may(), &idle).await).await,
+            DbError::Invalid(_)
+        ));
 
         let draft = graph("u-1");
-        insert(&conn, &draft).unwrap();
+        insert(&mut conn, &may(), &draft).await.unwrap();
         let promoted = Graph {
             status: GraphStatus::Idle,
             ..draft.clone()
         };
         assert!(matches!(
-            write(&conn, &promoted, &draft),
+            write(&mut conn, &promoted, &draft).await,
             Err(DbError::Invalid(_))
         ));
     }
 
     /// A program's documents are read back as written, replaced whole by a
     /// write, and gone once the write holds none.
-    #[test]
-    fn a_programs_documents_are_kept_beside_it() {
-        let conn = conn();
+    #[tokio::test]
+    async fn a_programs_documents_are_kept_beside_it() {
+        let mut conn = conn().await;
         let mut draft = graph("u-1");
         draft.documents = [("types.shexj".to_string(), "{}".to_string())].into();
-        insert(&conn, &draft).unwrap();
+        insert(&mut conn, &may(), &draft).await.unwrap();
         assert_eq!(
-            get(&conn, &draft.id).unwrap().unwrap().documents,
+            get(&mut conn, &draft.id).await.unwrap().unwrap().documents,
             draft.documents
         );
 
         let mut edited = draft.clone();
         edited.documents = [("other.shexj".to_string(), "[]".to_string())].into();
-        assert!(write(&conn, &edited, &draft).unwrap());
+        assert!(write(&mut conn, &edited, &draft).await.unwrap());
         assert_eq!(
-            get(&conn, &draft.id).unwrap().unwrap().documents,
+            get(&mut conn, &draft.id).await.unwrap().unwrap().documents,
             edited.documents
         );
 
         let mut emptied = edited.clone();
         emptied.documents.clear();
-        assert!(write(&conn, &emptied, &edited).unwrap());
-        assert!(get(&conn, &draft.id).unwrap().unwrap().documents.is_empty());
-        let rows: i64 = conn
-            .query_row("SELECT count(*) FROM graph_documents", [], |r| r.get(0))
-            .unwrap();
+        assert!(write(&mut conn, &emptied, &edited).await.unwrap());
+        assert!(
+            get(&mut conn, &draft.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .documents
+                .is_empty()
+        );
+        let rows: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM graphs WHERE documents IS NOT NULL")
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
         assert_eq!(rows, 0);
     }
 
     /// A row that does not decode is an error, not a graph with defaults filled in.
-    #[test]
-    fn a_corrupt_row_is_an_error_not_a_default() {
-        let conn = conn();
+    #[tokio::test]
+    async fn a_corrupt_row_is_an_error_not_a_default() {
+        let mut conn = conn().await;
         let stored = filed(GraphStatus::Draft, "people");
-        insert(&conn, &stored).unwrap();
-        conn.execute("UPDATE graphs SET status = 'exploded'", [])
+        insert(&mut conn, &may(), &stored).await.unwrap();
+        sqlx::query("UPDATE graphs SET status = 'exploded'")
+            .execute(&mut *conn)
+            .await
             .unwrap();
 
-        assert!(get(&conn, &stored.id).is_err());
-        assert!(list(&conn).is_err());
-
-        assert!(
-            conn.execute(
-                "UPDATE graphs SET status = 'draft', problem = 'not json'",
-                []
-            )
-            .is_err(),
-            "a problem that is not JSON is never stored"
-        );
+        assert!(get(&mut conn, &stored.id).await.is_err());
+        assert!(list(&mut conn).await.is_err());
     }
 
-    fn at(graph: &Graph, conn: &Connection) -> Graph {
-        get(conn, &graph.id).unwrap().unwrap()
+    async fn at(graph: &Graph, conn: &mut Tx) -> Graph {
+        get(conn, &graph.id).await.unwrap().unwrap()
     }
 
-    #[test]
-    fn only_a_run_no_runner_holds_is_swept_to_failed_as_abandoned() {
-        let conn = conn();
+    #[tokio::test]
+    async fn only_a_run_no_runner_holds_is_swept_to_failed_as_abandoned() {
+        let mut conn = conn().await;
         let now = jiff::Timestamp::now();
         let ago = |s: i64| {
             (now - jiff::SignedDuration::from_secs(s))
@@ -421,49 +466,68 @@ mod tests {
         done.heartbeat_at = Some(ago(3600));
         let draft = graph("u-1");
         for j in [&stale, &alive, &waiting, &done, &draft] {
-            insert(&conn, j).unwrap();
+            insert(&mut conn, &may(), j).await.unwrap();
         }
 
-        assert_eq!(sweep(&conn, now).unwrap(), 1);
+        assert_eq!(sweep(&mut conn, now).await.unwrap(), 1);
 
-        let read = at(&stale, &conn);
+        let read = at(&stale, &mut conn).await;
         assert_eq!(read.status, GraphStatus::Failed);
         assert_eq!(read.problem.as_ref().unwrap()["code"], "graph/abandoned");
         assert!(read.completed_at.is_some());
-        assert_eq!(at(&alive, &conn).status, GraphStatus::Running);
-        assert_eq!(at(&waiting, &conn).status, GraphStatus::Idle, "idle waits");
-        assert_eq!(at(&done, &conn).status, GraphStatus::Completed);
-        assert_eq!(at(&draft, &conn).status, GraphStatus::Draft);
-        assert_eq!(sweep(&conn, now).unwrap(), 0, "a swept graph is swept once");
+        assert_eq!(at(&alive, &mut conn).await.status, GraphStatus::Running);
+        assert_eq!(
+            at(&waiting, &mut conn).await.status,
+            GraphStatus::Idle,
+            "idle waits"
+        );
+        assert_eq!(at(&done, &mut conn).await.status, GraphStatus::Completed);
+        assert_eq!(at(&draft, &mut conn).await.status, GraphStatus::Draft);
+        assert_eq!(
+            sweep(&mut conn, now).await.unwrap(),
+            0,
+            "a swept graph is swept once"
+        );
     }
 
     /// Two moves made from one reading: the first lands, the second finds the
     /// row moved on and writes nothing.
-    #[test]
-    fn a_write_lands_only_on_the_row_it_read() {
-        let conn = conn();
+    #[tokio::test]
+    async fn a_write_lands_only_on_the_row_it_read() {
+        let mut conn = conn().await;
         let idle = filed(GraphStatus::Idle, "people");
-        insert(&conn, &idle).unwrap();
+        insert(&mut conn, &may(), &idle).await.unwrap();
         let mut mine = idle.clone();
         mine.run(actor("u-1")).unwrap();
         let mut theirs = idle.clone();
         theirs.run(actor("u-2")).unwrap();
 
-        assert!(write(&conn, &mine, &idle).unwrap());
-        assert!(!write(&conn, &theirs, &idle).unwrap());
-        assert_eq!(at(&idle, &conn).runner, Some(actor("u-1")));
+        assert!(write(&mut conn, &mine, &idle).await.unwrap());
+        assert!(!write(&mut conn, &theirs, &idle).await.unwrap());
+        assert_eq!(at(&idle, &mut conn).await.runner, Some(actor("u-1")));
     }
 
-    #[test]
-    fn the_runner_alone_renews_and_hears_a_stop() {
-        let conn = conn();
+    #[tokio::test]
+    async fn the_runner_alone_renews_and_hears_a_stop() {
+        let mut conn = conn().await;
         let now = jiff::Timestamp::now();
         let running = filed(GraphStatus::Running, "people");
-        insert(&conn, &running).unwrap();
-        assert_eq!(renew(&conn, &running.id, "u-1", now).unwrap(), Some(false));
-        assert_eq!(renew(&conn, &running.id, "u-2", now).unwrap(), None);
-        conn.execute("UPDATE graphs SET cancel_requested = 1", [])
+        insert(&mut conn, &may(), &running).await.unwrap();
+        assert_eq!(
+            renew(&mut conn, &running.id, "u-1", now).await.unwrap(),
+            Some(false)
+        );
+        assert_eq!(
+            renew(&mut conn, &running.id, "u-2", now).await.unwrap(),
+            None
+        );
+        sqlx::query("UPDATE graphs SET cancel_requested = true")
+            .execute(&mut *conn)
+            .await
             .unwrap();
-        assert_eq!(renew(&conn, &running.id, "u-1", now).unwrap(), Some(true));
+        assert_eq!(
+            renew(&mut conn, &running.id, "u-1", now).await.unwrap(),
+            Some(true)
+        );
     }
 }

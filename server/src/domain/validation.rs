@@ -7,10 +7,13 @@ use super::Actor;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Operation {
-    /// Listed under a storage URL.
+    /// Listed under an external location.
     List,
-    /// Wrote an object under a sink.
+    /// Wrote an object under an external location.
     Write,
+    /// Acted as a storage credential: the role assumed, the app signed into,
+    /// the service account impersonated.
+    Assume,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -29,7 +32,7 @@ pub struct Check {
     pub message: Option<String>,
 }
 
-/// One probe of a credential or a connection, check by check.
+/// One test of a storage credential or an external location, check by check.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ValidationReport {
     pub at: String,

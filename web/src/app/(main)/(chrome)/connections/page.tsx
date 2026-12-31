@@ -26,8 +26,8 @@ const CHANGES = ["/v1/connections"] as const;
  */
 export default function ConnectionsPage() {
   const { can } = useSession();
-  const editor = can("editor");
-  const admin = can("admin");
+  const member = can("member");
+  const owner = can("owner");
   const router = useRouter();
   const [deleting, setDeleting] = useState<Connection | null>(null);
 
@@ -79,16 +79,16 @@ export default function ConnectionsPage() {
       createdByColumn(),
       actionsColumn<Connection>({
         label: (row) => `Actions for ${row.original.name}`,
-        // A reader is offered nothing here. An editor tests any connection — testing operates it,
+        // A guest is offered nothing here. A member tests any connection — testing operates it,
         // as on a seeded one — and is shown Delete disabled, with who may, on one they do not manage.
         menu: (row) =>
           row.original.target.direction === "sink" ? (
-            admin ? (
+            owner ? (
               <MenuItem onSelect={() => router.push(`${WORKSPACE_SETTINGS}/general`)} value="storage">
                 Edit in Settings › General
               </MenuItem>
             ) : null
-          ) : editor ? (
+          ) : member ? (
             <>
               <BlockedMenuItem
                 onSelect={() => validate({ params: { path: { name: row.original.name } } })}
@@ -109,7 +109,7 @@ export default function ConnectionsPage() {
           ) : null,
       }),
     ],
-    [admin, editor, router, validate],
+    [owner, member, router, validate],
   );
 
   return (
@@ -117,7 +117,7 @@ export default function ConnectionsPage() {
       <SectionBody className="overflow-hidden" scale="page">
         <ResourceList
           columns={columns}
-          create={editor ? { label: "Create connection", href: "/connections/new" } : undefined}
+          create={member ? { label: "Create connection", href: "/connections/new" } : undefined}
           empty={{
             icon: <Database />,
             title: "No connections",

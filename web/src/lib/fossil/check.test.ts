@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { UIMessageChunk } from "ai";
 import { scriptedModel } from "@kanzo-tech/ai/testing";
-import { assistantTransport } from "@/app/(main)/(chrome)/(editor)/graphs/new/_parts/assistant/tasks/agent";
+import { assistantTransport } from "@/app/(main)/(chrome)/(member)/graphs/new/_parts/assistant/tasks/agent";
 
 import { check, checkOn } from "./check";
 

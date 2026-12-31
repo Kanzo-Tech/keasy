@@ -1,4 +1,4 @@
-# The least that renders: one organization, no edge, no Ingress.
+# The least that renders: the server and the web, no edge, no Ingress.
 domain: keasy.example.com
 keycloak:
   url: https://auth.example.com
@@ -6,6 +6,7 @@ authProxy:
   enabled: false
 server:
   storageUrl: http://storage:8090
-organizations:
-  acme:
-    secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+  secretKey: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+database:
+  url: postgres://keasy_app:app@postgres:5432/keasy
+  migratorUrl: postgres://keasy_migrator:migrator@postgres:5432/keasy

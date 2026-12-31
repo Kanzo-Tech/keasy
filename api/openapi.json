@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Keasy API",
-    "description": "Keasy host: identity, connections, vended credentials and the graph record",
+    "description": "Keasy host: identity, external locations, vended credentials and the graph record",
     "license": {
       "name": ""
     },
@@ -107,7 +107,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "member"
             ]
           }
         ]
@@ -135,7 +135,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "member"
             ]
           }
         ]
@@ -144,7 +144,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "An admin connects an endpoint; every member may pick its models.",
+        "summary": "An Owner connects an endpoint; every member may pick its models.",
         "operationId": "create_ai_connection",
         "requestBody": {
           "content": {
@@ -181,7 +181,7 @@
         "security": [
           {
             "bearer": [
-              "admin"
+              "owner"
             ]
           }
         ]
@@ -192,7 +192,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "An admin changes a connection; left out, its key is kept.",
+        "summary": "An Owner changes a connection; left out, its key is kept.",
         "operationId": "update_ai_connection",
         "parameters": [
           {
@@ -250,7 +250,7 @@
         "security": [
           {
             "bearer": [
-              "admin"
+              "owner"
             ]
           }
         ]
@@ -259,7 +259,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "An admin removes a connection; a member who had picked one of its models\nis offered the rest.",
+        "summary": "An Owner removes a connection; a member who had picked one of its models\nis offered the rest.",
         "operationId": "delete_ai_connection",
         "parameters": [
           {
@@ -290,7 +290,7 @@
         "security": [
           {
             "bearer": [
-              "admin"
+              "owner"
             ]
           }
         ]
@@ -301,7 +301,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "An admin sets how many rows of each query a model reads, whichever model.",
+        "summary": "An Owner sets how many rows of each query a model reads, whichever model.",
         "operationId": "set_ai_rows",
         "requestBody": {
           "content": {
@@ -331,7 +331,7 @@
         "security": [
           {
             "bearer": [
-              "admin"
+              "owner"
             ]
           }
         ]
@@ -345,7 +345,7 @@
         "operationId": "get_branding",
         "responses": {
           "200": {
-            "description": "This instance's declared look",
+            "description": "The addressed workspace's declared look",
             "content": {
               "application/json": {
                 "schema": {
@@ -353,516 +353,20 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The request names no workspace (`workspace/unaddressed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
           {}
-        ]
-      }
-    },
-    "/v1/connections": {
-      "get": {
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "list_connections",
-        "responses": {
-          "200": {
-            "description": "The connections",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ConnectionView"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "reader"
-            ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "create_connection",
-        "parameters": [
-          {
-            "name": "dry_run",
-            "in": "query",
-            "description": "Check and probe the connection as a create would, answer the same, and\nstore nothing — Kubernetes' `dryRun`.",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateConnectionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "`dry_run`: the connection as it would be stored, with the probe's report; nothing is stored",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionView"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Validated and stored",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a storage URL, or one outside the deployment's storage (`store/undeclared`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A sink by anyone but an admin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A connection of that name, or a second sink",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The connection did not validate",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The store did not answer the probe in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "editor"
-            ]
-          }
-        ]
-      }
-    },
-    "/v1/connections/{name}": {
-      "get": {
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "get_connection",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "description": "Connection name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The connection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionView"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such connection",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "reader"
-            ]
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "delete_connection",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "description": "Connection name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "403": {
-            "description": "Neither its owner nor an admin; the sink, anyone but an admin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such connection",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Graphs wrote their output to it; `dependents` names them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "editor"
-            ]
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "update_connection",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "description": "Connection name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateConnectionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Validated again and stored",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a storage URL, or one outside the deployment's storage (`store/undeclared`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Neither its owner nor an admin; the sink, anyone but an admin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such connection",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The connection did not validate",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The store did not answer the probe in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "editor"
-            ]
-          }
-        ]
-      }
-    },
-    "/v1/connections/{name}/files": {
-      "get": {
-        "tags": [
-          "Connections"
-        ],
-        "summary": "What lies under a source is used, not read: an editor lists it, as an\neditor is vended a credential to read it. A reader reads curated outputs.",
-        "operationId": "list_connection_files",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "description": "Connection name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "prefix",
-            "in": "query",
-            "description": "A folder under the connection's prefix (`dynamic/`, `a/b`), to list\nonly what is under it. No `.` or `..` segments.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "At most this many objects: 1000 when left out, and never more.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The first `limit` objects under the connection's prefix, or under `prefix` within it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileListing"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a storage source, or a prefix that leaves it (`data.field`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such connection",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The store refused the listing",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The store did not answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "editor"
-            ]
-          }
-        ]
-      }
-    },
-    "/v1/connections/{name}/validate": {
-      "post": {
-        "tags": [
-          "Connections"
-        ],
-        "summary": "LIST a source, WRITE under the sink, with what the storage service vends to\nthe caller. Any editor tests a source,\nan admin the sink: testing operates a connection, it does not change it, so\nwho asked is kept on the report and never as who updated the connection.",
-        "operationId": "validate_connection",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "description": "Connection name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The probe's report, stored with the connection and naming who asked for it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationReport"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The sink, tested by anyone but an admin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such connection",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "The store did not answer the probe in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "editor"
-            ]
-          }
         ]
       }
     },
@@ -908,7 +412,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "member"
             ]
           }
         ]
@@ -972,7 +476,7 @@
             }
           },
           "403": {
-            "description": "Neither its owner nor an admin (`rbac/forbidden`)",
+            "description": "Neither its owner nor an Owner (`rbac/forbidden`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1005,7 +509,1028 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/credentials": {
+      "get": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "list_credentials",
+        "responses": {
+          "200": {
+            "description": "The storage credentials, with how many external locations use each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "summary": "Unity Catalog's order: create, put the external ID in the trust policy,\nthen Validate. A credential is not tested when it is created, because the\ncloud cannot trust keasy before the external ID exists.",
+        "operationId": "create_credential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored, untested; an AWS role's `external_id` is generated and returned, for its trust policy. `validate` next",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field missing or misspelled, or not exactly one cloud",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A credential of that name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/credentials/{name}": {
+      "get": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "get_credential",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Storage credential name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The storage credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such storage credential",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "delete_credential",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Storage credential name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "No such storage credential",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "External locations use it; `dependents` names them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "update_credential",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Storage credential name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored, untested again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field missing or misspelled, or another cloud than its locations'",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such storage credential",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/credentials/{name}/validate": {
+      "post": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "validate_credential",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Storage credential name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether keasy can act as it: the role assumed, the app signed into, the service account impersonated. Stored with the credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such storage credential",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The storage service did not answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/external-locations": {
+      "get": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "list_external_locations",
+        "responses": {
+          "200": {
+            "description": "The external locations, each with what the caller may do to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalLocationView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "create_external_location",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "Check and test the location as a create would, answer the same, and\nstore nothing — Kubernetes' `dryRun`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExternalLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`dry_run`: the location as it would be stored, with its test's report; nothing is stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalLocationView"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Tested and stored, with READ FILES for the workspace's Members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalLocationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a storage URL, no such credential, or a URL outside the credential's cloud (`store/undeclared`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Anyone but an Owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A location of that name, or one it overlaps (`location/overlaps`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The location did not pass its test",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The store did not answer the test in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/external-locations/{name}": {
+      "get": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "get_external_location",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The external location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalLocationView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "delete_external_location",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, with its grants"
+          },
+          "403": {
+            "description": "Neither its owner nor an Owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The managed storage, or graphs wrote their output under it; `dependents` names them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "update_external_location",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExternalLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Tested again and stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalLocationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a storage URL, no such credential, or a URL outside the credential's cloud (`store/undeclared`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither its owner nor an Owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The location did not pass its test",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The store did not answer the test in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/external-locations/{name}/files": {
+      "get": {
+        "tags": [
+          "External locations"
+        ],
+        "summary": "What lies under a location is listed by whoever holds READ FILES on it, as\nthey are vended a credential to read it.",
+        "operationId": "list_files",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "description": "A folder under the location (`dynamic/`, `a/b`), to list only what is\nunder it. No `.` or `..` segments.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many objects: 1000 when left out, and never more.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The first `limit` objects under the location, or under `prefix` within it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileListing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A prefix that leaves the location (`data.field`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No READ FILES on it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The store refused the listing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The store did not answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/external-locations/{name}/permissions": {
+      "get": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "get_permissions",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who holds READ FILES and WRITE FILES on it; an Owner holds both and is not listed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Permissions"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "update_permissions",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePermissionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The grants, as they stand after the changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Permissions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "WRITE FILES on a read-only location, or a person the workspace has never seen",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither its owner nor an Owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/external-locations/{name}/test": {
+      "post": {
+        "tags": [
+          "External locations"
+        ],
+        "summary": "Unity Catalog's Test connection, with what the storage service vends to\nthe caller. Testing does not change the location, so who asked is kept on\nthe report and never as who updated it.",
+        "operationId": "test_external_location",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "External location name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The test's report: LIST, and WRITE unless read-only. Stored with the location, naming who asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither its owner nor an Owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such external location",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The store did not answer the test in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/grants": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "The Owner's view across graphs: who holds what beyond the default, for\nMembers and guests alike, or for guests alone.",
+        "operationId": "list_grants",
+        "parameters": [
+          {
+            "name": "external",
+            "in": "query",
+            "description": "Only people outside the workspace.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every grant in the workspace, by person and graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonGrants"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/grants/{sub}": {
+      "delete": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "The Owner takes someone off every graph at once.",
+        "operationId": "delete_grants",
+        "parameters": [
+          {
+            "name": "sub",
+            "in": "path",
+            "description": "The person's Keycloak `sub`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every grant they held is gone"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
             ]
           }
         ]
@@ -1019,7 +1544,7 @@
         "operationId": "list_graphs",
         "responses": {
           "200": {
-            "description": "Every graph in the workspace",
+            "description": "Every graph in the workspace the caller may read: all of them for an Owner, or for a Member while the workspace gives Members Reader; a guest's are those shared with them",
             "content": {
               "application/json": {
                 "schema": {
@@ -1035,7 +1560,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "guest"
             ]
           }
         ]
@@ -1068,7 +1593,7 @@
             }
           },
           "400": {
-            "description": "The destination is not a sink, the name or folder is misspelled, or there is no such conversation (`data.field`)",
+            "description": "The name or folder is misspelled, or there is no such conversation (`data.field`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1086,12 +1611,22 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The workspace has no managed storage (`graph/no-managed-storage`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1139,7 +1674,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "guest"
             ]
           }
         ]
@@ -1165,7 +1700,7 @@
             "description": "Graph deleted"
           },
           "403": {
-            "description": "Neither its owner nor an admin (`rbac/forbidden`)",
+            "description": "Not a Writer of this graph (`rbac/forbidden`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1198,7 +1733,7 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1251,7 +1786,7 @@
             }
           },
           "403": {
-            "description": "Neither its owner nor an admin (`rbac/forbidden`)",
+            "description": "Not a Writer of this graph (`rbac/forbidden`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1284,7 +1819,65 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/graphs/{id}/access": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "operationId": "get_access",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Graph ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Everyone who may read the graph, with their role and why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphAccessView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The graph is not shared with the caller (`rbac/forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Graph not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
             ]
           }
         ]
@@ -1339,7 +1932,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "guest"
             ]
           }
         ]
@@ -1416,7 +2009,146 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/graphs/{id}/grants/{sub}": {
+      "put": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "A Writer shares the graph: a Member, as Reader or Writer above the\nworkspace's default; someone outside, as Reader only, and only while the\nOwner allows outside collaborators.",
+        "operationId": "put_grant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Graph ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sub",
+            "in": "path",
+            "description": "The person's Keycloak `sub`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Granted, replacing what they held"
+          },
+          "400": {
+            "description": "Writer, or `none`, to someone outside the workspace (`data.field` is `role`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a Writer of the graph, or someone outside the workspace while the Owner allows no outside collaborators (`rbac/forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Graph not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Access"
+        ],
+        "operationId": "delete_grant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Graph ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sub",
+            "in": "path",
+            "description": "The person's Keycloak `sub`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Their grant is gone, if they had one"
+          },
+          "403": {
+            "description": "Not a Writer of the graph (`rbac/forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Graph not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
             ]
           }
         ]
@@ -1471,7 +2203,7 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "guest"
             ]
           }
         ]
@@ -1558,7 +2290,7 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1627,7 +2359,7 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1716,7 +2448,7 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1752,7 +2484,7 @@
             }
           },
           "403": {
-            "description": "Neither its runner, its owner nor an admin (`rbac/forbidden`)",
+            "description": "Neither its runner nor a Writer of this graph (`rbac/forbidden`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1785,7 +2517,7 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
             ]
           }
         ]
@@ -1841,7 +2573,7 @@
             }
           },
           "403": {
-            "description": "Neither its owner nor an admin (`rbac/forbidden`)",
+            "description": "Not a Writer of this graph (`rbac/forbidden`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1874,7 +2606,89 @@
         "security": [
           {
             "bearer": [
-              "editor"
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/managed-storage": {
+      "get": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "get_managed_storage",
+        "responses": {
+          "200": {
+            "description": "The managed storage: a read-write external location, a path within it, and the prefix graphs land under",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedStorage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The workspace has none set (`graph/no-managed-storage`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "External locations"
+        ],
+        "operationId": "put_managed_storage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagedStorage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored. Graphs created from now on land under it; those before stay where they are",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedStorage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such external location, a read-only one, or a path that is misspelled (`data.field`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
             ]
           }
         ]
@@ -1885,7 +2699,7 @@
         "tags": [
           "Storage"
         ],
-        "summary": "Vend a credential over `scope` for `access`. Anyone in the workspace reads a\ncompleted graph's dataset. An editor reads a source connection — Unity\nCatalog's temporary path credentials over an external location — to build\na graph, and writes files into one that accepts uploads; they write a graph's dataset\nwhile it runs, if they are its runner.\nThe credential is vended to the caller: their token goes with the ask.",
+        "summary": "Vend a credential over `scope` for `access`. Whoever may read a graph — a\nguest it was shared with included — reads its dataset once it completed. A\nmember holding READ FILES on an external location reads it — Unity\nCatalog's temporary path credentials — to build a graph, and one holding\nWRITE FILES writes files into it; a graph's Writer writes its dataset while\nit runs, if they are its runner.\nThe credential is vended to the caller: their token goes with the ask.",
         "operationId": "vend",
         "requestBody": {
           "content": {
@@ -1909,7 +2723,7 @@
             }
           },
           "400": {
-            "description": "Not a storage source, a write to a source that does not accept uploads, or a location outside the deployment's storage (`store/undeclared`)",
+            "description": "A URL its credential cannot open (`store/undeclared`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1919,7 +2733,7 @@
             }
           },
           "403": {
-            "description": "A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner",
+            "description": "An external location read without READ FILES or written without WRITE FILES; a graph not shared with the caller, or written by anyone but its runner",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1929,7 +2743,7 @@
             }
           },
           "404": {
-            "description": "No such connection, or no such graph",
+            "description": "No such external location, or no such graph",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1972,7 +2786,44 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "guest"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/storage-identity": {
+      "get": {
+        "tags": [
+          "Storage credentials"
+        ],
+        "operationId": "storage_identity",
+        "responses": {
+          "200": {
+            "description": "keasy's identity in each cloud it has one in: what a credential's trust names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageIdentity"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The storage service refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
             ]
           }
         ]
@@ -2000,7 +2851,82 @@
         "security": [
           {
             "bearer": [
-              "reader"
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/workspace": {
+      "get": {
+        "tags": [
+          "Workspace"
+        ],
+        "operationId": "get_workspace",
+        "responses": {
+          "200": {
+            "description": "The workspace the request addresses, with the caller's role and its settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "member"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/workspace/settings": {
+      "put": {
+        "tags": [
+          "Workspace"
+        ],
+        "summary": "The Owner replaces the workspace's settings whole: what a Member holds on a\ngraph nobody shared with them, whether Members create graphs, whether a\ngraph may be shared outside the workspace, and whether Members bring their\nown AI keys.",
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored, whole",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field missing, unknown or misspelled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "owner"
             ]
           }
         ]
@@ -2016,6 +2942,49 @@
           "read",
           "write"
         ]
+      },
+      "AccessCan": {
+        "type": "object",
+        "description": "What the caller may do on the Access page.",
+        "required": [
+          "share",
+          "share_outside"
+        ],
+        "properties": {
+          "share": {
+            "type": "boolean",
+            "description": "Give and take grants on the graph: a Writer's."
+          },
+          "share_outside": {
+            "type": "boolean",
+            "description": "Share it with someone outside the workspace: a Writer's, while the\nOwner allows outside collaborators."
+          }
+        }
+      },
+      "AccessEntry": {
+        "type": "object",
+        "description": "One person's role on the graph, and where it comes from.",
+        "required": [
+          "principal",
+          "role",
+          "because",
+          "external"
+        ],
+        "properties": {
+          "because": {
+            "$ref": "#/components/schemas/Because"
+          },
+          "external": {
+            "type": "boolean",
+            "description": "Outside the workspace: a guest."
+          },
+          "principal": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "role": {
+            "$ref": "#/components/schemas/GraphAccess"
+          }
+        }
       },
       "Actor": {
         "type": "object",
@@ -2143,9 +3112,96 @@
           }
         }
       },
+      "AwsPrincipal": {
+        "type": "object",
+        "required": [
+          "principal_arn"
+        ],
+        "properties": {
+          "principal_arn": {
+            "type": "string"
+          }
+        }
+      },
+      "AwsRole": {
+        "type": "object",
+        "description": "An IAM role whose trust policy names keasy's principal and `external_id`.",
+        "required": [
+          "role_arn"
+        ],
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "The region the credential's buckets are in."
+          },
+          "role_arn": {
+            "type": "string"
+          },
+          "s3_endpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sts_endpoint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An S3-compatible store's STS and S3 endpoints (MinIO, SeaweedFS);\nAWS's own when absent."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AzureApp": {
+        "type": "object",
+        "description": "An app registration in the workspace's tenant, with a federated credential\nthat trusts keasy's identity.",
+        "required": [
+          "tenant_id",
+          "client_id"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AzureFederation": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "subject",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
+      "Because": {
+        "type": "string",
+        "description": "Where someone's role on a graph comes from.",
+        "enum": [
+          "owner",
+          "workspace_owner",
+          "default",
+          "grant"
+        ]
+      },
       "Branding": {
         "type": "object",
-        "description": "How this instance looks, as its deployment declares it (`KEASY_BRANDING_FILE`).\nPublic: the web reads it to render the login page and the first paint,\nbefore anyone has signed in.",
+        "description": "How a workspace looks, as the deployment declares it (`KEASY_BRANDING_FILE`)\nfor every workspace it serves. Public: the web reads it to render the login\npage and the first paint, before anyone has signed in. The look becomes each\nworkspace's own with its Settings (#229); until then one file serves all.",
         "required": [
           "name",
           "organization",
@@ -2180,11 +3236,11 @@
           },
           "name": {
             "type": "string",
-            "description": "This instance's display name (`KEASY_WORKSPACE_NAME`)."
+            "description": "The workspace's display name: its alias, until the organization's own\nname reaches keasy (the members API, #223)."
           },
           "organization": {
             "type": "string",
-            "description": "The Keycloak organization this instance serves, by alias\n(`KEASY_ORG_ALIAS`): which entry of a session's organizations is this one."
+            "description": "The Keycloak organization the request addresses, by alias: which entry\nof a session's organizations is this one."
           },
           "theme_css": {
             "type": [
@@ -2206,7 +3262,7 @@
         "properties": {
           "manage": {
             "type": "boolean",
-            "description": "Change, rename or delete it; a graph's rules and dashboard."
+            "description": "Change, rename or delete it; a graph's rules, dashboard and who it is shared with."
           },
           "operate": {
             "type": "boolean",
@@ -2271,46 +3327,13 @@
           }
         }
       },
-      "ConnectionView": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Provenance"
-          },
-          {
-            "type": "object",
-            "required": [
-              "name",
-              "target",
-              "owner",
-              "can"
-            ],
-            "properties": {
-              "can": {
-                "$ref": "#/components/schemas/Can",
-                "description": "What the caller may do to it: test it (any editor; the sink, an admin),\nand manage it (its owner or an admin; the sink, an admin)."
-              },
-              "name": {
-                "type": "string"
-              },
-              "owner": {
-                "$ref": "#/components/schemas/Actor",
-                "description": "Who owns it: its creator, or the workspace for what the instance\ndeclares. Its owner or an admin manages it; the sink is an admin's."
-              },
-              "target": {
-                "$ref": "#/components/schemas/StorageTarget"
-              },
-              "validation": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ValidationReport"
-                  }
-                ]
-              }
-            }
-          }
+      "Cloud": {
+        "type": "string",
+        "description": "Which cloud a credential is an identity in.",
+        "enum": [
+          "aws",
+          "azure",
+          "gcp"
         ]
       },
       "Conversation": {
@@ -2349,27 +3372,66 @@
         ],
         "description": "The assistant's conversation, as the web stored it: its messages, opaque to\nkeasy — the web strips every row of anyone's data out of them before they\nare sent (`web/src/lib/assistant-conversation.ts`, `toStored`), and keasy\nstores the array and hands it back, never reading an element of it."
       },
-      "CreateConnectionRequest": {
+      "CreateCredentialRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Identity",
+            "description": "Exactly one of `aws`, `azure`, `gcp`."
+          },
+          {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "$ref": "#/components/schemas/ResourceName"
+              }
+            }
+          }
+        ]
+      },
+      "CreateExternalLocationRequest": {
         "type": "object",
         "required": [
           "name",
-          "target"
+          "url",
+          "credential"
         ],
         "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credential": {
+            "type": "string",
+            "description": "The storage credential that reaches it, by name: in the same cloud."
+          },
           "name": {
             "$ref": "#/components/schemas/ResourceName",
-            "description": "What programs write after `@`, and the connection's key."
+            "description": "What programs write after `@`, and the location's key."
           },
-          "target": {
-            "$ref": "#/components/schemas/StorageTarget"
+          "read_only": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "`s3://bucket/prefix/`, `abfss://container@account.dfs.core.windows.net/prefix/`\nor `gs://bucket/prefix/`."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CreateGraphRequest": {
         "type": "object",
-        "required": [
-          "sink_connection"
-        ],
         "properties": {
           "conversation": {
             "type": [
@@ -2395,7 +3457,7 @@
               },
               {
                 "$ref": "#/components/schemas/GraphFolder",
-                "description": "The folder under the sink the output lands in. A draft may leave it\nout; it needs one, no other graph's, to be submitted."
+                "description": "The folder under the managed storage the output lands in. A draft may\nleave it out; it needs one, no other graph's, to be submitted."
               }
             ]
           },
@@ -2426,12 +3488,60 @@
               "null"
             ],
             "description": "The program it runs. A graph has this or `import`, never both."
-          },
-          "sink_connection": {
-            "type": "string",
-            "description": "Where the output lands: the sink connection's name."
           }
         }
+      },
+      "CredentialView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Identity"
+          },
+          {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "cloud",
+              "used_by",
+              "owner"
+            ],
+            "properties": {
+              "cloud": {
+                "$ref": "#/components/schemas/Cloud"
+              },
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "$ref": "#/components/schemas/Actor"
+              },
+              "used_by": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many external locations name it."
+              },
+              "validation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ValidationReport"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A storage credential, as an Owner sees it. It holds no key: the identity\nis a role, an app registration or a service account the workspace's cloud\ntrusts keasy as."
       },
       "Dashboard": {
         "allOf": [
@@ -2457,14 +3567,6 @@
         ],
         "description": "A graph's saved dashboard. `spec` is the dashboard the web's BI kit\nserialises (`DashboardSpec`): keasy stores it and hands it back, and never\nreads a field of it."
       },
-      "Direction": {
-        "type": "string",
-        "description": "A source is read through `@name/…`; the one sink is where graph output lands.",
-        "enum": [
-          "source",
-          "sink"
-        ]
-      },
       "DraftEdits": {
         "type": "object",
         "description": "Edits to a draft: as it is written (PATCH), and as it is submitted.",
@@ -2489,7 +3591,7 @@
               },
               {
                 "$ref": "#/components/schemas/GraphFolder",
-                "description": "The draft's folder under the sink, spelled as on create. Submitting\nneeds one, unless the draft holds one already."
+                "description": "The draft's folder under the managed storage, spelled as on create. Submitting\nneeds one, unless the draft holds one already."
               }
             ]
           },
@@ -2523,9 +3625,76 @@
           }
         }
       },
+      "ExternalLocationView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "url",
+              "credential",
+              "read_only",
+              "managed",
+              "owner",
+              "can"
+            ],
+            "properties": {
+              "can": {
+                "$ref": "#/components/schemas/LocationCan",
+                "description": "What the caller may do: read files, write files, and manage it (edit,\ntest, delete, grant)."
+              },
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "credential": {
+                "type": "string",
+                "description": "The storage credential that reaches it, by name."
+              },
+              "managed": {
+                "type": "boolean",
+                "description": "Whether it is the workspace's managed storage, where graphs land."
+              },
+              "name": {
+                "type": "string",
+                "description": "What programs write after `@`, and the location's key."
+              },
+              "owner": {
+                "$ref": "#/components/schemas/Actor",
+                "description": "Who owns it: its creator, or the workspace for what it starts with."
+              },
+              "read_only": {
+                "type": "boolean",
+                "description": "Unity Catalog's read-only location: nobody writes files under it."
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The prefix: `s3://bucket/prefix/`,\n`abfss://container@account.dfs.core.windows.net/prefix/` or\n`gs://bucket/prefix/`, canonical."
+              },
+              "validation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ValidationReport"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A path in object storage and the credential that reaches it: what a\nprogram reads as `@name/…`, and where files are uploaded."
+      },
       "FileEntry": {
         "type": "object",
-        "description": "One object under a connection's prefix.",
+        "description": "One object under a location.",
         "required": [
           "path",
           "size"
@@ -2543,7 +3712,7 @@
       },
       "FileListing": {
         "type": "object",
-        "description": "The objects under a connection's prefix, the first `limit` of them.",
+        "description": "The objects under a location, the first `limit` of them.",
         "required": [
           "files",
           "truncated"
@@ -2561,6 +3730,60 @@
           }
         }
       },
+      "GcpServiceAccount": {
+        "type": "object",
+        "description": "A service account keasy's identity may impersonate.",
+        "required": [
+          "service_account"
+        ],
+        "properties": {
+          "service_account": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GrantRequest": {
+        "type": "object",
+        "description": "A grant asked for.",
+        "required": [
+          "role",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What to call them until their own token says: the name the members API\ngave. Kept only for someone the workspace has not seen."
+          },
+          "role": {
+            "$ref": "#/components/schemas/GraphAccess",
+            "description": "`reader` or `writer`; `writer` only to a member."
+          }
+        },
+        "additionalProperties": false
+      },
+      "GrantedGraph": {
+        "type": "object",
+        "description": "One graph a person holds a grant on.",
+        "required": [
+          "id",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/GraphAccess"
+          }
+        }
+      },
       "Graph": {
         "allOf": [
           {
@@ -2574,12 +3797,17 @@
               "status",
               "owner",
               "can",
-              "sink_connection"
+              "access",
+              "location"
             ],
             "properties": {
+              "access": {
+                "$ref": "#/components/schemas/GraphAccess",
+                "description": "The caller's role on it: Writer or Reader, as `Caller::access` works it\nout from the workspace role, the default access and their grant."
+              },
               "can": {
                 "$ref": "#/components/schemas/Can",
-                "description": "What the caller may do to it: run it (again) — any editor — and manage\nit — its owner or an admin. Worked out for each response: the\ninterface draws what this says and does not re-derive it."
+                "description": "What the caller may do to it: run it (again) and manage it, a Writer's\nboth. Worked out for each response: the interface draws what this says\nand does not re-derive it."
               },
               "can_stop": {
                 "type": "boolean",
@@ -2620,7 +3848,7 @@
                   },
                   {
                     "$ref": "#/components/schemas/GraphFolder",
-                    "description": "The folder under the sink the output lands in. A draft may not have one\nyet; every other graph does, and no two of them share one in a sink."
+                    "description": "The folder the output lands in, under the managed storage. A draft may\nnot have one yet; every other graph does, and no two of them share one."
                   }
                 ]
               },
@@ -2645,6 +3873,10 @@
                   }
                 ]
               },
+              "location": {
+                "type": "string",
+                "description": "The external location the output lands under, `{location}/{path}/{folder}/`:\nthe managed storage when the graph was created, and reached with that\nlocation's storage credential."
+              },
               "name": {
                 "oneOf": [
                   {
@@ -2660,7 +3892,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Where the output lands, `{sink}/{folder}/`, as the sink's URL spells\nit: worked out for each response; unset for a draft with no folder."
+                "description": "Where the output lands, `{location}/{path}/{folder}/`, as the location's\nURL spells it: worked out for each response; unset for a draft with no\nfolder."
               },
               "owner": {
                 "$ref": "#/components/schemas/Actor",
@@ -2687,10 +3919,6 @@
                 ],
                 "description": "The program every run of the graph runs; unset for an import."
               },
-              "sink_connection": {
-                "type": "string",
-                "description": "The sink connection the output lands in, under `{sink.url}/{folder}`,\nreached with a credential vended from that connection's."
-              },
               "started_at": {
                 "type": [
                   "string",
@@ -2704,6 +3932,34 @@
             }
           }
         ]
+      },
+      "GraphAccess": {
+        "type": "string",
+        "description": "A role on one graph, or the lack of one, least first: a Writer reads too.\nWhat a workspace gives its Members by default is one of these, `none`\nincluded; a grant is Reader or Writer.",
+        "enum": [
+          "none",
+          "reader",
+          "writer"
+        ]
+      },
+      "GraphAccessView": {
+        "type": "object",
+        "description": "Everyone who may read the graph, by name, each with their role and why.",
+        "required": [
+          "entries",
+          "can"
+        ],
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/AccessCan"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessEntry"
+            }
+          }
+        }
       },
       "GraphFolder": {
         "type": "string",
@@ -2765,12 +4021,88 @@
           }
         }
       },
+      "Identity": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "aws"
+            ],
+            "properties": {
+              "aws": {
+                "$ref": "#/components/schemas/AwsRole"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "azure"
+            ],
+            "properties": {
+              "azure": {
+                "$ref": "#/components/schemas/AzureApp"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "gcp"
+            ],
+            "properties": {
+              "gcp": {
+                "$ref": "#/components/schemas/GcpServiceAccount"
+              }
+            }
+          }
+        ],
+        "description": "The identity, exactly one cloud's: `{ \"aws\": {…} }`, `{ \"azure\": {…} }` or\n`{ \"gcp\": {…} }`, Unity Catalog's `aws_iam_role` and its siblings."
+      },
+      "LocationCan": {
+        "type": "object",
+        "description": "What the caller may do to an external location.",
+        "required": [
+          "read_files",
+          "write_files",
+          "manage"
+        ],
+        "properties": {
+          "manage": {
+            "type": "boolean"
+          },
+          "read_files": {
+            "type": "boolean"
+          },
+          "write_files": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ManagedStorage": {
+        "type": "object",
+        "description": "Where keasy writes graphs: Unity Catalog's managed location of a catalog,\nwith the workspace as the catalog.",
+        "required": [
+          "external_location"
+        ],
+        "properties": {
+          "external_location": {
+            "type": "string",
+            "description": "A read-write external location."
+          },
+          "path": {
+            "type": "string",
+            "description": "A path within it; empty for its root. No `.`, `..` or empty segment."
+          }
+        }
+      },
       "Operation": {
         "type": "string",
         "description": "What a probe tried.",
         "enum": [
           "list",
-          "write"
+          "write",
+          "assume"
         ]
       },
       "Outcome": {
@@ -2780,6 +4112,136 @@
           "fail",
           "skip"
         ]
+      },
+      "Permissions": {
+        "type": "object",
+        "description": "A location's grants: Unity Catalog's `PermissionsList`. An Owner holds\nevery privilege implicitly and is never listed.",
+        "required": [
+          "privilege_assignments"
+        ],
+        "properties": {
+          "privilege_assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivilegeAssignment"
+            }
+          }
+        }
+      },
+      "PermissionsChange": {
+        "type": "object",
+        "description": "One change to a location's grants: Unity Catalog's `PermissionsChange`.",
+        "required": [
+          "principal"
+        ],
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Privilege"
+            }
+          },
+          "principal": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Privilege"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PersonGrants": {
+        "type": "object",
+        "description": "Every grant one person holds in the workspace.",
+        "required": [
+          "sub",
+          "name",
+          "external",
+          "graphs"
+        ],
+        "properties": {
+          "external": {
+            "type": "boolean"
+          },
+          "graphs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantedGraph"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
+        }
+      },
+      "Principal": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "members"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Who a privilege is granted to: the workspace's Members as a group, or one\nperson by their Keycloak `sub`."
+      },
+      "Privilege": {
+        "type": "string",
+        "enum": [
+          "read_files",
+          "write_files"
+        ]
+      },
+      "PrivilegeAssignment": {
+        "type": "object",
+        "description": "One principal's privileges on a location: Unity Catalog's\n`PrivilegeAssignment`.",
+        "required": [
+          "principal",
+          "privileges"
+        ],
+        "properties": {
+          "principal": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "privileges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Privilege"
+            }
+          }
+        }
       },
       "Problem": {
         "type": "object",
@@ -2942,11 +4404,10 @@
       },
       "Role": {
         "type": "string",
-        "description": "A role this application declares on its Keycloak client.",
+        "description": "A role in a workspace, least first: an Owner is a Member too.",
         "enum": [
-          "reader",
-          "editor",
-          "admin"
+          "member",
+          "owner"
         ]
       },
       "Rules": {
@@ -3004,14 +4465,14 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "A source connection's prefix, by the connection's name.",
+            "description": "An external location's prefix, by its name. `connection` on the wire:\nthe scope is fossil's, passed through verbatim, and fossil calls it that.",
             "required": [
               "connection"
             ],
             "properties": {
               "connection": {
                 "type": "string",
-                "description": "A source connection's prefix, by the connection's name."
+                "description": "An external location's prefix, by its name. `connection` on the wire:\nthe scope is fossil's, passed through verbatim, and fossil calls it that."
               }
             }
           },
@@ -3037,6 +4498,7 @@
         "enum": [
           "auth/session-required",
           "auth/keys-unavailable",
+          "workspace/unaddressed",
           "rbac/no-membership",
           "rbac/insufficient-role",
           "rbac/forbidden",
@@ -3058,15 +4520,16 @@
           "graph/already-running",
           "graph/abandoned",
           "graph/interrupted",
-          "graph/invalid-destination",
+          "graph/no-managed-storage",
           "graph/no-destination",
           "graph/folder-taken",
           "conversation/not-found",
           "conversation/built",
-          "connection/not-found",
+          "location/not-found",
+          "credential/not-found",
           "resource/already-exists",
           "resource/in-use",
-          "connection/overlaps",
+          "location/overlaps",
           "probe/failed",
           "store/undeclared",
           "store/refused",
@@ -3108,23 +4571,39 @@
           }
         }
       },
-      "StorageTarget": {
+      "StorageIdentity": {
         "type": "object",
-        "required": [
-          "url"
-        ],
+        "description": "What a workspace's cloud is told to trust: keasy's identity in each cloud\nit has one in, as the storage service reports it.",
         "properties": {
-          "direction": {
-            "$ref": "#/components/schemas/Direction"
+          "aws": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AwsPrincipal"
+              }
+            ]
           },
-          "uploads": {
-            "type": "boolean",
-            "description": "A source an editor may write files into, as a Unity Catalog volume\ngranted WRITE VOLUME: where files brought from a computer land. Never\na sink, whose writes are its graphs'."
+          "azure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AzureFederation"
+              }
+            ]
           },
-          "url": {
-            "type": "string",
-            "format": "uri",
-            "description": "The prefix the connection is: `s3://bucket/prefix/`,\n`abfss://container@account.dfs.core.windows.net/prefix/` or `gs://bucket/prefix/`."
+          "gcp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GcpServiceAccount"
+              }
+            ]
           }
         }
       },
@@ -3166,9 +4645,57 @@
         },
         "additionalProperties": false
       },
-      "UpdateConnectionRequest": {
+      "UpdateCredentialRequest": {
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Identity",
+                "description": "The identity, whole: an AWS role keeps its external ID."
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ResourceName"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "UpdateExternalLocationRequest": {
         "type": "object",
         "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credential": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "oneOf": [
               {
@@ -3179,21 +4706,39 @@
               }
             ]
           },
-          "target": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/StorageTarget"
-              }
+          "read_only": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
             ]
           }
-        }
+        },
+        "additionalProperties": false
+      },
+      "UpdatePermissionsRequest": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionsChange"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ValidationReport": {
         "type": "object",
-        "description": "One probe of a credential or a connection, check by check.",
+        "description": "One test of a storage credential or an external location, check by check.",
         "required": [
           "at",
           "results"
@@ -3271,6 +4816,84 @@
             "description": "The release tag, or `dev`."
           }
         }
+      },
+      "Workspace": {
+        "type": "object",
+        "description": "The workspace, as its caller sees it.",
+        "required": [
+          "id",
+          "alias",
+          "name",
+          "role",
+          "settings",
+          "can"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Its alias: the subdomain it is served at."
+          },
+          "can": {
+            "$ref": "#/components/schemas/WorkspaceCan"
+          },
+          "id": {
+            "type": "string",
+            "description": "The Keycloak organization's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its display name: its alias, until the organization's name reaches keasy."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "description": "The caller's role in it."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WorkspaceSettings"
+          }
+        }
+      },
+      "WorkspaceCan": {
+        "type": "object",
+        "description": "What the caller may do to the workspace itself.",
+        "required": [
+          "manage"
+        ],
+        "properties": {
+          "manage": {
+            "type": "boolean",
+            "description": "Change its settings: an Owner's."
+          }
+        }
+      },
+      "WorkspaceSettings": {
+        "type": "object",
+        "description": "What the workspace's Owner decides about everyone else in it.",
+        "required": [
+          "default_graph_access",
+          "members_create_graphs",
+          "outside_collaborators",
+          "personal_ai"
+        ],
+        "properties": {
+          "default_graph_access": {
+            "$ref": "#/components/schemas/GraphAccess",
+            "description": "What a Member holds on a graph nobody shared with them: Reader unless said (#225)."
+          },
+          "members_create_graphs": {
+            "type": "boolean",
+            "description": "Whether a Member who is not an Owner creates graphs (#232)."
+          },
+          "outside_collaborators": {
+            "type": "boolean",
+            "description": "Whether a graph may be shared read-only with someone outside the workspace (#227)."
+          },
+          "personal_ai": {
+            "type": "boolean",
+            "description": "Whether a Member may bring their own AI key."
+          }
+        },
+        "additionalProperties": false
       }
     },
     "responses": {

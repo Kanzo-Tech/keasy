@@ -86,7 +86,7 @@ export interface paths {
         /** Every member reads which models their Ask and assistant may run on. */
         get: operations["get_ai_settings"];
         put?: never;
-        /** An admin connects an endpoint; every member may pick its models. */
+        /** An Owner connects an endpoint; every member may pick its models. */
         post: operations["create_ai_connection"];
         delete?: never;
         options?: never;
@@ -102,11 +102,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** An admin changes a connection; left out, its key is kept. */
+        /** An Owner changes a connection; left out, its key is kept. */
         put: operations["update_ai_connection"];
         post?: never;
         /**
-         * An admin removes a connection; a member who had picked one of its models
+         * An Owner removes a connection; a member who had picked one of its models
          *     is offered the rest.
          */
         delete: operations["delete_ai_connection"];
@@ -123,7 +123,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** An admin sets how many rows of each query a model reads, whichever model. */
+        /** An Owner sets how many rows of each query a model reads, whichever model. */
         put: operations["set_ai_rows"];
         post?: never;
         delete?: never;
@@ -148,80 +148,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_connections"];
-        put?: never;
-        post: operations["create_connection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/connections/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_connection"];
-        put?: never;
-        post?: never;
-        delete: operations["delete_connection"];
-        options?: never;
-        head?: never;
-        patch: operations["update_connection"];
-        trace?: never;
-    };
-    "/v1/connections/{name}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What lies under a source is used, not read: an editor lists it, as an
-         *     editor is vended a credential to read it. A reader reads curated outputs.
-         */
-        get: operations["list_connection_files"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/connections/{name}/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * LIST a source, WRITE under the sink, with what the storage service vends to
-         *     the caller. Any editor tests a source,
-         *     an admin the sink: testing operates a connection, it does not change it, so
-         *     who asked is kept on the report and never as who updated the connection.
-         */
-        post: operations["validate_connection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/conversations/{id}": {
         parameters: {
             query?: never;
@@ -239,6 +165,185 @@ export interface paths {
         put: operations["save_conversation"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_credentials"];
+        put?: never;
+        /**
+         * Unity Catalog's order: create, put the external ID in the trust policy,
+         *     then Validate. A credential is not tested when it is created, because the
+         *     cloud cannot trust keasy before the external ID exists.
+         */
+        post: operations["create_credential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credentials/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_credential"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_credential"];
+        options?: never;
+        head?: never;
+        patch: operations["update_credential"];
+        trace?: never;
+    };
+    "/v1/credentials/{name}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validate_credential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_external_locations"];
+        put?: never;
+        post: operations["create_external_location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external-locations/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_external_location"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_external_location"];
+        options?: never;
+        head?: never;
+        patch: operations["update_external_location"];
+        trace?: never;
+    };
+    "/v1/external-locations/{name}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What lies under a location is listed by whoever holds READ FILES on it, as
+         *     they are vended a credential to read it.
+         */
+        get: operations["list_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external-locations/{name}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_permissions"];
+        trace?: never;
+    };
+    "/v1/external-locations/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unity Catalog's Test connection, with what the storage service vends to
+         *     the caller. Testing does not change the location, so who asked is kept on
+         *     the report and never as who updated it.
+         */
+        post: operations["test_external_location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Owner's view across graphs: who holds what beyond the default, for
+         *     Members and guests alike, or for guests alone.
+         */
+        get: operations["list_grants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/grants/{sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** The Owner takes someone off every graph at once. */
+        delete: operations["delete_grants"];
         options?: never;
         head?: never;
         patch?: never;
@@ -280,6 +385,22 @@ export interface paths {
         patch: operations["edit_draft"];
         trace?: never;
     };
+    "/v1/graphs/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs/{id}/dashboard": {
         parameters: {
             query?: never;
@@ -292,6 +413,27 @@ export interface paths {
         put: operations["put_dashboard"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/graphs/{id}/grants/{sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * A Writer shares the graph: a Member, as Reader or Writer above the
+         *     workspace's default; someone outside, as Reader only, and only while the
+         *     Owner allows outside collaborators.
+         */
+        put: operations["put_grant"];
+        post?: never;
+        delete: operations["delete_grant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -402,6 +544,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/managed-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_managed_storage"];
+        put: operations["put_managed_storage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/storage-credentials": {
         parameters: {
             query?: never;
@@ -412,14 +570,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Vend a credential over `scope` for `access`. Anyone in the workspace reads a
-         *     completed graph's dataset. An editor reads a source connection — Unity
-         *     Catalog's temporary path credentials over an external location — to build
-         *     a graph, and writes files into one that accepts uploads; they write a graph's dataset
-         *     while it runs, if they are its runner.
+         * Vend a credential over `scope` for `access`. Whoever may read a graph — a
+         *     guest it was shared with included — reads its dataset once it completed. A
+         *     member holding READ FILES on an external location reads it — Unity
+         *     Catalog's temporary path credentials — to build a graph, and one holding
+         *     WRITE FILES writes files into it; a graph's Writer writes its dataset while
+         *     it runs, if they are its runner.
          *     The credential is vended to the caller: their token goes with the ask.
          */
         post: operations["vend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/storage-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["storage_identity"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -443,6 +618,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The Owner replaces the workspace's settings whole: what a Member holds on a
+         *     graph nobody shared with them, whether Members create graphs, whether a
+         *     graph may be shared outside the workspace, and whether Members bring their
+         *     own AI keys.
+         */
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -452,6 +665,24 @@ export interface components {
          * @enum {string}
          */
         Access: "read" | "write";
+        /** @description What the caller may do on the Access page. */
+        AccessCan: {
+            /** @description Give and take grants on the graph: a Writer's. */
+            share: boolean;
+            /**
+             * @description Share it with someone outside the workspace: a Writer's, while the
+             *     Owner allows outside collaborators.
+             */
+            share_outside: boolean;
+        };
+        /** @description One person's role on the graph, and where it comes from. */
+        AccessEntry: {
+            because: components["schemas"]["Because"];
+            /** @description Outside the workspace: a guest. */
+            external: boolean;
+            principal: components["schemas"]["Principal"];
+            role: components["schemas"]["GraphAccess"];
+        };
         /** @description Someone who wrote a resource, or owns one. */
         Actor: {
             /** @description The Keycloak `sub`: what authorization compares. */
@@ -513,10 +744,44 @@ export interface components {
              */
             rows: number;
         };
+        AwsPrincipal: {
+            principal_arn: string;
+        };
+        /** @description An IAM role whose trust policy names keasy's principal and `external_id`. */
+        AwsRole: {
+            /** @description The region the credential's buckets are in. */
+            region?: string;
+            role_arn: string;
+            s3_endpoint?: string | null;
+            /**
+             * @description An S3-compatible store's STS and S3 endpoints (MinIO, SeaweedFS);
+             *     AWS's own when absent.
+             */
+            sts_endpoint?: string | null;
+        };
         /**
-         * @description How this instance looks, as its deployment declares it (`KEASY_BRANDING_FILE`).
-         *     Public: the web reads it to render the login page and the first paint,
-         *     before anyone has signed in.
+         * @description An app registration in the workspace's tenant, with a federated credential
+         *     that trusts keasy's identity.
+         */
+        AzureApp: {
+            client_id: string;
+            tenant_id: string;
+        };
+        AzureFederation: {
+            audience: string;
+            issuer: string;
+            subject: string;
+        };
+        /**
+         * @description Where someone's role on a graph comes from.
+         * @enum {string}
+         */
+        Because: "owner" | "workspace_owner" | "default" | "grant";
+        /**
+         * @description How a workspace looks, as the deployment declares it (`KEASY_BRANDING_FILE`)
+         *     for every workspace it serves. Public: the web reads it to render the login
+         *     page and the first paint, before anyone has signed in. The look becomes each
+         *     workspace's own with its Settings (#229); until then one file serves all.
          */
         Branding: {
             /** @description The family a visitor starts with; absent leaves the web's own. */
@@ -530,11 +795,14 @@ export interface components {
             lock: boolean;
             /** @description The mark the shell shows: a URL or a path the web serves. */
             logo?: string | null;
-            /** @description This instance's display name (`KEASY_WORKSPACE_NAME`). */
+            /**
+             * @description The workspace's display name: its alias, until the organization's own
+             *     name reaches keasy (the members API, #223).
+             */
             name: string;
             /**
-             * @description The Keycloak organization this instance serves, by alias
-             *     (`KEASY_ORG_ALIAS`): which entry of a session's organizations is this one.
+             * @description The Keycloak organization the request addresses, by alias: which entry
+             *     of a session's organizations is this one.
              */
             organization: string;
             /** @description A theme stylesheet to inline on every page. */
@@ -545,7 +813,7 @@ export interface components {
          *     response: the interface draws what this says and does not re-derive it.
          */
         Can: {
-            /** @description Change, rename or delete it; a graph's rules and dashboard. */
+            /** @description Change, rename or delete it; a graph's rules, dashboard and who it is shared with. */
             manage: boolean;
             /** @description Test it, or run it (again). */
             operate: boolean;
@@ -570,21 +838,11 @@ export interface components {
             operation: components["schemas"]["Operation"];
             result: components["schemas"]["Outcome"];
         };
-        ConnectionView: components["schemas"]["Provenance"] & {
-            /**
-             * @description What the caller may do to it: test it (any editor; the sink, an admin),
-             *     and manage it (its owner or an admin; the sink, an admin).
-             */
-            can: components["schemas"]["Can"];
-            name: string;
-            /**
-             * @description Who owns it: its creator, or the workspace for what the instance
-             *     declares. Its owner or an admin manages it; the sink is an admin's.
-             */
-            owner: components["schemas"]["Actor"];
-            target: components["schemas"]["StorageTarget"];
-            validation?: null | components["schemas"]["ValidationReport"];
-        };
+        /**
+         * @description Which cloud a credential is an identity in.
+         * @enum {string}
+         */
+        Cloud: "aws" | "azure" | "gcp";
         /**
          * @description The assistant's conversation, as the web stored it: its messages, opaque to
          *     keasy — the web strips every row of anyone's data out of them before they
@@ -606,10 +864,23 @@ export interface components {
             /** @description Who owns it, and saves it: its creator, to begin with. */
             owner: components["schemas"]["Actor"];
         };
-        CreateConnectionRequest: {
-            /** @description What programs write after `@`, and the connection's key. */
+        CreateCredentialRequest: components["schemas"]["Identity"] & {
+            comment?: string | null;
             name: components["schemas"]["ResourceName"];
-            target: components["schemas"]["StorageTarget"];
+        };
+        CreateExternalLocationRequest: {
+            comment?: string | null;
+            /** @description The storage credential that reaches it, by name: in the same cloud. */
+            credential: string;
+            /** @description What programs write after `@`, and the location's key. */
+            name: components["schemas"]["ResourceName"];
+            read_only?: boolean;
+            /**
+             * Format: uri
+             * @description `s3://bucket/prefix/`, `abfss://container@account.dfs.core.windows.net/prefix/`
+             *     or `gs://bucket/prefix/`.
+             */
+            url: string;
         };
         CreateGraphRequest: {
             /**
@@ -629,8 +900,23 @@ export interface components {
             name?: null | components["schemas"]["ResourceName"];
             /** @description The program it runs. A graph has this or `import`, never both. */
             script?: string | null;
-            /** @description Where the output lands: the sink connection's name. */
-            sink_connection: string;
+        };
+        /**
+         * @description A storage credential, as an Owner sees it. It holds no key: the identity
+         *     is a role, an app registration or a service account the workspace's cloud
+         *     trusts keasy as.
+         */
+        CredentialView: components["schemas"]["Identity"] & components["schemas"]["Provenance"] & {
+            cloud: components["schemas"]["Cloud"];
+            comment?: string | null;
+            name: string;
+            owner: components["schemas"]["Actor"];
+            /**
+             * Format: int64
+             * @description How many external locations name it.
+             */
+            used_by: number;
+            validation?: null | components["schemas"]["ValidationReport"];
         };
         /**
          * @description A graph's saved dashboard. `spec` is the dashboard the web's BI kit
@@ -642,11 +928,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /**
-         * @description A source is read through `@name/…`; the one sink is where graph output lands.
-         * @enum {string}
-         */
-        Direction: "source" | "sink";
         /** @description Edits to a draft: as it is written (PATCH), and as it is submitted. */
         DraftEdits: {
             /**
@@ -662,23 +943,78 @@ export interface components {
             /** @description A program's draft: its text. An import's draft takes none. */
             script?: string | null;
         };
-        /** @description One object under a connection's prefix. */
+        /**
+         * @description A path in object storage and the credential that reaches it: what a
+         *     program reads as `@name/…`, and where files are uploaded.
+         */
+        ExternalLocationView: components["schemas"]["Provenance"] & {
+            /**
+             * @description What the caller may do: read files, write files, and manage it (edit,
+             *     test, delete, grant).
+             */
+            can: components["schemas"]["LocationCan"];
+            comment?: string | null;
+            /** @description The storage credential that reaches it, by name. */
+            credential: string;
+            /** @description Whether it is the workspace's managed storage, where graphs land. */
+            managed: boolean;
+            /** @description What programs write after `@`, and the location's key. */
+            name: string;
+            /** @description Who owns it: its creator, or the workspace for what it starts with. */
+            owner: components["schemas"]["Actor"];
+            /** @description Unity Catalog's read-only location: nobody writes files under it. */
+            read_only: boolean;
+            /**
+             * Format: uri
+             * @description The prefix: `s3://bucket/prefix/`,
+             *     `abfss://container@account.dfs.core.windows.net/prefix/` or
+             *     `gs://bucket/prefix/`, canonical.
+             */
+            url: string;
+            validation?: null | components["schemas"]["ValidationReport"];
+        };
+        /** @description One object under a location. */
         FileEntry: {
             path: string;
             /** Format: int64 */
             size: number;
         };
-        /** @description The objects under a connection's prefix, the first `limit` of them. */
+        /** @description The objects under a location, the first `limit` of them. */
         FileListing: {
             files: components["schemas"]["FileEntry"][];
             /** @description More objects lie under the prefix than were listed. */
             truncated: boolean;
         };
+        /** @description A service account keasy's identity may impersonate. */
+        GcpServiceAccount: {
+            service_account: string;
+        };
+        /** @description A grant asked for. */
+        GrantRequest: {
+            /**
+             * @description What to call them until their own token says: the name the members API
+             *     gave. Kept only for someone the workspace has not seen.
+             */
+            name: string;
+            /** @description `reader` or `writer`; `writer` only to a member. */
+            role: components["schemas"]["GraphAccess"];
+        };
+        /** @description One graph a person holds a grant on. */
+        GrantedGraph: {
+            id: string;
+            name?: string | null;
+            role: components["schemas"]["GraphAccess"];
+        };
         Graph: components["schemas"]["Provenance"] & {
             /**
-             * @description What the caller may do to it: run it (again) — any editor — and manage
-             *     it — its owner or an admin. Worked out for each response: the
-             *     interface draws what this says and does not re-derive it.
+             * @description The caller's role on it: Writer or Reader, as `Caller::access` works it
+             *     out from the workspace role, the default access and their grant.
+             */
+            access: components["schemas"]["GraphAccess"];
+            /**
+             * @description What the caller may do to it: run it (again) and manage it, a Writer's
+             *     both. Worked out for each response: the interface draws what this says
+             *     and does not re-derive it.
              */
             can: components["schemas"]["Can"];
             /**
@@ -724,10 +1060,17 @@ export interface components {
             heartbeat_at?: string | null;
             id: string;
             import?: null | components["schemas"]["GraphImport"];
+            /**
+             * @description The external location the output lands under, `{location}/{path}/{folder}/`:
+             *     the managed storage when the graph was created, and reached with that
+             *     location's storage credential.
+             */
+            location: string;
             name?: null | components["schemas"]["ResourceName"];
             /**
-             * @description Where the output lands, `{sink}/{folder}/`, as the sink's URL spells
-             *     it: worked out for each response; unset for a draft with no folder.
+             * @description Where the output lands, `{location}/{path}/{folder}/`, as the location's
+             *     URL spells it: worked out for each response; unset for a draft with no
+             *     folder.
              */
             output?: string | null;
             /**
@@ -744,14 +1087,21 @@ export interface components {
             runner?: null | components["schemas"]["Actor"];
             /** @description The program every run of the graph runs; unset for an import. */
             script?: string | null;
-            /**
-             * @description The sink connection the output lands in, under `{sink.url}/{folder}`,
-             *     reached with a credential vended from that connection's.
-             */
-            sink_connection: string;
             /** @description When the last run started. */
             started_at?: string | null;
             status: components["schemas"]["GraphStatus"];
+        };
+        /**
+         * @description A role on one graph, or the lack of one, least first: a Writer reads too.
+         *     What a workspace gives its Members by default is one of these, `none`
+         *     included; a grant is Reader or Writer.
+         * @enum {string}
+         */
+        GraphAccess: "none" | "reader" | "writer";
+        /** @description Everyone who may read the graph, by name, each with their role and why. */
+        GraphAccessView: {
+            can: components["schemas"]["AccessCan"];
+            entries: components["schemas"]["AccessEntry"][];
         };
         /** @description The folder a graph's output lands in under the sink: lowercase letters, digits and `-`, starting with a letter or digit. */
         GraphFolder: string;
@@ -794,12 +1144,81 @@ export interface components {
             status: components["schemas"]["GraphStatus"];
         };
         /**
+         * @description The identity, exactly one cloud's: `{ "aws": {…} }`, `{ "azure": {…} }` or
+         *     `{ "gcp": {…} }`, Unity Catalog's `aws_iam_role` and its siblings.
+         */
+        Identity: {
+            aws: components["schemas"]["AwsRole"];
+        } | {
+            azure: components["schemas"]["AzureApp"];
+        } | {
+            gcp: components["schemas"]["GcpServiceAccount"];
+        };
+        /** @description What the caller may do to an external location. */
+        LocationCan: {
+            manage: boolean;
+            read_files: boolean;
+            write_files: boolean;
+        };
+        /**
+         * @description Where keasy writes graphs: Unity Catalog's managed location of a catalog,
+         *     with the workspace as the catalog.
+         */
+        ManagedStorage: {
+            /** @description A read-write external location. */
+            external_location: string;
+            /** @description A path within it; empty for its root. No `.`, `..` or empty segment. */
+            path?: string;
+        };
+        /**
          * @description What a probe tried.
          * @enum {string}
          */
-        Operation: "list" | "write";
+        Operation: "list" | "write" | "assume";
         /** @enum {string} */
         Outcome: "pass" | "fail" | "skip";
+        /**
+         * @description A location's grants: Unity Catalog's `PermissionsList`. An Owner holds
+         *     every privilege implicitly and is never listed.
+         */
+        Permissions: {
+            privilege_assignments: components["schemas"]["PrivilegeAssignment"][];
+        };
+        /** @description One change to a location's grants: Unity Catalog's `PermissionsChange`. */
+        PermissionsChange: {
+            add?: components["schemas"]["Privilege"][];
+            principal: components["schemas"]["Principal"];
+            remove?: components["schemas"]["Privilege"][];
+        };
+        /** @description Every grant one person holds in the workspace. */
+        PersonGrants: {
+            external: boolean;
+            graphs: components["schemas"]["GrantedGraph"][];
+            name: string;
+            sub: string;
+        };
+        /**
+         * @description Who a privilege is granted to: the workspace's Members as a group, or one
+         *     person by their Keycloak `sub`.
+         */
+        Principal: {
+            /** @enum {string} */
+            kind: "members";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "person";
+        };
+        /** @enum {string} */
+        Privilege: "read_files" | "write_files";
+        /**
+         * @description One principal's privileges on a location: Unity Catalog's
+         *     `PrivilegeAssignment`.
+         */
+        PrivilegeAssignment: {
+            principal: components["schemas"]["Principal"];
+            privileges: components["schemas"]["Privilege"][];
+        };
         /**
          * @description Every 4xx/5xx the server writes, and every problem it stores:
          *     `application/problem+json` (RFC 9457), with the extension members
@@ -883,10 +1302,10 @@ export interface components {
         /** @description A credential's, a connection's or a graph's name: no leading or trailing whitespace, and no `/`, `@`, `\` or control character. */
         ResourceName: string;
         /**
-         * @description A role this application declares on its Keycloak client.
+         * @description A role in a workspace, least first: an Owner is a Member too.
          * @enum {string}
          */
-        Role: "reader" | "editor" | "admin";
+        Role: "member" | "owner";
         /**
          * @description A graph's rules: one SHACL shapes graph, the Turtle file a member dropped,
          *     under the name it was dropped with. keasy hands it back as it was sent:
@@ -914,7 +1333,10 @@ export interface components {
         };
         /** @description What a credential is asked for: fossil's `Scope`, verbatim. */
         Scope: {
-            /** @description A source connection's prefix, by the connection's name. */
+            /**
+             * @description An external location's prefix, by its name. `connection` on the wire:
+             *     the scope is fossil's, passed through verbatim, and fossil calls it that.
+             */
             connection: string;
         } | {
             /**
@@ -929,7 +1351,7 @@ export interface components {
          *     `area/kind-x` as `AreaKindX`.
          * @enum {string}
          */
-        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/invalid-destination" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "connection/not-found" | "resource/already-exists" | "resource/in-use" | "connection/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
+        ServerCode: "auth/session-required" | "auth/keys-unavailable" | "workspace/unaddressed" | "rbac/no-membership" | "rbac/insufficient-role" | "rbac/forbidden" | "request/rate-limited" | "request/invalid" | "request/malformed" | "request/method-not-allowed" | "request/too-large" | "route/not-found" | "server/internal" | "server/silent" | "server/not-ready" | "graph/not-found" | "graph/not-draft" | "graph/not-completed" | "graph/not-running" | "graph/ended" | "graph/still-running" | "graph/already-running" | "graph/abandoned" | "graph/interrupted" | "graph/no-managed-storage" | "graph/no-destination" | "graph/folder-taken" | "conversation/not-found" | "conversation/built" | "location/not-found" | "credential/not-found" | "resource/already-exists" | "resource/in-use" | "location/overlaps" | "probe/failed" | "store/undeclared" | "store/refused" | "store/silent" | "rules/refused" | "ai/not-configured" | "ai/connection-not-found" | "ai/unreachable" | "ai/refused" | "ai/silent";
         SetRowsRequest: {
             /** Format: int32 */
             rows: number;
@@ -938,20 +1360,14 @@ export interface components {
             access: components["schemas"]["Access"];
             scope: components["schemas"]["Scope"];
         };
-        StorageTarget: {
-            direction?: components["schemas"]["Direction"];
-            /**
-             * @description A source an editor may write files into, as a Unity Catalog volume
-             *     granted WRITE VOLUME: where files brought from a computer land. Never
-             *     a sink, whose writes are its graphs'.
-             */
-            uploads?: boolean;
-            /**
-             * Format: uri
-             * @description The prefix the connection is: `s3://bucket/prefix/`,
-             *     `abfss://container@account.dfs.core.windows.net/prefix/` or `gs://bucket/prefix/`.
-             */
-            url: string;
+        /**
+         * @description What a workspace's cloud is told to trust: keasy's identity in each cloud
+         *     it has one in, as the storage service reports it.
+         */
+        StorageIdentity: {
+            aws?: null | components["schemas"]["AwsPrincipal"];
+            azure?: null | components["schemas"]["AzureFederation"];
+            gcp?: null | components["schemas"]["GcpServiceAccount"];
         };
         /** @description One theme: the `data-theme` value it is selected by, and its display name. */
         ThemeChoice: {
@@ -964,11 +1380,21 @@ export interface components {
             family: string;
             light: components["schemas"]["ThemeChoice"];
         };
-        UpdateConnectionRequest: {
+        UpdateCredentialRequest: (null | components["schemas"]["Identity"]) & {
+            comment?: string | null;
             name?: null | components["schemas"]["ResourceName"];
-            target?: null | components["schemas"]["StorageTarget"];
         };
-        /** @description One probe of a credential or a connection, check by check. */
+        UpdateExternalLocationRequest: {
+            comment?: string | null;
+            credential?: string | null;
+            name?: null | components["schemas"]["ResourceName"];
+            read_only?: boolean | null;
+            url?: string | null;
+        };
+        UpdatePermissionsRequest: {
+            changes: components["schemas"]["PermissionsChange"][];
+        };
+        /** @description One test of a storage credential or an external location, check by check. */
         ValidationReport: {
             at: string;
             by?: null | components["schemas"]["Actor"];
@@ -1001,6 +1427,35 @@ export interface components {
         Version: {
             /** @description The release tag, or `dev`. */
             version: string;
+        };
+        /** @description The workspace, as its caller sees it. */
+        Workspace: {
+            /** @description Its alias: the subdomain it is served at. */
+            alias: string;
+            can: components["schemas"]["WorkspaceCan"];
+            /** @description The Keycloak organization's id. */
+            id: string;
+            /** @description Its display name: its alias, until the organization's name reaches keasy. */
+            name: string;
+            /** @description The caller's role in it. */
+            role: components["schemas"]["Role"];
+            settings: components["schemas"]["WorkspaceSettings"];
+        };
+        /** @description What the caller may do to the workspace itself. */
+        WorkspaceCan: {
+            /** @description Change its settings: an Owner's. */
+            manage: boolean;
+        };
+        /** @description What the workspace's Owner decides about everyone else in it. */
+        WorkspaceSettings: {
+            /** @description What a Member holds on a graph nobody shared with them: Reader unless said (#225). */
+            default_graph_access: components["schemas"]["GraphAccess"];
+            /** @description Whether a Member who is not an Owner creates graphs (#232). */
+            members_create_graphs: boolean;
+            /** @description Whether a graph may be shared read-only with someone outside the workspace (#227). */
+            outside_collaborators: boolean;
+            /** @description Whether a Member may bring their own AI key. */
+            personal_ai: boolean;
         };
     };
     responses: {
@@ -1319,7 +1774,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This instance's declared look */
+            /** @description The addressed workspace's declared look */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1328,372 +1783,8 @@ export interface operations {
                     "application/json": components["schemas"]["Branding"];
                 };
             };
-        };
-    };
-    list_connections: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connections */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionView"][];
-                };
-            };
-        };
-    };
-    create_connection: {
-        parameters: {
-            query?: {
-                /**
-                 * @description Check and probe the connection as a create would, answer the same, and
-                 *     store nothing — Kubernetes' `dryRun`.
-                 */
-                dry_run?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateConnectionRequest"];
-            };
-        };
-        responses: {
-            /** @description `dry_run`: the connection as it would be stored, with the probe's report; nothing is stored */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionView"];
-                };
-            };
-            /** @description Validated and stored */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionView"];
-                };
-            };
-            /** @description Not a storage URL, or one outside the deployment's storage (`store/undeclared`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A sink by anyone but an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A connection of that name, or a second sink */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The connection did not validate */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The store did not answer the probe in time */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_connection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Connection name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connection */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionView"];
-                };
-            };
-            /** @description No such connection */
+            /** @description The request names no workspace (`workspace/unaddressed`) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_connection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Connection name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Neither its owner nor an admin; the sink, anyone but an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such connection */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Graphs wrote their output to it; `dependents` names them */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    update_connection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Connection name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateConnectionRequest"];
-            };
-        };
-        responses: {
-            /** @description Validated again and stored */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionView"];
-                };
-            };
-            /** @description Not a storage URL, or one outside the deployment's storage (`store/undeclared`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Neither its owner nor an admin; the sink, anyone but an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such connection */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The connection did not validate */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The store did not answer the probe in time */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    list_connection_files: {
-        parameters: {
-            query?: {
-                /**
-                 * @description A folder under the connection's prefix (`dynamic/`, `a/b`), to list
-                 *     only what is under it. No `.` or `..` segments.
-                 */
-                prefix?: string;
-                /** @description At most this many objects: 1000 when left out, and never more. */
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                /** @description Connection name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The first `limit` objects under the connection's prefix, or under `prefix` within it */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileListing"];
-                };
-            };
-            /** @description Not a storage source, or a prefix that leaves it (`data.field`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such connection */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The store refused the listing */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The store did not answer in time */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    validate_connection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Connection name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The probe's report, stored with the connection and naming who asked for it */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationReport"];
-                };
-            };
-            /** @description The sink, tested by anyone but an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such connection */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The store did not answer the probe in time */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1778,7 +1869,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Neither its owner nor an Owner (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1807,6 +1898,737 @@ export interface operations {
             };
         };
     };
+    list_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage credentials, with how many external locations use each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialView"][];
+                };
+            };
+        };
+    };
+    create_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, untested; an AWS role's `external_id` is generated and returned, for its trust policy. `validate` next */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialView"];
+                };
+            };
+            /** @description A field missing or misspelled, or not exactly one cloud */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A credential of that name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Storage credential name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialView"];
+                };
+            };
+            /** @description No such storage credential */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Storage credential name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such storage credential */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description External locations use it; `dependents` names them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Storage credential name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored, untested again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialView"];
+                };
+            };
+            /** @description A field missing or misspelled, or another cloud than its locations' */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such storage credential */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Storage credential name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether keasy can act as it: the role assumed, the app signed into, the service account impersonated. Stored with the credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            /** @description No such storage credential */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The storage service did not answer in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_external_locations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The external locations, each with what the caller may do to it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalLocationView"][];
+                };
+            };
+        };
+    };
+    create_external_location: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Check and test the location as a create would, answer the same, and
+                 *     store nothing — Kubernetes' `dryRun`.
+                 */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExternalLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description `dry_run`: the location as it would be stored, with its test's report; nothing is stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalLocationView"];
+                };
+            };
+            /** @description Tested and stored, with READ FILES for the workspace's Members */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalLocationView"];
+                };
+            };
+            /** @description Not a storage URL, no such credential, or a URL outside the credential's cloud (`store/undeclared`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Anyone but an Owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A location of that name, or one it overlaps (`location/overlaps`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The location did not pass its test */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The store did not answer the test in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_external_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The external location */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalLocationView"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_external_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted, with its grants */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither its owner nor an Owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The managed storage, or graphs wrote their output under it; `dependents` names them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_external_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateExternalLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Tested again and stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalLocationView"];
+                };
+            };
+            /** @description Not a storage URL, no such credential, or a URL outside the credential's cloud (`store/undeclared`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Neither its owner nor an Owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The location did not pass its test */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The store did not answer the test in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_files: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A folder under the location (`dynamic/`, `a/b`), to list only what is
+                 *     under it. No `.` or `..` segments.
+                 */
+                prefix?: string;
+                /** @description At most this many objects: 1000 when left out, and never more. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The first `limit` objects under the location, or under `prefix` within it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileListing"];
+                };
+            };
+            /** @description A prefix that leaves the location (`data.field`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No READ FILES on it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The store refused the listing */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The store did not answer in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who holds READ FILES and WRITE FILES on it; an Owner holds both and is not listed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Permissions"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The grants, as they stand after the changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Permissions"];
+                };
+            };
+            /** @description WRITE FILES on a read-only location, or a person the workspace has never seen */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Neither its owner nor an Owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    test_external_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description External location name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test's report: LIST, and WRITE unless read-only. Stored with the location, naming who asked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            /** @description Neither its owner nor an Owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such external location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The store did not answer the test in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_grants: {
+        parameters: {
+            query?: {
+                /** @description Only people outside the workspace. */
+                external?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every grant in the workspace, by person and graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonGrants"][];
+                };
+            };
+        };
+    };
+    delete_grants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every grant they held is gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_graphs: {
         parameters: {
             query?: never;
@@ -1816,7 +2638,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every graph in the workspace */
+            /** @description Every graph in the workspace the caller may read: all of them for an Owner, or for a Member while the workspace gives Members Reader; a guest's are those shared with them */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1849,7 +2671,7 @@ export interface operations {
                     "application/json": components["schemas"]["Graph"];
                 };
             };
-            /** @description The destination is not a sink, the name or folder is misspelled, or there is no such conversation (`data.field`) */
+            /** @description The name or folder is misspelled, or there is no such conversation (`data.field`) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1860,6 +2682,15 @@ export interface operations {
             };
             /** @description The conversation is someone else's (`rbac/forbidden`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace has no managed storage (`graph/no-managed-storage`) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1920,7 +2751,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1983,7 +2814,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2003,6 +2834,47 @@ export interface operations {
             };
             /** @description Not a draft: `graph/not-draft` */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everyone who may read the graph, with their role and why */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphAccessView"];
+                };
+            };
+            /** @description The graph is not shared with the caller (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2089,6 +2961,101 @@ export interface operations {
             };
             /** @description The spec is larger than a dashboard may be */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Granted, replacing what they held */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Writer, or `none`, to someone outside the workspace (`data.field` is `role`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a Writer of the graph, or someone outside the workspace while the Owner allows no outside collaborators (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Graph ID */
+                id: string;
+                /** @description The person's Keycloak `sub` */
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Their grant is gone, if they had one */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a Writer of the graph (`rbac/forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Graph not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2327,7 +3294,7 @@ export interface operations {
                     "application/json": components["schemas"]["Graph"];
                 };
             };
-            /** @description Neither its runner, its owner nor an admin (`rbac/forbidden`) */
+            /** @description Neither its runner nor a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2390,7 +3357,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither its owner nor an admin (`rbac/forbidden`) */
+            /** @description Not a Writer of this graph (`rbac/forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2410,6 +3377,68 @@ export interface operations {
             };
             /** @description Not a draft (`graph/not-draft`), or another graph writes to that folder already (`graph/folder-taken`; the graph stays a draft, unchanged) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_managed_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The managed storage: a read-write external location, a path within it, and the prefix graphs land under */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedStorage"];
+                };
+            };
+            /** @description The workspace has none set (`graph/no-managed-storage`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_managed_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedStorage"];
+            };
+        };
+        responses: {
+            /** @description Stored. Graphs created from now on land under it; those before stay where they are */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedStorage"];
+                };
+            };
+            /** @description No such external location, a read-only one, or a path that is misspelled (`data.field`) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2441,7 +3470,7 @@ export interface operations {
                     "application/json": components["schemas"]["VendedCredentials"];
                 };
             };
-            /** @description Not a storage source, a write to a source that does not accept uploads, or a location outside the deployment's storage (`store/undeclared`) */
+            /** @description A URL its credential cannot open (`store/undeclared`) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2450,7 +3479,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A source read, or uploaded to, below editor; a graph written below editor, or by anyone but its runner */
+            /** @description An external location read without READ FILES or written without WRITE FILES; a graph not shared with the caller, or written by anyone but its runner */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2459,7 +3488,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No such connection, or no such graph */
+            /** @description No such external location, or no such graph */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2497,6 +3526,35 @@ export interface operations {
             };
         };
     };
+    storage_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description keasy's identity in each cloud it has one in: what a credential's trust names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageIdentity"];
+                };
+            };
+            /** @description The storage service refused */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_version: {
         parameters: {
             query?: never;
@@ -2513,6 +3571,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Version"];
+                };
+            };
+        };
+    };
+    get_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace the request addresses, with the caller's role and its settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceSettings"];
+            };
+        };
+        responses: {
+            /** @description Stored, whole */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSettings"];
+                };
+            };
+            /** @description A field missing, unknown or misspelled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

@@ -10,15 +10,15 @@ import { WORKSPACE_SETTINGS } from "@/lib/settings";
 
 /**
  * The workspace's models in `@kanzo-tech/ai`'s `ModelSelector`, for Ask and for the Assistant alike:
- * each under the connection an admin made and where a question goes — *Local* when keasy's server
+ * each under the connection an owner made and where a question goes — *Local* when keasy's server
  * found the endpoint on its own network, else the host it is sent to. What each use sends is said in
  * full in Settings › Models, where the connection is made, and the menu ends with the way there for
- * an admin, the one who can use it; a member is not offered a page that would turn them away.
+ * an owner, the one who can use it; a member is not offered a page that would turn them away.
  */
 export function ModelPicker() {
   const { connections } = useAiSettings();
   const picked = usePicked();
-  const admin = useSession().can("admin");
+  const owner = useSession().can("owner");
   const router = useRouter();
   if (!picked) return null;
   const offered: ModelConnection[] = connections
@@ -27,7 +27,7 @@ export function ModelPicker() {
   return (
     <ModelSelector
       connections={offered}
-      onManage={admin ? () => router.push(`${WORKSPACE_SETTINGS}/models`) : undefined}
+      onManage={owner ? () => router.push(`${WORKSPACE_SETTINGS}/models`) : undefined}
       onValueChange={pickModel}
       value={picked.id}
     />
@@ -45,7 +45,7 @@ export function NoModel({ what }: { what: string }) {
         <EmptyTitle asChild>
           <h2>No model is connected</h2>
         </EmptyTitle>
-        <EmptyDescription>{what} needs a model. An admin connects one, local or a provider&apos;s, in Settings.</EmptyDescription>
+        <EmptyDescription>{what} needs a model. An owner connects one, local or a provider&apos;s, in Settings.</EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="flex-row justify-center">
         <Button asChild size="sm" variant="outline">

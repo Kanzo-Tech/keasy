@@ -5,20 +5,21 @@
 {{ template "chart.versionBadge" . }}{{ template "chart.appVersionBadge" . }}
 
 Built on [orleap-common](https://gitlab.orleap.com/orleap/helm-charts): every Kubernetes object is
-rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds one server per entry of
-`organizations` to those values before it does.
+rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds the server, from
+`server` and `database`, to those values before it does.
 
 ## What it deploys
 
 | Component | Image | What it is |
 |-----------|-------|------------|
-| `web` | `ghcr.io/kanzo-tech/keasy-web` | The one web for every organization. It reads the organization from the host (`<alias>.<domain>`) and forwards `/api/v1` to that organization's server. Stateless, scalable. |
+| `web` | `ghcr.io/kanzo-tech/keasy-web` | The one web for every organization. It reads the organization from the host (`<alias>.<domain>`) and forwards `/api/v1` to the server under that alias. Stateless, scalable. |
 | `auth-proxy` | `quay.io/oauth2-proxy/oauth2-proxy` | The edge (kanzo-ui's `auth-proxy`): signs the person in as keasy's client and forwards the access token to the web. Optional (`authProxy.enabled`). |
-| `server-<alias>` | `ghcr.io/kanzo-tech/keasy-server` | One per organization: its own Deployment, Service, SQLite volume and Secret. One replica, `Recreate`. |
+| `server` | `ghcr.io/kanzo-tech/keasy-server` | The one server for every organization: it reads the workspace from the path's first segment and creates it the first time a member's token names its organization. Stateless: several replicas, rolling, each migrating the database in an init container first. |
 
 Not deployed, and expected to exist:
 
 - **Keycloak**, with the `kanzo` realm, keasy's client and every organization declared in it (kanzo-ui's `auth-realm`).
+- The **Postgres database** every workspace lives in, with its two roles: `keasy_migrator`, which owns it, and `keasy_app`, which connects to it and does not bypass Row-Level Security (docs/design/multitenancy.md has the statements).
 - The **Redis/Valkey** the edge keeps sessions in, if `authProxy.redisUrl` is set.
 - The **object store** (S3/STS) the servers' connections point at.
 
@@ -30,22 +31,23 @@ helm install keasy deploy/helm/keasy -n keasy --create-namespace -f my-values.ya
 ```
 
 [`ci/orgs-values.yaml`](ci/orgs-values.yaml) is a complete example: two organizations, the edge and
-an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`, at least one
-organization with its `secretKey` (or `existingSecret`) and, with the edge, its secrets.
+an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`,
+`server.storageUrl`, `server.secretKey` (or `server.existingSecret`), the database's two URLs (or
+`database.existingSecret`) and, with the edge, its secrets.
 
 ### Adding an organization
 
-1. Declare it in the realm (kanzo-ui's `auth-realm`, `x-organization` with the same alias).
-2. Add it to `organizations`, with a new key: `openssl rand -base64 32`. Keep that key: it seals the
-   credentials the server stores, and the server will not open its database with another one.
-3. `helm upgrade`. Its host joins the Ingress when the chart builds the hosts.
+1. Declare it in the realm (kanzo-ui's `auth-realm`, `x-organization` with the same alias), and give
+   its groups keasy's roles, `owner` and `member`.
+2. Nothing in the chart, unless the Ingress lists hosts: then add its alias to `organizations` and
+   `helm upgrade`. Its workspace is created the first time one of its members signs in.
 
 ### Upgrading
 
-Each server keeps its organization in SQLite, which allows a single writer: a server is never
-scaled, and an upgrade stops the old pod before the new one starts (a few seconds of downtime per
-organization). There are no migrations; a release that changes the schema says so. The database
-volumes are kept when the release is uninstalled (`server.persistence.retain`).
+The server holds no state of its own, so an upgrade rolls. Each new pod applies the release's
+migrations in its init container before it serves (sqlx takes a lock, so pods starting together
+migrate once), and a server refuses a database that lacks a migration it was built with. A
+migration is additive while two releases run side by side.
 
 ## Development
 

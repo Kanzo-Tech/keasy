@@ -8,22 +8,36 @@ use jsonwebtoken::jwk::{Jwk, JwkSet};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::json;
 
+use keasy_server::authentication::permission::Kind;
 use keasy_server::configuration::{
     AiHosts, ApplicationSettings, BrandingSettings, DatabaseSettings, OidcSettings, Rate, Settings,
 };
-use keasy_server::database::Database;
-use keasy_server::domain::{Actor, ConnectionView, Direction, Provenance, StorageTarget};
+use keasy_server::database::{Database, Tx, scratch};
+use keasy_server::domain::{
+    Actor, AwsRole, ExternalLocationView, Identity, PermissionsChange, Principal, Privilege,
+    Provenance,
+};
+
+/// What a test's location is for: a source programs read, or the managed
+/// storage graphs land under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Source,
+    Sink,
+}
 use keasy_server::sealing::SecretKey;
 use keasy_server::startup::Application;
 
 /// The server on a free port over a fresh database, verifying tokens against
-/// a fake realm; `db` is a second handle on the same file.
+/// a fake realm; `db` is a second pool on the same database. `address` is the
+/// server's root in [`ORG`]: `/v1/graphs` from it is acme's.
 pub struct TestApp {
     pub address: String,
+    /// The server's root, naming no workspace.
+    pub root: String,
     pub client: reqwest::Client,
     pub db: Database,
     pub realm: Realm,
-    _dir: tempfile::TempDir,
 }
 
 /// The key the test instance seals with: the server's, and the second handle's.
@@ -32,14 +46,24 @@ pub fn secret_key() -> SecretKey {
     SecretKey::from_base64(&base64::engine::general_purpose::STANDARD.encode([42u8; 32])).unwrap()
 }
 
-/// The organization the test instance serves, and the application's client.
+/// The organization the tests address, and the application's client.
 pub const ORG: &str = "acme";
 pub const CLIENT: &str = "keasy";
 
+/// Each organization's id in the fake realm.
+pub fn org_id(org: &str) -> uuid::Uuid {
+    match org {
+        "acme" => "a0000000-0000-4000-8000-000000000001",
+        "globex" => "a0000000-0000-4000-8000-000000000002",
+        _ => "a0000000-0000-4000-8000-0000000000ff",
+    }
+    .parse()
+    .unwrap()
+}
+
 /// The roles a token carries for each role, as Keycloak expands the composites.
-pub const READER: &[&str] = &["reader"];
-pub const EDITOR: &[&str] = &["editor", "reader"];
-pub const ADMIN: &[&str] = &["admin", "editor", "reader"];
+pub const MEMBER: &[&str] = &["member"];
+pub const OWNER: &[&str] = &["owner", "member"];
 
 /// The server with every default of [`Options`].
 pub async fn spawn_app() -> TestApp {
@@ -74,17 +98,15 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
         branding,
     } = options;
     let realm = realm("k1").await;
-    let dir = tempfile::tempdir().unwrap();
+    let url = scratch::database().await;
     let database = DatabaseSettings {
-        data_dir: dir.path().to_path_buf(),
+        url: url.clone().into(),
+        max_connections: 4,
         secret_key: secret_key(),
     };
-    let db_path = database.path();
     let settings = Settings {
         application: ApplicationSettings {
             bind_addr: "127.0.0.1:0".parse().unwrap(),
-            workspace_name: "Dev".into(),
-            org_alias: ORG.into(),
             bootstrap_file: None,
             branding,
             storage_url: storage,
@@ -99,15 +121,15 @@ pub async fn spawn_app_with(options: Options) -> TestApp {
         },
     };
     let application = Application::build(settings).await.unwrap();
-    let address = format!("http://127.0.0.1:{}", application.port());
+    let root = format!("http://127.0.0.1:{}", application.port());
     tokio::spawn(application.run_until_stopped(std::future::pending()));
 
     TestApp {
-        address,
+        address: format!("{root}/{ORG}"),
+        root,
         client: reqwest::Client::builder().build().unwrap(),
-        db: Database::open(&db_path, secret_key()).unwrap(),
+        db: Database::connect(&url, 2).await.unwrap(),
         realm,
-        _dir: dir,
     }
 }
 
@@ -127,7 +149,7 @@ impl TestApp {
     pub fn token_profiled(&self, sub: &str, roles: &[&str], profile: serde_json::Value) -> String {
         let mut claims = good(&self.realm);
         claims["sub"] = json!(sub);
-        claims["organization"] = json!({ ORG: { "id": format!("{ORG}-id"), "resource_access": { CLIENT: { "roles": roles } } } });
+        claims["organization"] = json!({ ORG: { "id": org_id(ORG), "resource_access": { CLIENT: { "roles": roles } } } });
         let claims = claims.as_object_mut().unwrap();
         claims.remove("name");
         claims.remove("preferred_username");
@@ -139,7 +161,7 @@ impl TestApp {
     pub fn token_in(&self, sub: &str, org: &str, roles: &[&str]) -> String {
         let mut claims = good(&self.realm);
         claims["sub"] = json!(sub);
-        claims["organization"] = json!({ org: { "id": format!("{org}-id"), "resource_access": { CLIENT: { "roles": roles } } } });
+        claims["organization"] = json!({ org: { "id": org_id(org), "resource_access": { CLIENT: { "roles": roles } } } });
         mint(&self.realm, claims)
     }
 
@@ -198,12 +220,7 @@ impl TestApp {
         static FOLDERS: AtomicUsize = AtomicUsize::new(0);
         let folder = format!("out-{}", FOLDERS.fetch_add(1, Ordering::Relaxed));
         let (status, draft) = self
-            .send(
-                Method::POST,
-                "/v1/graphs",
-                token,
-                json!({ "script": "x", "sink_connection": "sink" }),
-            )
+            .send(Method::POST, "/v1/graphs", token, json!({ "script": "x" }))
             .await;
         assert_eq!(status, StatusCode::CREATED, "{draft}");
         let id = draft["id"].as_str().unwrap();
@@ -225,6 +242,20 @@ impl TestApp {
         let (status, graph) = self.run(token, &id).await;
         assert_eq!(status, StatusCode::OK, "{graph}");
         id
+    }
+
+    /// Share graph `id` with `sub` as `role` (`reader`, `writer`), asked by
+    /// `token`'s caller, who must write it.
+    pub async fn share(&self, token: &str, id: &str, sub: &str, role: &str) {
+        let (status, body) = self
+            .send(
+                Method::PUT,
+                &format!("/v1/graphs/{id}/grants/{sub}"),
+                token,
+                json!({ "role": role, "name": sub }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
     }
 
     /// `POST /v1/graphs/{id}/run`: the status, and the graph or the refusal.
@@ -283,32 +314,112 @@ impl TestApp {
         (status, body["code"].as_str().map(str::to_owned))
     }
 
-    /// A stored storage connection, unprobed.
+    /// A stored external location `name` at `s3://b/{name}/`, untested, over
+    /// the credential `cred` (stored first if missing): a source reads for the
+    /// workspace's Members, as a new location does; the managed one is also
+    /// made the managed storage.
     pub async fn connection(&self, name: &str, direction: Direction, by: &str) {
         self.store(name, direction, false, by).await;
     }
 
-    /// A stored source that accepts uploads, unprobed.
+    /// A stored location whose files the workspace's Members also write.
     pub async fn uploads(&self, name: &str, by: &str) {
         self.store(name, Direction::Source, true, by).await;
     }
 
     async fn store(&self, name: &str, direction: Direction, uploads: bool, by: &str) {
-        let target = StorageTarget {
-            url: format!("s3://b/{name}/"),
-            direction,
-            uploads,
-        };
-        let view = ConnectionView {
+        let mut tx = self.tx(by).await;
+        if keasy_server::credentials::persistence::get(&mut tx, "cred")
+            .await
+            .unwrap()
+            .is_none()
+        {
+            keasy_server::credentials::persistence::insert(
+                &mut tx,
+                &scratch::authorized(Kind::Credential),
+                "cred",
+                &Identity::Aws(AwsRole {
+                    role_arn: "arn:aws:iam::1:role/keasy".into(),
+                    external_id: "x".into(),
+                    region: "us-east-1".into(),
+                    sts_endpoint: None,
+                    s3_endpoint: None,
+                }),
+                None,
+                &actor(by),
+            )
+            .await
+            .unwrap();
+        }
+        let view = ExternalLocationView {
             name: name.into(),
-            target,
+            url: format!("s3://b/{name}/"),
+            credential: "cred".into(),
+            read_only: false,
+            managed: false,
+            comment: None,
             owner: actor(by).as_owner(),
             provenance: Provenance::created(actor(by)),
             validation: None,
             can: Default::default(),
+            granted: Default::default(),
         };
-        keasy_server::connections::persistence::insert(&*self.db.write().await, &view, &actor(by))
+        keasy_server::external_locations::persistence::insert(
+            &mut tx,
+            &scratch::authorized(Kind::ExternalLocation),
+            &view,
+            &actor(by),
+        )
+        .await
+        .unwrap();
+        if uploads {
+            keasy_server::external_locations::grants::change(
+                &mut tx,
+                scratch::authorized(&view),
+                &[PermissionsChange {
+                    principal: Principal::Members,
+                    add: vec![Privilege::WriteFiles],
+                    remove: vec![],
+                }],
+                &actor(by),
+            )
+            .await
             .unwrap();
+        }
+        if direction == Direction::Sink {
+            keasy_server::external_locations::managed::put(
+                &mut tx,
+                scratch::authorized(keasy_server::workspaces::Settings),
+                name,
+                "",
+            )
+            .await
+            .unwrap();
+        }
+        tx.commit().await.unwrap();
+    }
+
+    /// Provision [`ORG`], as its first member's request would; its id.
+    pub async fn provision(&self) -> uuid::Uuid {
+        scratch::provision(&self.db, org_id(ORG), ORG).await;
+        org_id(ORG)
+    }
+
+    /// A transaction in [`ORG`] for `sub`, the workspace provisioned first.
+    pub async fn tx(&self, sub: &str) -> Tx {
+        let workspace = self.provision().await;
+        scratch::tx(&self.db, workspace, sub).await
+    }
+
+    /// Run `sql` in [`ORG`], binding `binds` in order.
+    pub async fn execute(&self, sql: &str, binds: &[&str]) {
+        let mut tx = self.tx("u-test").await;
+        let mut query = sqlx::query(sql);
+        for bind in binds {
+            query = query.bind(*bind);
+        }
+        query.execute(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
     }
 }
 
@@ -323,19 +434,21 @@ fn actor(sub: &str) -> Actor {
 /// Nothing listens here: a probe through it fails at once.
 pub const DEAD: &str = "http://127.0.0.1:1";
 
-/// What the storage service was asked: a location, an access, and the token
-/// the person called keasy with.
+/// What the storage service was asked: a location, an access, the token the
+/// person called keasy with, and the credential's role.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     pub location: String,
     pub access: String,
     pub token: String,
+    pub role: String,
 }
 
-/// A storage service, as kanzo-ui's answers: the deployment declares
-/// `s3://b/`, and a location in it is vended as session credentials for the
-/// key `AK` on `s3` — the store's own; anything else is `storage/path`. No
-/// token is a 401, as the service's own reader of tokens answers.
+/// A storage service, as kanzo-ui's answers: the role the credential names
+/// reaches `s3://b/`, and a location in it is vended as session credentials
+/// for the key `AK` on `s3` — the store's own; anything else is
+/// `storage/path`. No token is a 401, as the service's own reader of tokens
+/// answers.
 pub struct FakeStorage {
     pub url: String,
     pub asked: Arc<Mutex<Vec<Asked>>>,
@@ -362,6 +475,10 @@ pub async fn fake_storage(s3: &str) -> FakeStorage {
                 location: location.clone(),
                 access: body["access"].as_str().unwrap_or_default().to_string(),
                 token: token.to_string(),
+                role: body["credential"]["aws"]["roleArn"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
             });
             if !location.starts_with("s3://b/") || location == "s3://b/" {
                 return (
@@ -513,8 +630,8 @@ pub fn good(realm: &Realm) -> serde_json::Value {
         "name": "Dev User",
         "preferred_username": "dev",
         "organization": {
-            ORG: { "id": "acme-id", "resource_access": { CLIENT: { "roles": ADMIN } } },
-            "globex": { "id": "globex-id", "resource_access": { CLIENT: { "roles": READER } } },
+            ORG: { "id": org_id(ORG), "resource_access": { CLIENT: { "roles": OWNER } } },
+            "globex": { "id": org_id("globex"), "resource_access": { CLIENT: { "roles": MEMBER } } },
         },
     })
 }

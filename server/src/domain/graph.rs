@@ -1,5 +1,5 @@
 use crate::authentication::permission::{Action, Can, Kind, Securable};
-use crate::authentication::role::Caller;
+use crate::authentication::role::{Caller, GraphAccess};
 use serde::{Deserialize, Serialize};
 
 use super::{Access, Actor, GraphFolder, Provenance, ResourceName, StorageLocation, now_iso8601};
@@ -75,25 +75,37 @@ pub struct Graph {
     /// Who created the graph, and when. Taken from the token, never the body.
     #[serde(flatten)]
     pub provenance: Provenance,
-    /// What the caller may do to it: run it (again) — any editor — and manage
-    /// it — its owner or an admin. Worked out for each response: the
-    /// interface draws what this says and does not re-derive it.
+    /// What the caller may do to it: run it (again) and manage it, a Writer's
+    /// both. Worked out for each response: the interface draws what this says
+    /// and does not re-derive it.
     pub can: Can,
+    /// The caller's role on it: Writer or Reader, as `Caller::access` works it
+    /// out from the workspace role, the default access and their grant.
+    pub access: GraphAccess,
+    /// The caller's own grant on it, as stored: what `access` is worked out from.
+    #[serde(skip)]
+    pub granted: GraphAccess,
     /// Whether the caller may stop the run under way — its runner, the
     /// graph's owner or an admin — worked out for each response; false when
     /// nothing runs.
     #[serde(default)]
     pub can_stop: bool,
-    /// The sink connection the output lands in, under `{sink.url}/{folder}`,
-    /// reached with a credential vended from that connection's.
-    pub sink_connection: String,
-    /// The folder under the sink the output lands in. A draft may not have one
-    /// yet; every other graph does, and no two of them share one in a sink.
+    /// The external location the output lands under, `{location}/{path}/{folder}/`:
+    /// the managed storage when the graph was created, and reached with that
+    /// location's storage credential.
+    pub location: String,
+    /// The path within the location the folder lies under, as the managed
+    /// storage named it when the graph was created.
+    #[serde(skip)]
+    pub path: String,
+    /// The folder the output lands in, under the managed storage. A draft may
+    /// not have one yet; every other graph does, and no two of them share one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<GraphFolder>)]
     pub folder: Option<String>,
-    /// Where the output lands, `{sink}/{folder}/`, as the sink's URL spells
-    /// it: worked out for each response; unset for a draft with no folder.
+    /// Where the output lands, `{location}/{path}/{folder}/`, as the location's
+    /// URL spells it: worked out for each response; unset for a draft with no
+    /// folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
     /// The program every run of the graph runs; unset for an import.
@@ -172,7 +184,7 @@ impl Graph {
     /// A graph as it begins: a draft.
     pub fn new(
         name: Option<String>,
-        sink_connection: String,
+        (location, path): (String, String),
         folder: Option<GraphFolder>,
         recipe: Recipe,
         created_by: Actor,
@@ -189,7 +201,8 @@ impl Graph {
             problem: None,
             owner: created_by.as_owner(),
             provenance: Provenance::created(created_by),
-            sink_connection,
+            location,
+            path,
             folder: folder.map(GraphFolder::into_inner),
             output: None,
             script: match &recipe {
@@ -203,6 +216,8 @@ impl Graph {
             },
             conversation: None,
             can: Can::default(),
+            access: GraphAccess::None,
+            granted: GraphAccess::None,
             can_stop: false,
             id,
         }
@@ -312,6 +327,7 @@ impl Graph {
     /// filled in.
     pub fn seen_by(mut self, caller: &Caller) -> Self {
         self.can = caller.can(&self);
+        self.access = caller.access(&self);
         self.can_stop = self.may_stop(caller);
         self
     }
@@ -337,13 +353,19 @@ impl Graph {
         }
     }
 
-    /// Where the output lives: the sink, plus the folder the member chose;
-    /// `None` for a draft that has none yet. **This is the one place keasy
-    /// composes an output path**, and it is keasy's to compose — a graph's home
-    /// is the host's decision, not the language's. Everything below it
-    /// (table names, file names) belongs to fossil, and the graph says it.
-    pub fn output_under(&self, sink: &StorageLocation) -> Option<StorageLocation> {
-        self.folder.as_deref().map(|folder| sink.child(folder))
+    /// Where the output lives: its location, the path within it, and the
+    /// folder the member chose; `None` for a draft that has none yet. **This is
+    /// the one place keasy composes an output path**, and it is keasy's to
+    /// compose — a graph's home is the host's decision, not the language's.
+    /// Everything below it (table names, file names) belongs to fossil, and the
+    /// graph says it.
+    pub fn output_under(&self, location: &StorageLocation) -> Option<StorageLocation> {
+        let root = self
+            .path
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .fold(location.clone(), |l, s| l.child(s));
+        self.folder.as_deref().map(|folder| root.child(folder))
     }
 }
 
@@ -354,6 +376,10 @@ impl Securable for Graph {
 
     fn owner(&self) -> &Actor {
         &self.owner
+    }
+
+    fn granted(&self) -> GraphAccess {
+        self.granted
     }
 }
 
@@ -419,15 +445,23 @@ impl From<Transition> for Refusal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::authentication::role::{AccessToken, Roles};
+    use crate::authentication::role::{AccessToken, Role, WorkspaceRef, WorkspaceSettings};
     use serde_json::json;
 
     fn caller(sub: &str, role: &str) -> Caller {
         Caller {
             user_id: sub.into(),
             name: sub.into(),
-            roles: Roles::from_claim([role]),
             token: AccessToken::from("t"),
+            workspace: WorkspaceRef {
+                id: uuid::Uuid::nil(),
+                alias: "acme".into(),
+            },
+            role: Some(match role {
+                "owner" => Role::Owner,
+                _ => Role::Member,
+            }),
+            settings: WorkspaceSettings::default(),
         }
     }
 
@@ -442,7 +476,7 @@ mod tests {
     fn draft(folder: Option<&str>) -> Graph {
         Graph::new(
             None,
-            "sink".into(),
+            ("managed".into(), String::new()),
             folder.map(|f| GraphFolder::parse(f).unwrap()),
             crate::domain::Recipe::Program("x".into()),
             actor("u-owner"),
@@ -470,16 +504,22 @@ mod tests {
     }
 
     #[test]
-    fn the_output_lands_in_the_folder_under_the_sink() {
-        let sink = StorageLocation::parse("s3://b/output/").unwrap();
+    fn the_output_lands_in_the_folder_under_the_managed_storage() {
+        let location = StorageLocation::parse("s3://b/output/").unwrap();
         assert_eq!(
             draft(Some("people"))
-                .output_under(&sink)
+                .output_under(&location)
                 .unwrap()
                 .to_string(),
             "s3://b/output/people/"
         );
-        assert_eq!(draft(None).output_under(&sink), None);
+        let mut deeper = draft(Some("people"));
+        deeper.path = "keasy/graphs".into();
+        assert_eq!(
+            deeper.output_under(&location).unwrap().to_string(),
+            "s3://b/output/keasy/graphs/people/"
+        );
+        assert_eq!(draft(None).output_under(&location), None);
     }
 
     #[test]
@@ -505,7 +545,7 @@ mod tests {
             Err(Transition::NeverRun)
         );
         assert_eq!(
-            graph.stop(&caller("u-1", "admin")),
+            graph.stop(&caller("u-1", "owner")),
             Err(Transition::NeverRun)
         );
     }
@@ -574,11 +614,11 @@ mod tests {
     #[test]
     fn a_run_is_stopped_by_its_runner_the_graphs_owner_or_an_admin() {
         let mut graph = running("u-1");
-        graph.stop(&caller("u-owner", "editor")).unwrap();
+        graph.stop(&caller("u-owner", "member")).unwrap();
         assert!(graph.cancel_requested);
         assert!(
             running("u-1")
-                .seen_by(&caller("u-owner", "editor"))
+                .seen_by(&caller("u-owner", "member"))
                 .can_stop
         );
     }
@@ -587,25 +627,25 @@ mod tests {
     fn a_run_is_stopped_by_its_runner_or_an_admin() {
         let mut graph = running("u-1");
         assert_eq!(
-            graph.stop(&caller("u-2", "editor")),
+            graph.stop(&caller("u-2", "member")),
             Err(Transition::NotRunner)
         );
         assert!(!graph.cancel_requested);
-        graph.stop(&caller("u-1", "editor")).unwrap();
+        graph.stop(&caller("u-1", "member")).unwrap();
         assert!(graph.cancel_requested);
 
         let mut graph = running("u-1");
-        graph.stop(&caller("u-9", "admin")).unwrap();
+        graph.stop(&caller("u-9", "owner")).unwrap();
         assert!(graph.cancel_requested);
         graph.report("u-1", GraphStatus::Cancelled, None).unwrap();
         assert!(!graph.cancel_requested, "an end answers the request");
 
         assert_eq!(
-            idle().stop(&caller("u-1", "admin")),
+            idle().stop(&caller("u-1", "owner")),
             Err(Transition::NotRunning)
         );
         assert_eq!(
-            ended(GraphStatus::Completed).stop(&caller("u-1", "admin")),
+            ended(GraphStatus::Completed).stop(&caller("u-1", "owner")),
             Err(Transition::Ended)
         );
     }
@@ -613,16 +653,16 @@ mod tests {
     #[test]
     fn who_may_stop_is_drawn_for_each_caller() {
         let graph = running("u-1");
-        assert!(graph.clone().seen_by(&caller("u-1", "editor")).can_stop);
-        assert!(graph.clone().seen_by(&caller("u-9", "admin")).can_stop);
-        assert!(!graph.seen_by(&caller("u-2", "editor")).can_stop);
-        assert!(!idle().seen_by(&caller("u-9", "admin")).can_stop);
+        assert!(graph.clone().seen_by(&caller("u-1", "member")).can_stop);
+        assert!(graph.clone().seen_by(&caller("u-9", "owner")).can_stop);
+        assert!(!graph.seen_by(&caller("u-2", "member")).can_stop);
+        assert!(!idle().seen_by(&caller("u-9", "owner")).can_stop);
     }
 
     #[test]
     fn the_output_is_read_once_completed_and_written_by_the_runner_while_running() {
-        let me = caller("u-1", "editor");
-        let them = caller("u-2", "admin");
+        let me = caller("u-1", "member");
+        let them = caller("u-2", "owner");
         assert_eq!(idle().may(Access::Read, &me), Err(Transition::NotCompleted));
         assert_eq!(
             ended(GraphStatus::Completed).may(Access::Read, &them),

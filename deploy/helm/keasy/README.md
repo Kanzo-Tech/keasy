@@ -1,26 +1,27 @@
 # keasy
 
-keasy on Kubernetes: the one web that serves every organization, the edge in front of it (oauth2-proxy), and one server per organization. Keycloak, the realm declarations and the session store are the platform's and are not deployed here.
+keasy on Kubernetes: the one web and the one server that serve every organization, and the edge in front of them (oauth2-proxy). Keycloak, the realm declarations, the Postgres database and the session store are the platform's and are not deployed here.
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 Built on [orleap-common](https://gitlab.orleap.com/orleap/helm-charts): every Kubernetes object is
-rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds one server per entry of
-`organizations` to those values before it does.
+rendered by the library from `values.yaml`, and `templates/_helpers.tpl` adds the server, from
+`server` and `database`, to those values before it does.
 
 ## What it deploys
 
 | Component | Image | What it is |
 |-----------|-------|------------|
-| `web` | `ghcr.io/kanzo-tech/keasy-web` | The one web for every organization. It reads the organization from the host (`<alias>.<domain>`) and forwards `/api/v1` to that organization's server. Stateless, scalable. |
+| `web` | `ghcr.io/kanzo-tech/keasy-web` | The one web for every organization. It reads the organization from the host (`<alias>.<domain>`) and forwards `/api/v1` to the server under that alias. Stateless, scalable. |
 | `auth-proxy` | `quay.io/oauth2-proxy/oauth2-proxy` | The edge (kanzo-ui's `auth-proxy`): signs the person in as keasy's client and forwards the access token to the web. Optional (`authProxy.enabled`). |
-| `server-<alias>` | `ghcr.io/kanzo-tech/keasy-server` | One per organization: its own Deployment, Service, SQLite volume and Secret. One replica, `Recreate`. |
+| `server` | `ghcr.io/kanzo-tech/keasy-server` | The one server for every organization: it reads the workspace from the path's first segment and creates it the first time a member's token names its organization. Stateless: several replicas, rolling, each migrating the database in an init container first. |
 
 Not deployed, and expected to exist:
 
 - **Keycloak**, with the `kanzo` realm, keasy's client and every organization declared in it (kanzo-ui's `auth-realm`).
+- The **Postgres database** every workspace lives in, with its two roles: `keasy_migrator`, which owns it, and `keasy_app`, which connects to it and does not bypass Row-Level Security (docs/design/multitenancy.md has the statements).
 - The **Redis/Valkey** the edge keeps sessions in, if `authProxy.redisUrl` is set.
-- The **object store** (S3/STS) the servers' connections point at.
+- The **object store** (S3/STS) the workspaces' external locations point at.
 
 ## Install
 
@@ -30,22 +31,23 @@ helm install keasy deploy/helm/keasy -n keasy --create-namespace -f my-values.ya
 ```
 
 [`ci/orgs-values.yaml`](ci/orgs-values.yaml) is a complete example: two organizations, the edge and
-an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`, at least one
-organization with its `secretKey` (or `existingSecret`) and, with the edge, its secrets.
+an Ingress with TLS. The chart refuses to render without `domain`, `keycloak.url`,
+`server.storageUrl`, `server.secretKey` (or `server.existingSecret`), the database's two URLs (or
+`database.existingSecret`) and, with the edge, its secrets.
 
 ### Adding an organization
 
-1. Declare it in the realm (kanzo-ui's `auth-realm`, `x-organization` with the same alias).
-2. Add it to `organizations`, with a new key: `openssl rand -base64 32`. Keep that key: it seals the
-   credentials the server stores, and the server will not open its database with another one.
-3. `helm upgrade`. Its host joins the Ingress when the chart builds the hosts.
+1. Declare it in the realm (kanzo-ui's `auth-realm`, `x-organization` with the same alias), and give
+   its groups keasy's roles, `owner` and `member`.
+2. Nothing in the chart, unless the Ingress lists hosts: then add its alias to `organizations` and
+   `helm upgrade`. Its workspace is created the first time one of its members signs in.
 
 ### Upgrading
 
-Each server keeps its organization in SQLite, which allows a single writer: a server is never
-scaled, and an upgrade stops the old pod before the new one starts (a few seconds of downtime per
-organization). There are no migrations; a release that changes the schema says so. The database
-volumes are kept when the release is uninstalled (`server.persistence.retain`).
+The server holds no state of its own, so an upgrade rolls. Each new pod applies the release's
+migrations in its init container before it serves (sqlx takes a lock, so pods starting together
+migrate once), and a server refuses a database that lacks a migration it was built with. A
+migration is additive while two releases run side by side.
 
 ## Development
 
@@ -83,20 +85,25 @@ Kubernetes: `>=1.30.0-0`
 | authProxy.scope | string | `"openid email profile organization:* keasy-api"` | Scopes requested: keasy's API in `aud` and every organization the person belongs to. |
 | authProxy.whitelistDomains | string | `""` | Domains the edge may redirect back to after sign-in. Empty: `.<domain>`, every organization. |
 | authProxy.extraEnv | object | `{}` | Extra oauth2-proxy variables (`OAUTH2_PROXY_*`), merged over the chart's. |
-| server | object | `{"aiHosts":[],"env":{},"image":{"registry":"ghcr.io","repository":"kanzo-tech/keasy-server","tag":""},"logLevel":"info","persistence":{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""},"pod":{},"resources":{},"resourcesPreset":"small","storageUrl":"","workspaceName":"Workspace"}` | Defaults of every organization's server. Each entry of `organizations` can override any of these keys. |
+| server | object | `{"aiHosts":[],"bootstrap":{},"bootstrapInSecret":false,"branding":{},"env":{},"existingSecret":"","image":{"registry":"ghcr.io","repository":"kanzo-tech/keasy-server","tag":""},"logLevel":"info","pod":{},"replicas":2,"resources":{},"resourcesPreset":"small","secretKey":"","storageUrl":""}` | The one server, for every organization: it reads the workspace from the path's first segment, admits the caller by the roles their token carries for that organization, and creates a workspace the first time a member's token names it. It holds no state of its own, so it runs several replicas and updates roll. |
 | server.image.tag | string | `""` | Empty: the chart's appVersion. |
+| server.replicas | int | `2` | Replicas. With two or more, a PodDisruptionBudget keeps one up. |
 | server.logLevel | string | `"info"` | `RUST_LOG` filter. The server logs JSON to stdout. |
-| server.workspaceName | string | `"Workspace"` | Name the organization's workspace takes the first time it starts. |
 | server.storageUrl | string | `""` | The platform's storage service (kanzo-ui `services/storage`), `KEASY_STORAGE_URL`: every credential the server hands out for a connection is one it vends. Required. |
 | server.aiHosts | list | `[]` | Hosts an organization's AI models may live on, `host` or `host:port` (`KEASY_AI_HOSTS`). Empty: no model can be connected, and Ask and the Assistant are off. |
-| server.persistence | object | `{"accessModes":["ReadWriteOnce"],"retain":true,"size":"1Gi","storageClass":""}` | The server's SQLite database. SQLite allows one writer, so every server runs one replica and an update stops the old pod before the new one starts. |
-| server.persistence.storageClass | string | `""` | Empty: the cluster's default (or `global.storageClass`). |
-| server.persistence.retain | bool | `true` | Keep the volume when the release is uninstalled: it holds the organization's dashboards, members and sealed credentials. |
-| server.resources | object | `{}` | Resources of each server's container. |
+| server.secretKey | string | `""` | Sealing key of the AI model keys the server stores: 32 random bytes, base64 (`openssl rand -base64 32`). Losing it makes those keys unreadable. Ignored with `existingSecret`. |
+| server.existingSecret | string | `""` | A Secret managed outside the chart, with the key under `secret-key` (and, with `bootstrapInSecret`, the bootstrap file under `bootstrap.json`). |
+| server.bootstrap | object | `{}` | Storage credentials, external locations and the managed storage declared in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as in infra/dev/bootstrap.json: `{credentials: [...], external_locations: [...], managed_storage: {...}}`. |
+| server.branding | object | `{}` | The look: what goes under `branding:` in KEASY_BRANDING_FILE (infra/dev/branding.example.yml: logo, theme_css, families). An invalid one stops the server. |
+| server.resources | object | `{}` | Resources of the server's container and of its migrations. |
 | server.resourcesPreset | string | `"small"` | orleap-common preset (nano, micro, small...), used when `resources` is empty. |
-| server.env | object | `{}` | Extra variables of each server's container (orleap-common `env` map). |
+| server.env | object | `{}` | Extra variables of the server's container (orleap-common `env` map). |
 | server.pod | object | `{}` | Extra pod options (orleap-common `pod`: nodeSelector, tolerations...). |
-| organizations | object | `{}` | Organizations, keyed by their alias in Keycloak (the subdomain they are served at). Each one gets its own server: a Deployment, a Service named `<fullname>-server-<alias>` (the web addresses it by that name), a volume and a Secret. Every key of `server` can be overridden per organization. |
+| database | object | `{"existingSecret":"","migratorUrl":"","url":""}` | The Postgres database every workspace lives in, each row under its workspace and Row-Level Security under that. The database and its two roles are the operator's (docs/design/multitenancy.md); each pod's init container applies the release's migrations as keasy_migrator before the server starts as keasy_app. |
+| database.url | string | `""` | keasy_app's URL, `postgres://keasy_app:...@host:5432/keasy`: the role the server queries as, which owns no table and does not bypass RLS. Ignored with `existingSecret`. |
+| database.migratorUrl | string | `""` | keasy_migrator's URL: the role that owns the tables. Ignored with `existingSecret`. |
+| database.existingSecret | string | `""` | A Secret managed outside the chart, with the two URLs under `url` and `migrator-url`. |
+| organizations | list | `[]` | Aliases the Ingress names a host for, `<alias>.<domain>`. Empty: one wildcard host, `*.<domain>`, which serves an organization created in Keycloak after the install too and needs a wildcard certificate. The server needs no list: a workspace is created the first time a member's token names its organization. |
 | global.imageRegistry | string | `""` | Registry for every image, in place of each image's own. |
 | global.imagePullSecrets | list | `[]` | Pull secrets of every pod, e.g. `[ghcr-pull]` while the images are private. |
 | global.storageClass | string | `""` | Storage class of every volume without its own. |
@@ -122,4 +129,4 @@ Kubernetes: `>=1.30.0-0`
 | secrets.auth-proxy.stringData.client-secret | string | `"{{ .Values.authProxy.clientSecret }}"` |  |
 | secrets.auth-proxy.stringData.cookie-secret | string | `"{{ .Values.authProxy.cookieSecret }}"` |  |
 | persistence.web-tmp | object | `{"advancedMounts":{"web":{"web":[{"path":"/tmp","subPath":"tmp"},{"path":"/app/web/.next/cache","subPath":"next-cache"}]}},"type":"emptyDir"}` | Scratch space of the web: Next's image cache and /tmp, on a read-only root filesystem. |
-| ingresses.main | object | `{"annotations":{},"certManager":{},"className":"","enabled":false,"hosts":[],"tls":[]}` | The way in for every organization. With no `hosts`, the chart routes `<alias>.<domain>` of every organization to the edge (to the web when `authProxy.enabled` is false). With `tls: [{}]` the certificate is `<fullname>-tls` and covers every host. |
+| ingresses.main | object | `{"annotations":{},"certManager":{},"className":"","enabled":false,"hosts":[],"tls":[]}` | The way in for every organization. With no `hosts`, the chart routes `<alias>.<domain>` of each of `organizations`, or `*.<domain>` without any, to the edge (to the web when `authProxy.enabled` is false). With `tls: [{}]` the certificate is `<fullname>-tls` and covers every host. |

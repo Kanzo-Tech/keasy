@@ -1,8 +1,10 @@
-mod connection;
 mod conversation;
+mod credential;
 mod dashboard;
+mod external_location;
 mod graph;
 mod graph_folder;
+mod privilege;
 mod provenance;
 mod resource_name;
 mod rules;
@@ -11,11 +13,13 @@ mod timestamp;
 mod validation;
 mod vended;
 
-pub use connection::*;
 pub use conversation::Conversation;
+pub use credential::*;
 pub use dashboard::Dashboard;
+pub use external_location::*;
 pub use graph::*;
 pub use graph_folder::GraphFolder;
+pub use privilege::Privilege;
 pub use provenance::{Actor, Provenance, WORKSPACE};
 pub use resource_name::ResourceName;
 pub use rules::Rules;

@@ -2,29 +2,31 @@
 #
 # Two kinds of keys live here:
 #
-#   * keasy's own: `domain`, `keycloak`, `oidc`, `authProxy`, `server` and
-#     `organizations`. They say what keasy needs to know, and the chart turns
-#     them into the variables each component reads.
+#   * keasy's own: `domain`, `keycloak`, `oidc`, `authProxy`, `server`,
+#     `database` and `organizations`. They say what keasy needs to know, and the
+#     chart turns them into the variables each component reads.
 #   * the orleap-common API: `workloads`, `services`, `ingresses`,
 #     `persistence`, `secrets`, `defaultPodOptions`... (docs/values-reference.md
 #     in orleap/helm-charts). The web and the edge are declared there directly;
-#     every organization's server is added to them from `organizations`.
+#     the server is added to them from `server` and `database`.
 #
 # Not deployed by this chart, and expected to exist: Keycloak with the `kanzo`
-# realm and keasy's client declared in it (kanzo-ui's auth-realm), and, if
-# `authProxy.redisUrl` is set, the Redis/Valkey the edge keeps sessions in.
+# realm and keasy's client declared in it (kanzo-ui's auth-realm); the Postgres
+# database keasy keeps every workspace in, with its two roles
+# (docs/design/multitenancy.md); and, if `authProxy.redisUrl` is set, the
+# Redis/Valkey the edge keeps sessions in.
 #
 # A plain `helm install` with no values does not render, on purpose: the domain,
-# Keycloak's URL, the storage service and each organization's secret key have
-# no sensible default,
-# and templates/_validate.tpl refuses to render without them.
+# Keycloak's URL, the storage service, the database and the secret key have no
+# sensible default, and templates/_validate.tpl refuses to render without them.
 #
 # Minimum to install (ci/orgs-values.yaml is a complete example):
 #   --set domain=keasy.example.com
 #   --set keycloak.url=https://auth.example.com
 #   --set server.storageUrl=http://storage.storage.svc:8090
+#   --set server.secretKey=$(openssl rand -base64 32)
+#   --set database.existingSecret=keasy-database
 #   --set authProxy.clientSecret=... --set authProxy.cookieSecret=...
-#   --set organizations.acme.secretKey=$(openssl rand -base64 32)
 
 # =========================================================================
 # keasy
@@ -81,18 +83,21 @@ authProxy:
   # chart's.
   extraEnv: {}
 
-# -- Defaults of every organization's server. Each entry of `organizations` can
-# override any of these keys.
+# -- The one server, for every organization: it reads the workspace from the
+# path's first segment, admits the caller by the roles their token carries for
+# that organization, and creates a workspace the first time a member's token
+# names it. It holds no state of its own, so it runs several replicas and
+# updates roll.
 server:
   image:
     registry: ghcr.io
     repository: kanzo-tech/keasy-server
     # -- (string) Empty: the chart's appVersion.
     tag: ""
+  # -- Replicas. With two or more, a PodDisruptionBudget keeps one up.
+  replicas: 2
   # -- `RUST_LOG` filter. The server logs JSON to stdout.
   logLevel: info
-  # -- Name the organization's workspace takes the first time it starts.
-  workspaceName: Workspace
   # -- (string) The platform's storage service (kanzo-ui `services/storage`),
   # `KEASY_STORAGE_URL`: every credential the server hands out for a
   # connection is one it vends. Required.
@@ -101,53 +106,56 @@ server:
   # (`KEASY_AI_HOSTS`). Empty: no model can be connected, and Ask and the
   # Assistant are off.
   aiHosts: []
-  # -- The server's SQLite database. SQLite allows one writer, so every server
-  # runs one replica and an update stops the old pod before the new one starts.
-  persistence:
-    size: 1Gi
-    # -- (string) Empty: the cluster's default (or `global.storageClass`).
-    storageClass: ""
-    accessModes: [ReadWriteOnce]
-    # -- Keep the volume when the release is uninstalled: it holds the
-    # organization's dashboards, members and sealed credentials.
-    retain: true
-  # -- Resources of each server's container.
+  # -- (string) Sealing key of the AI model keys the server stores: 32 random
+  # bytes, base64 (`openssl rand -base64 32`). Losing it makes those keys
+  # unreadable. Ignored with `existingSecret`.
+  secretKey: ""
+  # -- (string) A Secret managed outside the chart, with the key under
+  # `secret-key` (and, with `bootstrapInSecret`, the bootstrap file under
+  # `bootstrap.json`).
+  existingSecret: ""
+  bootstrapInSecret: false
+  # -- Storage credentials, external locations and the managed storage declared
+  # in every workspace the first time it is created (KEASY_BOOTSTRAP_FILE), as
+  # in infra/dev/bootstrap.json:
+  # `{credentials: [...], external_locations: [...], managed_storage: {...}}`.
+  bootstrap: {}
+  # -- The look: what goes under `branding:` in KEASY_BRANDING_FILE
+  # (infra/dev/branding.example.yml: logo, theme_css, families). An invalid one
+  # stops the server.
+  branding: {}
+  # -- Resources of the server's container and of its migrations.
   resources: {}
   # -- orleap-common preset (nano, micro, small...), used when `resources` is empty.
   resourcesPreset: small
-  # -- Extra variables of each server's container (orleap-common `env` map).
+  # -- Extra variables of the server's container (orleap-common `env` map).
   env: {}
   # -- Extra pod options (orleap-common `pod`: nodeSelector, tolerations...).
   pod: {}
 
-# -- Organizations, keyed by their alias in Keycloak (the subdomain they are
-# served at). Each one gets its own server: a Deployment, a Service named
-# `<fullname>-server-<alias>` (the web addresses it by that name), a volume and
-# a Secret. Every key of `server` can be overridden per organization.
-organizations: {}
-  # acme:
-  #   # Sealing key of the credentials the server stores: 32 random bytes,
-  #   # base64 (`openssl rand -base64 32`). Losing it makes the volume
-  #   # unreadable, and the server refuses to start with a key that does not
-  #   # open the existing database.
-  #   secretKey: ""
-  #   # Or a Secret managed outside the chart, with the key under `secret-key`
-  #   # (and, if `bootstrapInSecret`, the bootstrap file under `bootstrap.json`).
-  #   existingSecret: ""
-  #   bootstrapInSecret: false
-  #   # Secrets and connections the server makes sure exist at every start
-  #   # (KEASY_BOOTSTRAP_FILE). Written to the organization's Secret as JSON.
-  #   bootstrap: {}
-  #   # Secrets and connections as in infra/dev/bootstrap.json:
-  #   #   {secrets: [{name, spec: {kind: s3, ...}}], connections: [...]}
-  #   # The organization's branding: what goes under `branding:` in
-  #   # KEASY_BRANDING_FILE (infra/dev/branding.example.yml: logo, theme_css,
-  #   # families). An invalid one stops the server.
-  #   branding: {}
-  #   workspaceName: Acme
-  #   persistence:
-  #     size: 5Gi
-  #     existingClaim: ""
+# -- The Postgres database every workspace lives in, each row under its
+# workspace and Row-Level Security under that. The database and its two roles
+# are the operator's (docs/design/multitenancy.md); each pod's init container
+# applies the release's migrations as keasy_migrator before the server starts
+# as keasy_app.
+database:
+  # -- (string) keasy_app's URL, `postgres://keasy_app:...@host:5432/keasy`:
+  # the role the server queries as, which owns no table and does not bypass
+  # RLS. Ignored with `existingSecret`.
+  url: ""
+  # -- (string) keasy_migrator's URL: the role that owns the tables. Ignored
+  # with `existingSecret`.
+  migratorUrl: ""
+  # -- (string) A Secret managed outside the chart, with the two URLs under
+  # `url` and `migrator-url`.
+  existingSecret: ""
+
+# -- (list) Aliases the Ingress names a host for, `<alias>.<domain>`. Empty:
+# one wildcard host, `*.<domain>`, which serves an organization created in
+# Keycloak after the install too and needs a wildcard certificate. The server
+# needs no list: a workspace is created the first time a member's token names
+# its organization.
+organizations: []
 
 # =========================================================================
 # Kubernetes objects (orleap-common)
@@ -341,9 +349,9 @@ persistence:
 
 ingresses:
   # -- The way in for every organization. With no `hosts`, the chart routes
-  # `<alias>.<domain>` of every organization to the edge (to the web when
-  # `authProxy.enabled` is false). With `tls: [{}]` the certificate is
-  # `<fullname>-tls` and covers every host.
+  # `<alias>.<domain>` of each of `organizations`, or `*.<domain>` without any,
+  # to the edge (to the web when `authProxy.enabled` is false). With `tls: [{}]`
+  # the certificate is `<fullname>-tls` and covers every host.
   main:
     enabled: false
     className: ""

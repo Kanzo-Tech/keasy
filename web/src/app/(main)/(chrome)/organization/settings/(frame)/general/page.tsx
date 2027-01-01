@@ -10,8 +10,6 @@ import {
   Input,
   NativeSelect,
   NativeSelectOption,
-  SectionBody,
-  SectionRoot,
 } from "@kanzo-tech/ui";
 import { Boundary, Loading } from "@/components/boundary";
 import { FormSkeleton } from "@/components/skeletons";
@@ -21,7 +19,7 @@ import { settled } from "@/lib/api/settled";
 import type { ExternalLocation } from "@/lib/connections";
 import { ProblemView } from "@/components/problem-view";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { SettingsBlock, SettingsTitle } from "@/components/settings-frame";
+import { SettingsBlock, SettingsPage } from "@/components/settings-frame";
 import { useBranding } from "@/lib/branding-context";
 
 /**
@@ -38,59 +36,53 @@ export default function GeneralPage() {
   const branding = useBranding();
   const name = branding.name;
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description={`How ${name} is named and reached, and where its graphs are written.`}
-        title="General"
-      />
-      <SectionBody className="gap-8 overflow-auto" scale="page">
-        <SettingsBlock description={`How ${name} is named and reached.`} title="Workspace">
-          <FieldGroup columns={2}>
-            <Field>
-              <FieldLabel>Name</FieldLabel>
-              <Input defaultValue={name} readOnly />
-              <FieldDescription>The organization&apos;s name in Keycloak, where it is changed.</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel>Alias</FieldLabel>
-              <Input className="font-mono" defaultValue={branding.organization} readOnly />
-              <FieldDescription>
-                Its identifier in Keycloak and the start of its address, so it does not change.
-              </FieldDescription>
-            </Field>
-          </FieldGroup>
-        </SettingsBlock>
+    <SettingsPage description={`How ${name} is named and reached, and where its graphs are written.`} title="General">
+      <SettingsBlock description={`How ${name} is named and reached.`} title="Workspace">
+        <FieldGroup columns={2}>
+          <Field>
+            <FieldLabel>Name</FieldLabel>
+            <Input defaultValue={name} readOnly />
+            <FieldDescription>The organization&apos;s name in Keycloak, where it is changed.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>Alias</FieldLabel>
+            <Input className="font-mono" defaultValue={branding.organization} readOnly />
+            <FieldDescription>
+              Its identifier in Keycloak and the start of its address, so it does not change.
+            </FieldDescription>
+          </Field>
+        </FieldGroup>
+      </SettingsBlock>
 
-        <Boundary
-          fallback={
-            <Loading>
-              <FormSkeleton fields={2} />
-            </Loading>
-          }
-        >
-          <ManagedStorage workspace={name} />
-        </Boundary>
+      <Boundary
+        fallback={
+          <Loading>
+            <FormSkeleton fields={2} />
+          </Loading>
+        }
+      >
+        <ManagedStorage workspace={name} />
+      </Boundary>
 
-        <SettingsBlock
-          description={`${name}'s look for everyone in it: the mark, and whether members pick a theme. The deployment's branding file sets it.`}
-          title="Branding"
-        >
-          <FieldGroup columns={2}>
-            <Field>
-              <FieldLabel>Logo URL</FieldLabel>
-              <Input defaultValue={branding.logo ?? ""} placeholder="The default mark" readOnly />
-            </Field>
-            <Field>
-              <FieldLabel>Themes</FieldLabel>
-              <NativeSelect defaultValue={branding.lock ? "lock" : "every"} disabled>
-                <NativeSelectOption value="every">Members pick any theme</NativeSelectOption>
-                <NativeSelectOption value="lock">Everyone wears the default</NativeSelectOption>
-              </NativeSelect>
-            </Field>
-          </FieldGroup>
-        </SettingsBlock>
-      </SectionBody>
-    </SectionRoot>
+      <SettingsBlock
+        description={`${name}'s look for everyone in it: the mark, and whether members pick a theme. The deployment's branding file sets it.`}
+        title="Branding"
+      >
+        <FieldGroup columns={2}>
+          <Field>
+            <FieldLabel>Logo URL</FieldLabel>
+            <Input defaultValue={branding.logo ?? ""} placeholder="The default mark" readOnly />
+          </Field>
+          <Field>
+            <FieldLabel>Themes</FieldLabel>
+            <NativeSelect defaultValue={branding.lock ? "lock" : "every"} disabled>
+              <NativeSelectOption value="every">Members pick any theme</NativeSelectOption>
+              <NativeSelectOption value="lock">Everyone wears the default</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+        </FieldGroup>
+      </SettingsBlock>
+    </SettingsPage>
   );
 }
 

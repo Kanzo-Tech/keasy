@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { Users } from "lucide-react";
 import { Switch } from "@kanzo-tech/ui";
 import type { ColumnDef } from "@kanzo-tech/ui/table";
 import { ResourceTable } from "@/components/resource-list";
@@ -85,5 +86,12 @@ export function PermissionsTab({ location }: { location: ExternalLocation }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `path` is `location.name`'s
   }, [change.isPending, change.mutate, location.name, location.read_only]);
 
-  return <ResourceTable columns={columns} noun="people" rows={rows} />;
+  return (
+    <ResourceTable
+      columns={columns}
+      empty={{ icon: <Users />, title: "Nobody has access", description: "Only Owners reach this location." }}
+      noun="people"
+      rows={rows}
+    />
+  );
 }

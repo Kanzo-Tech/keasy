@@ -66,52 +66,55 @@ export function ResourceList<T, D, E, K extends QueryKey>(props: ResourceListPro
 }
 
 function Rows<T, D, E, K extends QueryKey>(props: ResourceListProps<T, D, E, K>) {
-  const { query, empty, create, also = [] } = props;
-  const rows = settled(useSuspenseQuery(query));
-  if (rows.length === 0) {
-    return (
-      <EmptyRoot>
-        <EmptyHeader>
-          <EmptyIndicator variant="icon">{empty.icon}</EmptyIndicator>
-          <EmptyTitle asChild>
-            <h2>{empty.title}</h2>
-          </EmptyTitle>
-          <EmptyDescription>{empty.description}</EmptyDescription>
-        </EmptyHeader>
-        {create && (
-          <EmptyContent className="flex-row justify-center">
-            <Button asChild size="sm" variant="outline">
-              <Link href={create.href}>{create.label}</Link>
-            </Button>
-            {also.map((a) => (
-              <Button asChild key={a.href} size="sm" variant="outline">
-                <Link href={a.href}>
-                  {a.icon}
-                  {a.label}
-                </Link>
-              </Button>
-            ))}
-          </EmptyContent>
-        )}
-      </EmptyRoot>
-    );
-  }
+  const rows = settled(useSuspenseQuery(props.query));
   return <ResourceTable {...props} rows={rows} />;
 }
 
+/** The list with no rows: what it is for, and the ways to add the first. */
+function Empty({ empty, create, also = [] }: Pick<ResourceTableProps<unknown>, "empty" | "create" | "also">) {
+  return (
+    <EmptyRoot>
+      <EmptyHeader>
+        <EmptyIndicator variant="icon">{empty.icon}</EmptyIndicator>
+        <EmptyTitle asChild>
+          <h2>{empty.title}</h2>
+        </EmptyTitle>
+        <EmptyDescription>{empty.description}</EmptyDescription>
+      </EmptyHeader>
+      {create && (
+        <EmptyContent className="flex-row justify-center">
+          <Button asChild size="sm" variant="outline">
+            <Link href={create.href}>{create.label}</Link>
+          </Button>
+          {also.map((a) => (
+            <Button asChild key={a.href} size="sm" variant="outline">
+              <Link href={a.href}>
+                {a.icon}
+                {a.label}
+              </Link>
+            </Button>
+          ))}
+        </EmptyContent>
+      )}
+    </EmptyRoot>
+  );
+}
+
 /** What `ResourceTable` reads: the list's props without its query. */
-export type ResourceTableProps<T> = Omit<ResourceListProps<T, unknown, unknown, QueryKey>, "query" | "empty"> & {
+export type ResourceTableProps<T> = Omit<ResourceListProps<T, unknown, unknown, QueryKey>, "query"> & {
   rows: T[];
   loading?: boolean;
 };
 
 /**
  * The list's table with its toolbar: the rows, or — while they load — kanzo-ui's loading rows under
- * the same header and toolbar, so nothing moves when they arrive. A page whose rows are not one query
- * (Settings' lists, a graph's access) gives them here and keeps the same table.
+ * the same header and toolbar, so nothing moves when they arrive; with none, the empty state, which
+ * says what the list is for where an empty table would say nothing. A page whose rows are not one
+ * query (Settings' lists, a graph's access) gives them here and keeps the same table and empty state.
  */
 export function ResourceTable<T>({
   columns,
+  empty,
   create,
   also = [],
   href,
@@ -132,6 +135,7 @@ export function ResourceTable<T>({
     onColumnFiltersChange: () => table.setPageIndex(0),
   });
 
+  if (!loading && rows.length === 0) return <Empty also={also} create={create} empty={empty} />;
   return (
     <DataTableRoot className={PAGE_TABLE.root} table={table}>
       <DataTableToolbar>

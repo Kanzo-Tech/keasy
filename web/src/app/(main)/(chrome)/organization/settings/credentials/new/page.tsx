@@ -21,13 +21,12 @@ import {
   RadioGroupCard,
   RadioGroupIndicator,
   RadioGroupText,
-  SectionDescription,
-  SectionHeader,
-  SectionTitle,
-  SectionTitleGroup,
+  SectionBody,
+  SectionRoot,
   Spinner,
 } from "@kanzo-tech/ui";
 import { Link } from "@kanzo-tech/navigation/next";
+import { PageTitle } from "@/components/page-title";
 import { Boundary, Loading } from "@/components/boundary";
 import { ProblemView } from "@/components/problem-view";
 import { Summary, SummaryCopy } from "@/components/summary";
@@ -234,48 +233,48 @@ function Created({ credential }: { credential: Credential }) {
   const report = validate.data;
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex w-full flex-col gap-8 p-6">
-        <SectionHeader>
-          <SectionTitleGroup>
-            <SectionTitle level={1}>{credential.name} is created</SectionTitle>
-            <SectionDescription className="break-all font-mono">{credentialIdentity(credential)}</SectionDescription>
-          </SectionTitleGroup>
-        </SectionHeader>
-        <Summary>
-          {external && <SummaryCopy copy="Copy the external ID" label="External ID" value={external} />}
-        </Summary>
-        <Alert variant="info">
-          <ShieldCheck />
-          <AlertTitle>Let keasy in, then validate</AlertTitle>
-          <AlertDescription>
-            <Boundary
-              fallback={
-                <Loading>
-                  <Spinner />
-                </Loading>
-              }
+      <SectionRoot fill={false}>
+        <PageTitle
+          description={<span className="break-all font-mono">{credentialIdentity(credential)}</span>}
+          title={`${credential.name} is created`}
+        />
+        <SectionBody className="gap-8" scale="page">
+          <Summary>
+            {external && <SummaryCopy copy="Copy the external ID" label="External ID" value={external} />}
+          </Summary>
+          <Alert variant="info">
+            <ShieldCheck />
+            <AlertTitle>Let keasy in, then validate</AlertTitle>
+            <AlertDescription>
+              <Boundary
+                fallback={
+                  <Loading>
+                    <Spinner />
+                  </Loading>
+                }
+              >
+                <p>
+                  <LetIn cloud={credential.cloud} />
+                </p>
+              </Boundary>
+            </AlertDescription>
+          </Alert>
+          {report && <ValidationBadge report={report} />}
+          {validate.error ? <ProblemView error={validate.error} /> : null}
+          <div className="flex gap-2">
+            <Button
+              isLoading={validate.isPending}
+              onClick={() => validate.mutate({ params: { path: { name: credential.name } } })}
+              size="sm"
             >
-              <p>
-                <LetIn cloud={credential.cloud} />
-              </p>
-            </Boundary>
-          </AlertDescription>
-        </Alert>
-        {report && <ValidationBadge report={report} />}
-        {validate.error ? <ProblemView error={validate.error} /> : null}
-        <div className="flex gap-2">
-          <Button
-            isLoading={validate.isPending}
-            onClick={() => validate.mutate({ params: { path: { name: credential.name } } })}
-            size="sm"
-          >
-            Validate
-          </Button>
-          <Button asChild size="sm" variant="ghost">
-            <Link href={`${WORKSPACE_SETTINGS}/credentials`}>All credentials</Link>
-          </Button>
-        </div>
-      </div>
+              Validate
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href={`${WORKSPACE_SETTINGS}/credentials`}>All credentials</Link>
+            </Button>
+          </div>
+        </SectionBody>
+      </SectionRoot>
     </main>
   );
 }

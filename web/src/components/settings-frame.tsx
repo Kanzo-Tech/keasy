@@ -16,10 +16,15 @@ import {
   CommandList,
   createListCollection,
   isActivePath,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  SectionActions,
   SectionBody,
   SectionDescription,
   SectionHeader,
@@ -36,6 +41,7 @@ import {
 } from "@kanzo-tech/ui";
 import { Link, useRouter } from "@kanzo-tech/navigation/next";
 import { useSession } from "@kanzo-tech/auth";
+import { PageTitle } from "@/components/page-title";
 import { useBranding } from "@/lib/branding-context";
 import { type SettingsContext, settingsGroups, settingsHome } from "@/lib/settings";
 import { initials } from "@/lib/ui/format";
@@ -166,20 +172,22 @@ export function SettingsFrame({ context, children }: { context: SettingsContext;
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
-      <div className="flex items-center gap-3 px-6 pt-6 pb-2">
-        <Avatar className="size-10">
-          <AvatarFallback>{context === "workspace" ? <Building2 className="size-5" /> : initials(me)}</AvatarFallback>
-        </Avatar>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-base">{who.name}</span>
-          <span className="truncate text-muted-foreground text-sm">{who.description}</span>
-        </span>
+      <Item className="px-6 pt-6 pb-2">
+        <ItemMedia>
+          <Avatar className="size-10">
+            <AvatarFallback>{context === "workspace" ? <Building2 className="size-5" /> : initials(me)}</AvatarFallback>
+          </Avatar>
+        </ItemMedia>
+        <ItemContent>
+          <ItemTitle>{who.name}</ItemTitle>
+          <ItemDescription>{who.description}</ItemDescription>
+        </ItemContent>
         {ownerSomewhere && (
-          <div className="ms-auto">
+          <ItemActions>
             <ContextSwitcher context={context} />
-          </div>
+          </ItemActions>
         )}
-      </div>
+      </Item>
       <ShellBody className="min-h-0 w-full flex-1 overflow-hidden">
         <ShellAside aria-label="Settings" className="w-1/5 min-w-50 max-w-62.5 overflow-auto border-e-0">
           {settingsGroups(context).map((group) => (
@@ -208,23 +216,45 @@ export function SettingsFrame({ context, children }: { context: SettingsContext;
   );
 }
 
-/** GitHub's page title: the heading, a line under it, then the page. `actions` sit at its end. */
-export function SettingsTitle({ title, description, actions }: { title: string; description: React.ReactNode; actions?: React.ReactNode }) {
+/**
+ * A Settings page, every one the same: its title, then its body at the page's scale. A list is
+ * `table`, whose table fills the page and scrolls inside itself; anything else is blocks of
+ * `SettingsBlock` that the page scrolls. The shape lives here once, so no page re-decides its
+ * padding, its gaps or how it scrolls.
+ */
+export function SettingsPage({
+  title,
+  description,
+  actions,
+  table = false,
+  children,
+}: {
+  title: string;
+  description: React.ReactNode;
+  actions?: React.ReactNode;
+  table?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <SectionHeader className="border-b pb-4" scale="page">
-      <SectionTitleGroup>
-        <SectionTitle level={1} scale="page">
-          {title}
-        </SectionTitle>
-        <SectionDescription>{description}</SectionDescription>
-      </SectionTitleGroup>
-      {actions && <SectionActions>{actions}</SectionActions>}
-    </SectionHeader>
+    <SectionRoot>
+      <PageTitle actions={actions} description={description} title={title} />
+      <SectionBody className={table ? "overflow-hidden" : "gap-8 overflow-auto"} scale="page">
+        {children}
+      </SectionBody>
+    </SectionRoot>
   );
 }
 
 /** One of a settings page's own sections: a heading, a line, and its fields. */
-export function SettingsBlock({ title, description, children }: { title: string; description: React.ReactNode; children: React.ReactNode }) {
+export function SettingsBlock({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <SectionRoot className="gap-4" fill={false}>
       <SectionHeader>

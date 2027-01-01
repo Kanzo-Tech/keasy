@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { KeyRound } from "lucide-react";
-import { MenuItem, SectionBody, SectionRoot, toast } from "@kanzo-tech/ui";
+import { MenuItem, toast } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { createdByColumn, nameColumn } from "@/components/resource-columns";
 import { ResourceList } from "@/components/resource-list";
-import { SettingsTitle } from "@/components/settings-frame";
+import { SettingsPage } from "@/components/settings-frame";
 import { ValidationBadge } from "@/components/validation-badge";
 import { $api } from "@/lib/api/client";
 import { useBranding } from "@/lib/branding-context";
@@ -101,35 +101,33 @@ export default function CredentialsPage() {
   );
 
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description={`The cloud identities ${workspace} trusts and keasy assumes. External locations name one. Nothing is stored: keasy is let in by ${workspace}'s cloud, not by a key.`}
-        title="Credentials"
+    <SettingsPage
+      description={`The cloud identities ${workspace} trusts and keasy assumes. External locations name one. Nothing is stored: keasy is let in by ${workspace}'s cloud, not by a key.`}
+      title="Credentials"
+      table
+    >
+      <ResourceList
+        columns={columns}
+        create={{
+          label: "Create credential",
+          href: `${WORKSPACE_SETTINGS}/credentials/new`,
+        }}
+        empty={{
+          icon: <KeyRound />,
+          title: "No credentials",
+          description: "Create one for each cloud identity keasy reaches your storage as.",
+        }}
+        filters={<DataTableFacetFilter column="cloud" label="Cloud" />}
+        noun="credentials"
+        query={$api.queryOptions("get", "/v1/credentials")}
       />
-      <SectionBody className="overflow-hidden" scale="page">
-        <ResourceList
-          columns={columns}
-          create={{
-            label: "Create credential",
-            href: `${WORKSPACE_SETTINGS}/credentials/new`,
-          }}
-          empty={{
-            icon: <KeyRound />,
-            title: "No credentials",
-            description: "Create one for each cloud identity keasy reaches your storage as.",
-          }}
-          filters={<DataTableFacetFilter column="cloud" label="Cloud" />}
-          noun="credentials"
-          query={$api.queryOptions("get", "/v1/credentials")}
-        />
-        <ConfirmDelete
-          description={(c) => `${c.name} goes. Nothing changes in ${CLOUDS[c.cloud].label}: the identity stays there.`}
-          onClose={() => setDeleting(null)}
-          onDelete={(c) => remove({ params: { path: { name: c.name } } })}
-          target={deleting}
-          title="Delete this credential?"
-        />
-      </SectionBody>
-    </SectionRoot>
+      <ConfirmDelete
+        description={(c) => `${c.name} goes. Nothing changes in ${CLOUDS[c.cloud].label}: the identity stays there.`}
+        onClose={() => setDeleting(null)}
+        onDelete={(c) => remove({ params: { path: { name: c.name } } })}
+        target={deleting}
+        title="Delete this credential?"
+      />
+    </SettingsPage>
   );
 }

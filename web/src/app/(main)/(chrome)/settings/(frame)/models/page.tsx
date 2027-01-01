@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound } from "lucide-react";
-import { Badge, MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { Info, KeyRound, Sparkles } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle, Badge, MenuItem } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter, facetFilterFn } from "@kanzo-tech/ui/table";
 import { useRouter } from "@kanzo-tech/navigation/next";
 import { Where } from "@/components/ai-where";
@@ -10,7 +10,7 @@ import { Boundary, Loading } from "@/components/boundary";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { nameColumn } from "@/components/resource-columns";
 import { ResourceTable } from "@/components/resource-list";
-import { SettingsTitle } from "@/components/settings-frame";
+import { SettingsPage } from "@/components/settings-frame";
 import { $api } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { type AiConnection, AI_PROVIDERS, providerOf, useAiSettings } from "@/lib/ai";
@@ -29,43 +29,62 @@ type Row = AiConnection & { yours: boolean };
  */
 export default function PersonalModelsPage() {
   const workspace = useBranding().name;
-  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
+  // Every read is under the boundary: a suspense query above it runs in the server's render, where
+  // its relative URL has no origin, and the page answers 500.
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description={
-          allowed
-            ? `${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`
-            : `${workspace}'s models are yours to use with nothing to set up. ${workspace} uses its own models only, so a key of yours is not taken here.`
+    <SettingsPage
+      description={`${workspace}'s models are yours to use with nothing to set up. Add your own and it is used before them, by you alone.`}
+      title="Models"
+      table
+    >
+      <Boundary
+        fallback={
+          <Loading>
+            <Models allowed={false} loading rows={[]} workspace={workspace} />
+          </Loading>
         }
-        title="Models"
-      />
-      <SectionBody className="overflow-hidden" scale="page">
-        <Boundary
-          fallback={
-            <Loading>
-              <Models allowed={allowed} loading rows={[]} workspace={workspace} />
-            </Loading>
-          }
-        >
-          <Listed allowed={allowed} workspace={workspace} />
-        </Boundary>
-      </SectionBody>
-    </SectionRoot>
+      >
+        <Listed workspace={workspace} />
+      </Boundary>
+    </SettingsPage>
   );
 }
 
-function Listed({ workspace, allowed }: { workspace: string; allowed: boolean }) {
+function Listed({ workspace }: { workspace: string }) {
+  const allowed = settled($api.useSuspenseQuery("get", "/v1/workspace")).settings.personal_ai;
   const { connections } = useAiSettings();
   const mine = settled($api.useSuspenseQuery("get", "/v1/me/ai/connections")).connections;
   const rows = useMemo<Row[]>(
     () => [...mine.map((c) => ({ ...c, yours: true })), ...connections.map((c) => ({ ...c, yours: false }))],
     [mine, connections],
   );
-  return <Models allowed={allowed} rows={rows} workspace={workspace} />;
+  return (
+    <>
+      {!allowed && (
+        <Alert className="mb-4" variant="info">
+          <Info />
+          <AlertTitle>{workspace} uses its own models only</AlertTitle>
+          <AlertDescription>
+            A key of yours is not taken here, so none can be added. An Owner can let members use their own.
+          </AlertDescription>
+        </Alert>
+      )}
+      <Models allowed={allowed} rows={rows} workspace={workspace} />
+    </>
+  );
 }
 
-function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace: string; allowed: boolean; loading?: boolean }) {
+function Models({
+  rows,
+  workspace,
+  allowed,
+  loading,
+}: {
+  rows: Row[];
+  workspace: string;
+  allowed: boolean;
+  loading?: boolean;
+}) {
   const router = useRouter();
   const [deleting, setDeleting] = useState<Row | null>(null);
   const { mutate: remove } = $api.useMutation("delete", "/v1/me/ai/connections/{id}", {
@@ -121,7 +140,16 @@ function Models({ rows, workspace, allowed, loading }: { rows: Row[]; workspace:
     <>
       <ResourceTable
         columns={columns}
-        create={allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined}
+        create={
+          allowed ? { label: "Add your key", href: `${PERSONAL_SETTINGS}/models/new`, icon: <KeyRound /> } : undefined
+        }
+        empty={{
+          icon: <Sparkles />,
+          title: "No models",
+          description: allowed
+            ? `${workspace} has no models yet. Add your own key, or ask an Owner to add one for everyone.`
+            : `${workspace} has no models yet. An Owner adds them, for everyone.`,
+        }}
         filters={<DataTableFacetFilter column="from" label="From" />}
         loading={loading}
         noun="models"

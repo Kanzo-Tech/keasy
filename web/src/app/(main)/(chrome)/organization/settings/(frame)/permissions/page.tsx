@@ -23,13 +23,11 @@ import {
   NumberInputIncrement,
   NumberInputInput,
   NumberInputLabel,
-  SectionBody,
-  SectionRoot,
   Switch,
 } from "@kanzo-tech/ui";
 import { Shared } from "@/components/ai-shared";
 import { Boundary, Loading } from "@/components/boundary";
-import { SettingsBlock, SettingsTitle } from "@/components/settings-frame";
+import { SettingsBlock, SettingsPage } from "@/components/settings-frame";
 import { FormSkeleton } from "@/components/skeletons";
 import { $api, type Schemas } from "@/lib/api/client";
 import { useAiSettings } from "@/lib/ai";
@@ -49,33 +47,30 @@ const ROWS_MAX = 1000;
  */
 export default function PermissionsPage() {
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description="What members can do without anyone sharing. A graph's own Access page shares it further."
-        title="Permissions"
-      />
-      <SectionBody className="gap-8 overflow-auto" scale="page">
-        <Boundary
-          fallback={
-            <Loading>
-              <FormSkeleton />
-            </Loading>
-          }
-        >
-          <MemberPrivileges />
-        </Boundary>
+    <SettingsPage
+      description="What members can do without anyone sharing. A graph's own Access page shares it further."
+      title="Permissions"
+    >
+      <Boundary
+        fallback={
+          <Loading>
+            <FormSkeleton />
+          </Loading>
+        }
+      >
+        <MemberPrivileges />
+      </Boundary>
 
-        <Boundary
-          fallback={
-            <Loading>
-              <FormSkeleton />
-            </Loading>
-          }
-        >
-          <ModelRows />
-        </Boundary>
-      </SectionBody>
-    </SectionRoot>
+      <Boundary
+        fallback={
+          <Loading>
+            <FormSkeleton />
+          </Loading>
+        }
+      >
+        <ModelRows />
+      </Boundary>
+    </SettingsPage>
   );
 }
 
@@ -112,7 +107,9 @@ function MemberPrivileges() {
         <Item variant="outline">
           <ItemContent>
             <ItemTitle>Members&apos; access to every graph</ItemTitle>
-            <ItemDescription>What a member has on a graph nobody shared with them. A grant only raises it.</ItemDescription>
+            <ItemDescription>
+              What a member has on a graph nobody shared with them. A grant only raises it.
+            </ItemDescription>
           </ItemContent>
           <ItemActions>
             <NativeSelect
@@ -144,7 +141,8 @@ function MemberPrivileges() {
           <ItemContent>
             <ItemTitle>Members can use their own AI keys</ItemTitle>
             <ItemDescription>
-              A member&apos;s key is used only by them, before {name}&apos;s models. Off, they use {name}&apos;s models alone.
+              A member&apos;s key is used only by them, before {name}&apos;s models. Off, they use {name}&apos;s models
+              alone.
             </ItemDescription>
           </ItemContent>
           <ItemActions>
@@ -169,10 +167,17 @@ function ModelRows() {
 function Rows({ stored }: { stored: number }) {
   const [rows, setRows] = useState(stored);
   const set = $api.useMutation("put", "/v1/ai/rows", {
-    meta: { invalidates: ["/v1/ai/connections"], success: "Rows per query saved", failure: "Rows per query were not saved" },
+    meta: {
+      invalidates: ["/v1/ai/connections"],
+      success: "Rows per query saved",
+      failure: "Rows per query were not saved",
+    },
   });
   return (
-    <SettingsBlock description="The same for every model, the workspace's and a member's own." title="What a model is sent">
+    <SettingsBlock
+      description="The same for every model, the workspace's and a member's own."
+      title="What a model is sent"
+    >
       <div className="flex flex-col gap-4">
         <Field>
           <NumberInput
@@ -189,8 +194,8 @@ function Rows({ stored }: { stored: number }) {
             </NumberInputGroup>
           </NumberInput>
           <FieldDescription>
-            How many rows of each query Ask&apos;s model reads, from 1 to {ROWS_MAX}. The member sees every row in the browser;
-            the model reads the first ones and is told how many there were.
+            How many rows of each query Ask&apos;s model reads, from 1 to {ROWS_MAX}. The member sees every row in the
+            browser; the model reads the first ones and is told how many there were.
           </FieldDescription>
         </Field>
         <Alert variant="warning">
@@ -201,7 +206,12 @@ function Rows({ stored }: { stored: number }) {
           </AlertDescription>
         </Alert>
         <div className="flex justify-end">
-          <Button disabled={rows === stored} isLoading={set.isPending} onClick={() => set.mutate({ body: { rows } })} size="sm">
+          <Button
+            disabled={rows === stored}
+            isLoading={set.isPending}
+            onClick={() => set.mutate({ body: { rows } })}
+            size="sm"
+          >
             Save
           </Button>
         </div>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { UserPlus } from "lucide-react";
-import { MenuItem, SectionBody, SectionRoot } from "@kanzo-tech/ui";
+import { UserPlus, Users } from "lucide-react";
+import { MenuItem } from "@kanzo-tech/ui";
 import { actionsColumn, type ColumnDef, DataTableFacetFilter } from "@kanzo-tech/ui/table";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useSession } from "@kanzo-tech/auth";
@@ -10,7 +10,7 @@ import { Boundary, Loading } from "@/components/boundary";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { personColumn, roleColumn } from "@/components/people-columns";
 import { ResourceTable } from "@/components/resource-list";
-import { SettingsTitle } from "@/components/settings-frame";
+import { SettingsPage } from "@/components/settings-frame";
 import { $api, invalidate, type Schemas } from "@/lib/api/client";
 import { settled } from "@/lib/api/settled";
 import { useBranding } from "@/lib/branding-context";
@@ -37,28 +37,30 @@ type Row = {
   expires?: number;
 };
 
-const names = (p: Schemas["PersonGrants"] | undefined) => p?.graphs.map((g) => g.name ?? g.id.slice(0, 8)).join(", ") ?? "";
+const names = (p: Schemas["PersonGrants"] | undefined) =>
+  p?.graphs.map((g) => g.name ?? g.id.slice(0, 8)).join(", ") ?? "";
+
+/** Never drawn while you are listed; the table owes one for the day the members service answers none. */
+const EMPTY = { icon: <Users />, title: "No members", description: "Invite people to work in this workspace." };
 
 export default function MembersPage() {
   const workspace = useBranding().name;
   return (
-    <SectionRoot>
-      <SettingsTitle
-        description={`Who is in ${workspace} and as what, who is invited, and the people outside it that a graph was shared with.`}
-        title="Members"
-      />
-      <SectionBody className="overflow-hidden" scale="page">
-        <Boundary
-          fallback={
-            <Loading>
-              <ResourceTable columns={[]} loading noun="people" rows={[]} />
-            </Loading>
-          }
-        >
-          <People workspace={workspace} />
-        </Boundary>
-      </SectionBody>
-    </SectionRoot>
+    <SettingsPage
+      description={`Who is in ${workspace} and as what, who is invited, and the people outside it that a graph was shared with.`}
+      title="Members"
+      table
+    >
+      <Boundary
+        fallback={
+          <Loading>
+            <ResourceTable columns={[]} empty={EMPTY} loading noun="people" rows={[]} />
+          </Loading>
+        }
+      >
+        <People workspace={workspace} />
+      </Boundary>
+    </SettingsPage>
   );
 }
 
@@ -83,7 +85,13 @@ function People({ workspace }: { workspace: string }) {
   const rows = useMemo<Row[]>(() => {
     const bySub = new Map(grants.map((p) => [p.sub, p]));
     return [
-      ...people.map((m) => ({ id: m.id, name: m.name || m.email, detail: m.email, role: roleOf(m), graphs: names(bySub.get(m.id)) })),
+      ...people.map((m) => ({
+        id: m.id,
+        name: m.name || m.email,
+        detail: m.email,
+        role: roleOf(m),
+        graphs: names(bySub.get(m.id)),
+      })),
       ...invitations.map((i) => ({
         id: i.id,
         name: i.email,
@@ -94,7 +102,13 @@ function People({ workspace }: { workspace: string }) {
       })),
       ...grants
         .filter((p) => p.external)
-        .map((p) => ({ id: p.sub, name: p.name, detail: "Outside the workspace", role: "external" as const, graphs: names(p) })),
+        .map((p) => ({
+          id: p.sub,
+          name: p.name,
+          detail: "Outside the workspace",
+          role: "external" as const,
+          graphs: names(p),
+        })),
     ];
   }, [people, invitations, grants]);
 
@@ -107,7 +121,9 @@ function People({ workspace }: { workspace: string }) {
         header: "Graphs shared",
         cell: ({ row }) => (
           <span className="text-muted-foreground">
-            {row.original.expires ? `Expires ${formatDay(new Date(row.original.expires).toISOString())}` : row.original.graphs}
+            {row.original.expires
+              ? `Expires ${formatDay(new Date(row.original.expires).toISOString())}`
+              : row.original.graphs}
           </span>
         ),
       },
@@ -124,7 +140,11 @@ function People({ workspace }: { workspace: string }) {
               </MenuItem>
             </>
           ) : r.role === "external" ? (
-            <MenuItem onSelect={() => removeEverywhere({ params: { path: { sub: r.id } } })} value="remove" variant="destructive">
+            <MenuItem
+              onSelect={() => removeEverywhere({ params: { path: { sub: r.id } } })}
+              value="remove"
+              variant="destructive"
+            >
               Remove from every graph
             </MenuItem>
           ) : (
@@ -150,6 +170,7 @@ function People({ workspace }: { workspace: string }) {
       <ResourceTable
         columns={columns}
         create={{ label: "Invite", href: `${WORKSPACE_SETTINGS}/members/invite`, icon: <UserPlus /> }}
+        empty={EMPTY}
         filters={<DataTableFacetFilter column="role" label="Role" />}
         noun="people"
         rows={rows}

@@ -134,6 +134,10 @@ services:
         condition: service_completed_successfully
       s3-init:
         condition: service_completed_successfully
+      # The server's OpenBao role and policy, which its workload token logs in with. Waited on, so a
+      # model key is not sealed before they exist, and so `up --wait` counts this job's exit as done.
+      secrets-access:
+        condition: service_completed_successfully
       storage:
         condition: service_healthy
 
